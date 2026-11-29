@@ -2,7 +2,7 @@
 
 Aplikasi gaji satu fail (`index.html`) — buka terus dalam browser, tak perlu server.
 
-- **Pekerja** — kadar sejam, jam normal sehari, elaun, hak cuti
+- **Pekerja** — jenis gaji: bulanan (gaji pokok) atau per jam; kadar sejam, jam normal sehari, elaun, hak cuti
 - **Rekod Jam & OT** — masuk/keluar/rehat; jam lebih dari jam normal = OT
 - **Cuti** — tahunan, sakit, kecemasan, tanpa gaji; lulus/tolak; baki automatik
 - **Gaji** — kasar, KWSP/PERKESO/SIP, PCB, bonus, potongan, slip gaji (cetak), CSV

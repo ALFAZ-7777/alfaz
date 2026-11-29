@@ -131,7 +131,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Nama</label><input name="name" required></div>
       <div><label>No. IC</label><input name="ic"></div>
       <div><label>Jawatan</label><input name="pos"></div>
+      <div><label>Jenis gaji</label><select name="payType" onchange="payTypeUI(this.form)"><option value="hourly">Per jam</option><option value="monthly">Bulanan (gaji pokok)</option></select></div>
       <div><label>Kadar sejam (RM)</label><input name="rate" type="number" step="0.01" min="0" required></div>
+      <div hidden><label>Gaji pokok / bulan (RM)</label><input name="basic" type="number" step="0.01" min="0"></div>
       <div><label>Jam normal sehari</label><input name="hours" type="number" step="0.5" min="1" value="8" required></div>
       <div><label>Elaun tetap / bulan (RM)</label><input name="allow" type="number" step="0.01" min="0" value="0"></div>
       <div><label>Cuti tahunan (hari/tahun)</label><input name="al" type="number" min="0" value="8"></div>
@@ -140,6 +142,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Caruman KWSP/PERKESO</label><select name="statutory"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
       <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="resetEmpForm()">Batal</button></div>
     </form>
+    <p class="note">Pekerja bulanan: kadar sejam untuk OT = gaji pokok &divide; 26 &divide; jam normal sehari (Akta Kerja 1955). Cuti berbayar sudah termasuk dalam gaji pokok; cuti tanpa gaji ditolak gaji pokok &divide; 26 sehari.</p>
   </div>
   <div class="card"><h2>Senarai pekerja</h2><div class="tbl" id="empList"></div></div>
 </section>
@@ -158,7 +161,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Rehat (minit)</label><input name="brk" type="number" min="0" value="60"></div>
       <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="resetTimeForm()">Batal</button></div>
     </form>
-    <p class="note">Jam melebihi "jam normal sehari" pekerja dikira sebagai OT. Kalau keluar lepas tengah malam, sistem kira ke hari esok.</p>
+    <p class="note">Jam melebihi "jam normal sehari" pekerja dikira sebagai OT. Pekerja bulanan: jam biasa pada hari biasa sudah termasuk dalam gaji pokok (RM 0); kerja hari rehat dapat 1 hari gaji, kerja cuti umum dapat 2 hari gaji tambahan. Kalau keluar lepas tengah malam, sistem kira ke hari esok.</p>
   </div>
   <div class="card">
     <div class="row" style="margin-bottom:12px">
@@ -293,11 +296,16 @@ function workedHours(t){
   let mins=(oh*60+om)-(ih*60+im); if(mins<=0) mins+=1440;
   return Math.max(0,(mins-(+t.brk||0))/60);
 }
+const isMonthly=e=>e.payType==='monthly';
+// Bulanan: kadar sejam = gaji pokok / 26 / jam normal sehari
+const hourlyRate=e=>isMonthly(e)?(+e.basic||0)/26/(+e.hours||8):(+e.rate||0);
 function timePay(t){
   const e=emp(t.emp); if(!e) return {total:0,normal:0,ot:0,normalPay:0,otPay:0};
-  const s=db.settings, total=workedHours(t), normal=Math.min(total,+e.hours), ot=Math.max(0,total-e.hours);
+  const s=db.settings, total=workedHours(t), normal=Math.min(total,+e.hours), ot=Math.max(0,total-e.hours), hr=hourlyRate(e);
   const mn=+s['m_'+t.type+'_n'], mo=+s['m_'+t.type+'_ot'];
-  return {total,normal,ot,normalPay:normal*e.rate*mn,otPay:ot*e.rate*mo};
+  // Bulanan: jam biasa sudah dibayar dalam gaji pokok, kecuali bayaran tambahan hari rehat / cuti umum
+  const nm=isMonthly(e)?(t.type==='ph'?mn:Math.max(0,mn-1)):mn;
+  return {total,normal,ot,normalPay:normal*hr*nm,otPay:ot*hr*mo};
 }
 const isHoliday=d=>db.holidays.some(h=>h.date===d);
 function leaveDays(from,to,half){
@@ -327,17 +335,19 @@ function payroll(empId,month){
   let paidLeaveDays=0, unpaidDays=0;
   db.leaves.filter(l=>l.emp===empId&&l.status==='A').forEach(l=>{
     const d=leaveDaysInMonth(l,month); if(l.type==='UL') unpaidDays+=d; else paidLeaveDays+=d;});
-  const leavePay=paidLeaveDays*e.hours*e.rate;
+  const monthly=isMonthly(e), basic=monthly?(+e.basic||0):0;
+  const unpaidDed=monthly?r2(unpaidDays*basic/26):0;
+  const leavePay=monthly?0:paidLeaveDays*e.hours*hourlyRate(e);
   const a=db.adj[month+'_'+empId]||{};
   const allow=+e.allow||0, bonus=+a.bonus||0, ded=+a.ded||0, pcb=+a.pcb||0;
-  const gross=normalPay+otPay+leavePay+allow+bonus;
+  const gross=basic-unpaidDed+normalPay+otPay+leavePay+allow+bonus;
   const stat=e.statutory!=='0';
   const epfBase=gross-otPay, socBase=Math.min(gross,+s.socsoCap);
   const epfE=stat?Math.ceil(epfBase*s.epfE/100):0, epfR=stat?Math.ceil(epfBase*s.epfR/100):0;
   const socE=stat?r2(socBase*s.socsoE/100):0, socR=stat?r2(socBase*s.socsoR/100):0;
   const eisE=stat?r2(socBase*s.eisE/100):0, eisR=stat?r2(socBase*s.eisR/100):0;
   const totalDed=epfE+socE+eisE+pcb+ded;
-  return {e,days:ts.length,hN,hOT,normalPay:r2(normalPay),otPay:r2(otPay),paidLeaveDays,unpaidDays,leavePay:r2(leavePay),
+  return {e,monthly,basic,unpaidDed,hr:r2(hourlyRate(e)),days:ts.length,hN,hOT,normalPay:r2(normalPay),otPay:r2(otPay),paidLeaveDays,unpaidDays,leavePay:r2(leavePay),
     allow,bonus,ded,pcb,note:a.note||'',gross:r2(gross),epfE,epfR,socE,socR,eisE,eisR,totalDed:r2(totalDed),net:r2(gross-totalDed)};
 }
 
@@ -352,13 +362,14 @@ $('#nav').addEventListener('click',ev=>{
 /* ---------- Pekerja ---------- */
 function saveEmp(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
-  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,rate:+f.rate,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,bank:f.bank,statutory:f.statutory};
+  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,bank:f.bank,statutory:f.statutory};
   const i=db.employees.findIndex(e=>e.id===rec.id); i>=0?db.employees[i]=rec:db.employees.push(rec);
   save(); resetEmpForm(); render();
 }
 function editEmp(id){
   const e=emp(id), f=$('#empForm');
   Object.entries(e).forEach(([k,v])=>{if(f.elements[k]) f.elements[k].value=v??'';});
+  if(!e.payType) f.elements.payType.value='hourly'; payTypeUI(f);
   $('#empFormTitle').textContent='Kemaskini pekerja'; f.scrollIntoView({behavior:'smooth'});
 }
 function delEmp(id){
@@ -366,10 +377,12 @@ function delEmp(id){
   db.employees=db.employees.filter(e=>e.id!==id); db.times=db.times.filter(t=>t.emp!==id); db.leaves=db.leaves.filter(l=>l.emp!==id);
   save(); render();
 }
-function resetEmpForm(){const f=$('#empForm');f.reset();f.elements.id.value='';$('#empFormTitle').textContent='Tambah pekerja';}
+function resetEmpForm(){const f=$('#empForm');f.reset();f.elements.id.value='';payTypeUI(f);$('#empFormTitle').textContent='Tambah pekerja';}
+function payTypeUI(f){const m=f.elements.payType.value==='monthly', r=f.elements.rate, b=f.elements.basic;
+  r.closest('div').hidden=m; b.closest('div').hidden=!m; r.required=!m; b.required=m;}
 function renderEmp(){
-  $('#empList').innerHTML=db.employees.length?`<table><thead><tr><th>Nama</th><th>Jawatan</th><th class="n">Kadar/jam</th><th class="n">Jam/hari</th><th class="n">Elaun</th><th>Cuti T/S</th><th></th></tr></thead><tbody>${
-    db.employees.map(e=>`<tr><td><b>${esc(e.name)}</b><div class="muted" style="font-size:12px">${esc(e.ic)}</div></td><td>${esc(e.pos)}</td><td class="n">${rm(e.rate)}</td><td class="n">${hrs(e.hours)}</td><td class="n">${rm(e.allow)}</td><td>${e.al} / ${e.sl}</td>
+  $('#empList').innerHTML=db.employees.length?`<table><thead><tr><th>Nama</th><th>Jawatan</th><th class="n">Gaji</th><th class="n">Jam/hari</th><th class="n">Elaun</th><th>Cuti T/S</th><th></th></tr></thead><tbody>${
+    db.employees.map(e=>`<tr><td><b>${esc(e.name)}</b><div class="muted" style="font-size:12px">${esc(e.ic)}</div></td><td>${esc(e.pos)}</td><td class="n">${isMonthly(e)?rm(e.basic)+' /bulan':rm(e.rate)+' /jam'}</td><td class="n">${hrs(e.hours)}</td><td class="n">${rm(e.allow)}</td><td>${e.al} / ${e.sl}</td>
     <td><button class="btn sm" onclick="editEmp('${e.id}')">Edit</button> <button class="btn sm bad" onclick="delEmp('${e.id}')">Padam</button></td></tr>`).join('')}</tbody></table>`
     :'<div class="empty">Belum ada pekerja. Tambah di atas.</div>';
 }
@@ -452,10 +465,10 @@ function renderPay(){
   if(!db.employees.length){$('#payList').innerHTML='<div class="empty">Tiada pekerja.</div>';return;}
   const P=db.employees.map(e=>payroll(e.id,m));
   const sum=k=>rm(P.reduce((a,p)=>a+p[k],0));
-  $('#payList').innerHTML=`<table><thead><tr><th>Pekerja</th><th class="n">Jam biasa</th><th class="n">Jam OT</th><th class="n">Gaji jam</th><th class="n">OT</th><th class="n">Cuti berbayar</th><th class="n">Elaun+Bonus</th><th class="n">Kasar</th><th class="n">Potongan</th><th class="n">Bersih</th><th></th></tr></thead><tbody>${
-    P.map(p=>`<tr><td><b>${esc(p.e.name)}</b>${p.unpaidDays?`<div class="muted" style="font-size:12px">${p.unpaidDays} hari tanpa gaji</div>`:''}</td><td class="n">${hrs(p.hN)}</td><td class="n">${hrs(p.hOT)}</td><td class="n">${rm(p.normalPay)}</td><td class="n">${rm(p.otPay)}</td><td class="n">${rm(p.leavePay)}</td><td class="n">${rm(p.allow+p.bonus)}</td><td class="n">${rm(p.gross)}</td><td class="n">${rm(p.totalDed)}</td><td class="n"><b>${rm(p.net)}</b></td>
+  $('#payList').innerHTML=`<table><thead><tr><th>Pekerja</th><th class="n">Jam biasa</th><th class="n">Jam OT</th><th class="n">Gaji pokok / jam</th><th class="n">OT</th><th class="n">Cuti berbayar</th><th class="n">Elaun+Bonus</th><th class="n">Kasar</th><th class="n">Potongan</th><th class="n">Bersih</th><th></th></tr></thead><tbody>${
+    P.map(p=>`<tr><td><b>${esc(p.e.name)}</b><div class="muted" style="font-size:12px">${p.monthly?'Bulanan':'Per jam'}</div>${p.unpaidDays?`<div class="muted" style="font-size:12px">${p.unpaidDays} hari tanpa gaji</div>`:''}</td><td class="n">${hrs(p.hN)}</td><td class="n">${hrs(p.hOT)}</td><td class="n">${rm(p.basic-p.unpaidDed+p.normalPay)}</td><td class="n">${rm(p.otPay)}</td><td class="n">${rm(p.leavePay)}</td><td class="n">${rm(p.allow+p.bonus)}</td><td class="n">${rm(p.gross)}</td><td class="n">${rm(p.totalDed)}</td><td class="n"><b>${rm(p.net)}</b></td>
     <td><button class="btn sm" onclick="adjust('${p.e.id}')">Laras</button> <button class="btn sm pri" onclick="slip('${p.e.id}')">Slip</button></td></tr>`).join('')}</tbody>
-    <tfoot><tr><td>Jumlah</td><td></td><td></td><td class="n">${sum('normalPay')}</td><td class="n">${sum('otPay')}</td><td class="n">${sum('leavePay')}</td><td></td><td class="n">${sum('gross')}</td><td class="n">${sum('totalDed')}</td><td class="n">${sum('net')}</td><td></td></tr></tfoot></table>`;
+    <tfoot><tr><td>Jumlah</td><td></td><td></td><td class="n">${rm(P.reduce((a,p)=>a+p.basic-p.unpaidDed+p.normalPay,0))}</td><td class="n">${sum('otPay')}</td><td class="n">${sum('leavePay')}</td><td></td><td class="n">${sum('gross')}</td><td class="n">${sum('totalDed')}</td><td class="n">${sum('net')}</td><td></td></tr></tfoot></table>`;
 }
 function adjust(empId){
   const m=$('#payMonth').value, a=db.adj[m+'_'+empId]||{};
@@ -481,9 +494,10 @@ function slip(empId){
     <div class="noprint row"><button class="btn" onclick="print()">Cetak</button><button class="btn" onclick="dlg.close()">Tutup</button></div></div>
     <table style="margin:14px 0"><tr><td>Nama</td><td><b>${esc(e.name)}</b></td><td>No. IC</td><td>${esc(e.ic)}</td></tr>
     <tr><td>Jawatan</td><td>${esc(e.pos)}</td><td>Bank</td><td>${esc(e.bank)}</td></tr>
-    <tr><td>Kadar sejam</td><td>${rm(e.rate)}</td><td>Hari bekerja</td><td>${p.days}</td></tr></table>
+    <tr><td>${p.monthly?'Gaji pokok':'Kadar sejam'}</td><td>${p.monthly?rm(p.basic)+'<div class="muted" style="font-size:12px">Kadar sejam (OT): '+rm(p.hr)+'</div>':rm(p.hr)}</td><td>Hari bekerja</td><td>${p.days}</td></tr></table>
     <div class="two"><div><b>Pendapatan</b><table>
-      ${line(`Gaji jam (${hrs(p.hN)} jam)`,p.normalPay)}${line(`Lebih masa / OT (${hrs(p.hOT)} jam)`,p.otPay)}
+      ${line('Gaji pokok',p.basic)}${p.unpaidDed?`<tr><td>Cuti tanpa gaji (${p.unpaidDays} hari)</td><td class="n">-${rm(p.unpaidDed)}</td></tr>`:''}
+      ${line(p.monthly?'Kerja hari rehat / cuti umum':`Gaji jam (${hrs(p.hN)} jam)`,p.normalPay)}${line(`Lebih masa / OT (${hrs(p.hOT)} jam)`,p.otPay)}
       ${line(`Cuti berbayar (${p.paidLeaveDays} hari)`,p.leavePay)}${line('Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}
       <tr><td><b>Gaji kasar</b></td><td class="n"><b>${rm(p.gross)}</b></td></tr></table></div>
     <div><b>Potongan</b><table>
@@ -495,8 +509,8 @@ function slip(empId){
 }
 function exportCSV(){
   const m=$('#payMonth').value;
-  const head=['Nama','No IC','Bank','Jam biasa','Jam OT','Gaji jam','OT','Cuti berbayar','Elaun','Bonus','Kasar','KWSP pekerja','PERKESO pekerja','SIP pekerja','PCB','Potongan lain','Bersih','KWSP majikan','PERKESO majikan','SIP majikan'];
-  const rows=db.employees.map(e=>{const p=payroll(e.id,m);return [e.name,e.ic,e.bank,hrs(p.hN),hrs(p.hOT),p.normalPay,p.otPay,p.leavePay,p.allow,p.bonus,p.gross,p.epfE,p.socE,p.eisE,p.pcb,p.ded,p.net,p.epfR,p.socR,p.eisR];});
+  const head=['Nama','No IC','Bank','Jenis','Gaji pokok','Potongan cuti tanpa gaji','Jam biasa','Jam OT','Gaji jam / hari rehat & cuti umum','OT','Cuti berbayar','Elaun','Bonus','Kasar','KWSP pekerja','PERKESO pekerja','SIP pekerja','PCB','Potongan lain','Bersih','KWSP majikan','PERKESO majikan','SIP majikan'];
+  const rows=db.employees.map(e=>{const p=payroll(e.id,m);return [e.name,e.ic,e.bank,p.monthly?'Bulanan':'Per jam',p.basic,p.unpaidDed,hrs(p.hN),hrs(p.hOT),p.normalPay,p.otPay,p.leavePay,p.allow,p.bonus,p.gross,p.epfE,p.socE,p.eisE,p.pcb,p.ded,p.net,p.epfR,p.socR,p.eisR];});
   const csv=[head,...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
   download(`gaji-${m}.csv`,'﻿'+csv,'text/csv');
 }
