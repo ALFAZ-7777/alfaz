@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistem Gaji</title>
+<style>
+:root{
+  --bg:#f5f6f8;--card:#fff;--text:#1d2330;--muted:#6b7280;--line:#e3e6eb;
+  --pri:#1f6feb;--pri-soft:#e8f0fe;--ok:#15803d;--ok-soft:#e7f6ec;--warn:#b45309;--warn-soft:#fdf3e3;--bad:#b91c1c;--bad-soft:#fdecec;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#12151b;--card:#1b1f27;--text:#e6e8ec;--muted:#9aa3b2;--line:#2c323d;
+  --pri:#5b9bff;--pri-soft:#1d2a40;--ok:#4ade80;--ok-soft:#173022;--warn:#fbbf24;--warn-soft:#33280f;--bad:#f87171;--bad-soft:#3a1a1a;}
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top{max-width:1100px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:18px;margin:0;flex:1}
+nav{max-width:1100px;margin:0 auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
+nav button{border:0;background:none;color:var(--muted);padding:10px 12px;font:inherit;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--pri);border-bottom-color:var(--pri);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.stat .k{color:var(--muted);font-size:13px}.stat .v{font-size:22px;font-weight:700;margin-top:4px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+.form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:end}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--text);padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.sm{padding:4px 9px;font-size:13px}
+.btn.bad{color:var(--bad)}
+.btn.ok{color:var(--ok)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:700}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+.tag.ok{background:var(--ok-soft);color:var(--ok)}.tag.warn{background:var(--warn-soft);color:var(--warn)}.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.pri{background:var(--pri-soft);color:var(--pri)}
+.muted{color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:20px}
+.hide{display:none}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);max-width:720px;width:calc(100% - 32px);padding:0}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg-b{padding:20px}
+.slip h3{margin:0}.slip table td{white-space:normal}
+.slip .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:560px){.slip .two{grid-template-columns:1fr}}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+@media print{
+  body *{visibility:hidden}
+  dialog[open],dialog[open] *{visibility:visible}
+  dialog[open]{position:absolute;inset:0;border:0;max-width:none;width:100%;background:#fff;color:#000}
+  .noprint{display:none!important}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1 id="coName">Sistem Gaji</h1>
+    <button class="btn sm" onclick="exportData()">Simpan Backup</button>
+    <label class="btn sm" style="margin:0;color:var(--text)">Muat Backup<input type="file" accept=".json" class="hide" onchange="importData(this)"></label>
+  </div>
+  <nav id="nav">
+    <button data-t="dash" class="on">Utama</button>
+    <button data-t="emp">Pekerja</button>
+    <button data-t="time">Rekod Jam &amp; OT</button>
+    <button data-t="leave">Cuti</button>
+    <button data-t="pay">Gaji</button>
+    <button data-t="set">Tetapan</button>
+  </nav>
+</header>
+
+<main>
+<!-- UTAMA -->
+<section id="t-dash">
+  <div class="row" style="margin-bottom:12px"><label style="margin:0">Bulan</label><input type="month" id="dashMonth" style="width:auto" onchange="renderDash()"></div>
+  <div class="grid" id="dashStats"></div>
+  <div class="card" style="margin-top:16px"><h2>Permohonan cuti menunggu kelulusan</h2><div id="dashLeave"></div></div>
+</section>
+
+<!-- PEKERJA -->
+<section id="t-emp" class="hide">
+  <div class="card">
+    <h2 id="empFormTitle">Tambah pekerja</h2>
+    <form id="empForm" class="form" onsubmit="saveEmp(event)">
+      <input type="hidden" name="id">
+      <div><label>Nama</label><input name="name" required></div>
+      <div><label>No. IC</label><input name="ic"></div>
+      <div><label>Jawatan</label><input name="pos"></div>
+      <div><label>Kadar sejam (RM)</label><input name="rate" type="number" step="0.01" min="0" required></div>
+      <div><label>Jam normal sehari</label><input name="hours" type="number" step="0.5" min="1" value="8" required></div>
+      <div><label>Elaun tetap / bulan (RM)</label><input name="allow" type="number" step="0.01" min="0" value="0"></div>
+      <div><label>Cuti tahunan (hari/tahun)</label><input name="al" type="number" min="0" value="8"></div>
+      <div><label>Cuti sakit (hari/tahun)</label><input name="sl" type="number" min="0" value="14"></div>
+      <div><label>Bank &amp; no. akaun</label><input name="bank"></div>
+      <div><label>Caruman KWSP/PERKESO</label><select name="statutory"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
+      <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="resetEmpForm()">Batal</button></div>
+    </form>
+  </div>
+  <div class="card"><h2>Senarai pekerja</h2><div class="tbl" id="empList"></div></div>
+</section>
+
+<!-- REKOD JAM -->
+<section id="t-time" class="hide">
+  <div class="card">
+    <h2>Rekod jam kerja</h2>
+    <form id="timeForm" class="form" onsubmit="saveTime(event)">
+      <input type="hidden" name="id">
+      <div><label>Pekerja</label><select name="emp" class="empSel" required></select></div>
+      <div><label>Tarikh</label><input name="date" type="date" required onchange="autoDayType(this.form)"></div>
+      <div><label>Jenis hari</label><select name="type"><option value="normal">Hari biasa</option><option value="rest">Hari rehat</option><option value="ph">Cuti umum</option></select></div>
+      <div><label>Masuk</label><input name="in" type="time" value="09:00" required></div>
+      <div><label>Keluar</label><input name="out" type="time" value="18:00" required></div>
+      <div><label>Rehat (minit)</label><input name="brk" type="number" min="0" value="60"></div>
+      <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="resetTimeForm()">Batal</button></div>
+    </form>
+    <p class="note">Jam melebihi "jam normal sehari" pekerja dikira sebagai OT. Kalau keluar lepas tengah malam, sistem kira ke hari esok.</p>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="margin:0;flex:1">Senarai rekod</h2>
+      <select id="timeFilterEmp" class="empSel" style="width:auto" onchange="renderTime()"></select>
+      <input type="month" id="timeMonth" style="width:auto" onchange="renderTime()">
+    </div>
+    <div class="tbl" id="timeList"></div>
+  </div>
+</section>
+
+<!-- CUTI -->
+<section id="t-leave" class="hide">
+  <div class="card">
+    <h2>Mohon cuti</h2>
+    <form id="leaveForm" class="form" onsubmit="saveLeave(event)">
+      <div><label>Pekerja</label><select name="emp" class="empSel" required></select></div>
+      <div><label>Jenis cuti</label><select name="type">
+        <option value="AL">Cuti tahunan</option><option value="SL">Cuti sakit</option>
+        <option value="EL">Cuti kecemasan (tolak cuti tahunan)</option><option value="UL">Cuti tanpa gaji</option></select></div>
+      <div><label>Dari</label><input name="from" type="date" required></div>
+      <div><label>Hingga</label><input name="to" type="date" required></div>
+      <div><label>Separuh hari?</label><select name="half"><option value="0">Tidak</option><option value="1">Ya (0.5 hari)</option></select></div>
+      <div style="grid-column:1/-1"><label>Sebab</label><input name="reason"></div>
+      <div class="row"><button class="btn pri">Hantar</button></div>
+    </form>
+    <p class="note">Hari rehat mingguan &amp; cuti umum (dalam Tetapan) tidak dikira sebagai hari cuti.</p>
+  </div>
+  <div class="card"><div class="row" style="margin-bottom:12px"><h2 style="margin:0;flex:1">Baki cuti</h2><input type="number" id="leaveYear" style="width:100px" onchange="renderLeave()"></div><div class="tbl" id="leaveBal"></div></div>
+  <div class="card"><h2>Semua permohonan</h2><div class="tbl" id="leaveList"></div></div>
+</section>
+
+<!-- GAJI -->
+<section id="t-pay" class="hide">
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="margin:0;flex:1">Penyata gaji bulanan</h2>
+      <input type="month" id="payMonth" style="width:auto" onchange="renderPay()">
+      <button class="btn" onclick="exportCSV()">Muat turun CSV</button>
+    </div>
+    <div class="tbl" id="payList"></div>
+    <p class="note">Klik "Laras" untuk tambah bonus, potongan atau PCB bagi bulan ini. KWSP tidak dikenakan atas bayaran OT.</p>
+  </div>
+</section>
+
+<!-- TETAPAN -->
+<section id="t-set" class="hide">
+  <div class="card">
+    <h2>Syarikat</h2>
+    <form class="form" id="setForm" onsubmit="saveSettings(event)">
+      <div><label>Nama syarikat</label><input name="company"></div>
+      <div><label>Hari rehat mingguan</label><select name="restDay">
+        <option value="0">Ahad</option><option value="1">Isnin</option><option value="2">Selasa</option><option value="3">Rabu</option>
+        <option value="4">Khamis</option><option value="5">Jumaat</option><option value="6">Sabtu</option><option value="-1">Tiada</option></select></div>
+      <div style="grid-column:1/-1"><h2 style="margin:8px 0 0">Gandaan bayaran</h2></div>
+      <div><label>Hari biasa – jam normal</label><input name="m_normal_n" type="number" step="0.1"></div>
+      <div><label>Hari biasa – OT</label><input name="m_normal_ot" type="number" step="0.1"></div>
+      <div><label>Hari rehat – jam normal</label><input name="m_rest_n" type="number" step="0.1"></div>
+      <div><label>Hari rehat – OT</label><input name="m_rest_ot" type="number" step="0.1"></div>
+      <div><label>Cuti umum – jam normal</label><input name="m_ph_n" type="number" step="0.1"></div>
+      <div><label>Cuti umum – OT</label><input name="m_ph_ot" type="number" step="0.1"></div>
+      <div style="grid-column:1/-1"><h2 style="margin:8px 0 0">Caruman (%)</h2></div>
+      <div><label>KWSP pekerja</label><input name="epfE" type="number" step="0.1"></div>
+      <div><label>KWSP majikan</label><input name="epfR" type="number" step="0.1"></div>
+      <div><label>PERKESO pekerja</label><input name="socsoE" type="number" step="0.01"></div>
+      <div><label>PERKESO majikan</label><input name="socsoR" type="number" step="0.01"></div>
+      <div><label>SIP/EIS pekerja</label><input name="eisE" type="number" step="0.01"></div>
+      <div><label>SIP/EIS majikan</label><input name="eisR" type="number" step="0.01"></div>
+      <div><label>Siling gaji PERKESO/SIP (RM)</label><input name="socsoCap" type="number"></div>
+      <div class="row"><button class="btn pri">Simpan tetapan</button></div>
+    </form>
+    <p class="note">Kadar PERKESO/SIP sebenar ikut jadual caruman rasmi. Peratus di sini anggaran — semak dengan jadual terkini KWSP &amp; PERKESO.</p>
+  </div>
+  <div class="card">
+    <h2>Cuti umum</h2>
+    <form class="form" onsubmit="addHoliday(event)">
+      <div><label>Tarikh</label><input name="date" type="date" required></div>
+      <div><label>Nama</label><input name="name" required></div>
+      <div><button class="btn pri">Tambah</button></div>
+    </form>
+    <div class="tbl" id="phList" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <h2>Data</h2>
+    <p class="muted" style="margin-top:0">Semua data disimpan dalam pelayar (browser) ini sahaja. Tekan "Simpan Backup" selalu.</p>
+    <button class="btn bad" onclick="wipeAll()">Padam semua data</button>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg"><div class="dlg-b" id="dlgBody"></div></dialog>
+
+<script>
+/* ---------- Data ---------- */
+const KEY='sistemGaji.v1';
+const DEFAULT={
+  settings:{company:'Syarikat Saya',restDay:0,
+    m_normal_n:1,m_normal_ot:1.5,m_rest_n:2,m_rest_ot:2,m_ph_n:2,m_ph_ot:3,
+    epfE:11,epfR:13,socsoE:0.5,socsoR:1.75,eisE:0.2,eisR:0.2,socsoCap:6000},
+  employees:[],times:[],leaves:[],holidays:[],adj:{}
+};
+let db=load();
+function load(){
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d)return {...DEFAULT,...d,settings:{...DEFAULT.settings,...d.settings}};}catch(e){}
+  return structuredClone(DEFAULT);
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){alert('Gagal simpan data: '+e.message);}}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rm=n=>'RM '+(+n||0).toLocaleString('ms-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2=n=>Math.round((+n||0)*100)/100;
+const hrs=n=>(+n||0).toFixed(2).replace(/\.00$/,'');
+const emp=id=>db.employees.find(e=>e.id===id);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const thisMonth=()=>today().slice(0,7);
+const DAYTYPE={normal:'Hari biasa',rest:'Hari rehat',ph:'Cuti umum'};
+const LTYPE={AL:'Tahunan',SL:'Sakit',EL:'Kecemasan',UL:'Tanpa gaji'};
+const LSTAT={P:['Menunggu','warn'],A:['Lulus','ok'],R:['Ditolak','bad']};
+const MONTHS=['Januari','Februari','Mac','April','Mei','Jun','Julai','Ogos','September','Oktober','November','Disember'];
+const monthLabel=m=>{const [y,mm]=m.split('-');return MONTHS[+mm-1]+' '+y;};
+
+/* ---------- Kiraan ---------- */
+function workedHours(t){
+  const [ih,im]=t.in.split(':').map(Number),[oh,om]=t.out.split(':').map(Number);
+  let mins=(oh*60+om)-(ih*60+im); if(mins<=0) mins+=1440;
+  return Math.max(0,(mins-(+t.brk||0))/60);
+}
+function timePay(t){
+  const e=emp(t.emp); if(!e) return {total:0,normal:0,ot:0,normalPay:0,otPay:0};
+  const s=db.settings, total=workedHours(t), normal=Math.min(total,+e.hours), ot=Math.max(0,total-e.hours);
+  const mn=+s['m_'+t.type+'_n'], mo=+s['m_'+t.type+'_ot'];
+  return {total,normal,ot,normalPay:normal*e.rate*mn,otPay:ot*e.rate*mo};
+}
+const isHoliday=d=>db.holidays.some(h=>h.date===d);
+function leaveDays(from,to,half){
+  if(half) return 0.5;
+  let n=0; const d=new Date(from+'T00:00'), end=new Date(to+'T00:00');
+  while(d<=end){ if(d.getDay()!=db.settings.restDay && !isHoliday(ymd(d))) n++; d.setDate(d.getDate()+1);}
+  return n;
+}
+// hari cuti dalam bulan tertentu (untuk bayaran)
+function leaveDaysInMonth(l,month){
+  if(l.half) return l.from.startsWith(month)?0.5:0;
+  let n=0; const d=new Date(l.from+'T00:00'), end=new Date(l.to+'T00:00');
+  while(d<=end){const s=ymd(d); if(s.startsWith(month)&&d.getDay()!=db.settings.restDay&&!isHoliday(s)) n++; d.setDate(d.getDate()+1);}
+  return n;
+}
+function leaveUsed(empId,year){
+  const u={AL:0,SL:0,UL:0};
+  db.leaves.filter(l=>l.emp===empId&&l.status==='A'&&l.from.startsWith(year)).forEach(l=>{
+    const k=l.type==='EL'?'AL':l.type; u[k]+=l.days;});
+  return u;
+}
+function payroll(empId,month){
+  const e=emp(empId), s=db.settings;
+  const ts=db.times.filter(t=>t.emp===empId&&t.date.startsWith(month));
+  let hN=0,hOT=0,normalPay=0,otPay=0;
+  ts.forEach(t=>{const p=timePay(t);hN+=p.normal;hOT+=p.ot;normalPay+=p.normalPay;otPay+=p.otPay;});
+  let paidLeaveDays=0, unpaidDays=0;
+  db.leaves.filter(l=>l.emp===empId&&l.status==='A').forEach(l=>{
+    const d=leaveDaysInMonth(l,month); if(l.type==='UL') unpaidDays+=d; else paidLeaveDays+=d;});
+  const leavePay=paidLeaveDays*e.hours*e.rate;
+  const a=db.adj[month+'_'+empId]||{};
+  const allow=+e.allow||0, bonus=+a.bonus||0, ded=+a.ded||0, pcb=+a.pcb||0;
+  const gross=normalPay+otPay+leavePay+allow+bonus;
+  const stat=e.statutory!=='0';
+  const epfBase=gross-otPay, socBase=Math.min(gross,+s.socsoCap);
+  const epfE=stat?Math.ceil(epfBase*s.epfE/100):0, epfR=stat?Math.ceil(epfBase*s.epfR/100):0;
+  const socE=stat?r2(socBase*s.socsoE/100):0, socR=stat?r2(socBase*s.socsoR/100):0;
+  const eisE=stat?r2(socBase*s.eisE/100):0, eisR=stat?r2(socBase*s.eisR/100):0;
+  const totalDed=epfE+socE+eisE+pcb+ded;
+  return {e,days:ts.length,hN,hOT,normalPay:r2(normalPay),otPay:r2(otPay),paidLeaveDays,unpaidDays,leavePay:r2(leavePay),
+    allow,bonus,ded,pcb,note:a.note||'',gross:r2(gross),epfE,epfR,socE,socR,eisE,eisR,totalDed:r2(totalDed),net:r2(gross-totalDed)};
+}
+
+/* ---------- Navigasi ---------- */
+$('#nav').addEventListener('click',ev=>{
+  const b=ev.target.closest('button'); if(!b) return;
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='t-'+b.dataset.t));
+  render();
+});
+
+/* ---------- Pekerja ---------- */
+function saveEmp(ev){
+  ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
+  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,rate:+f.rate,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,bank:f.bank,statutory:f.statutory};
+  const i=db.employees.findIndex(e=>e.id===rec.id); i>=0?db.employees[i]=rec:db.employees.push(rec);
+  save(); resetEmpForm(); render();
+}
+function editEmp(id){
+  const e=emp(id), f=$('#empForm');
+  Object.entries(e).forEach(([k,v])=>{if(f.elements[k]) f.elements[k].value=v??'';});
+  $('#empFormTitle').textContent='Kemaskini pekerja'; f.scrollIntoView({behavior:'smooth'});
+}
+function delEmp(id){
+  if(!confirm('Padam pekerja ini berserta semua rekod jam & cuti?')) return;
+  db.employees=db.employees.filter(e=>e.id!==id); db.times=db.times.filter(t=>t.emp!==id); db.leaves=db.leaves.filter(l=>l.emp!==id);
+  save(); render();
+}
+function resetEmpForm(){const f=$('#empForm');f.reset();f.elements.id.value='';$('#empFormTitle').textContent='Tambah pekerja';}
+function renderEmp(){
+  $('#empList').innerHTML=db.employees.length?`<table><thead><tr><th>Nama</th><th>Jawatan</th><th class="n">Kadar/jam</th><th class="n">Jam/hari</th><th class="n">Elaun</th><th>Cuti T/S</th><th></th></tr></thead><tbody>${
+    db.employees.map(e=>`<tr><td><b>${esc(e.name)}</b><div class="muted" style="font-size:12px">${esc(e.ic)}</div></td><td>${esc(e.pos)}</td><td class="n">${rm(e.rate)}</td><td class="n">${hrs(e.hours)}</td><td class="n">${rm(e.allow)}</td><td>${e.al} / ${e.sl}</td>
+    <td><button class="btn sm" onclick="editEmp('${e.id}')">Edit</button> <button class="btn sm bad" onclick="delEmp('${e.id}')">Padam</button></td></tr>`).join('')}</tbody></table>`
+    :'<div class="empty">Belum ada pekerja. Tambah di atas.</div>';
+}
+function fillEmpSelects(){
+  document.querySelectorAll('.empSel').forEach(s=>{
+    const v=s.value, all=s.id==='timeFilterEmp';
+    s.innerHTML=(all?'<option value="">Semua pekerja</option>':'')+db.employees.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('');
+    if([...s.options].some(o=>o.value===v)) s.value=v;
+  });
+}
+
+/* ---------- Rekod jam ---------- */
+function autoDayType(f){
+  const d=f.elements.date.value; if(!d) return;
+  f.elements.type.value=isHoliday(d)?'ph':(new Date(d+'T00:00').getDay()==db.settings.restDay?'rest':'normal');
+}
+function saveTime(ev){
+  ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
+  const rec={id:f.id||uid(),emp:f.emp,date:f.date,type:f.type,in:f.in,out:f.out,brk:+f.brk||0};
+  const dup=db.times.find(t=>t.emp===rec.emp&&t.date===rec.date&&t.id!==rec.id);
+  if(dup&&!confirm('Pekerja ini sudah ada rekod pada tarikh ini. Tambah juga?')) return;
+  const i=db.times.findIndex(t=>t.id===rec.id); i>=0?db.times[i]=rec:db.times.push(rec);
+  save(); resetTimeForm(true); renderTime();
+}
+function editTime(id){
+  const t=db.times.find(x=>x.id===id), f=$('#timeForm');
+  Object.entries(t).forEach(([k,v])=>{if(f.elements[k]) f.elements[k].value=v;}); f.scrollIntoView({behavior:'smooth'});
+}
+function delTime(id){if(!confirm('Padam rekod ini?'))return; db.times=db.times.filter(t=>t.id!==id); save(); renderTime();}
+function resetTimeForm(keep){
+  const f=$('#timeForm'), e=f.elements.emp.value, d=f.elements.date.value;
+  f.reset(); f.elements.id.value='';
+  if(keep){f.elements.emp.value=e; if(d){const n=new Date(d+'T00:00');n.setDate(n.getDate()+1);f.elements.date.value=ymd(n);autoDayType(f);}}
+  else {f.elements.date.value=today(); autoDayType(f);}
+}
+function renderTime(){
+  const m=$('#timeMonth').value, fe=$('#timeFilterEmp').value;
+  const rows=db.times.filter(t=>t.date.startsWith(m)&&(!fe||t.emp===fe)).sort((a,b)=>a.date.localeCompare(b.date)||(emp(a.emp)?.name||'').localeCompare(emp(b.emp)?.name||''));
+  let T={total:0,ot:0,normalPay:0,otPay:0};
+  const body=rows.map(t=>{const p=timePay(t);T.total+=p.total;T.ot+=p.ot;T.normalPay+=p.normalPay;T.otPay+=p.otPay;
+    const tc=t.type==='normal'?'':`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`;
+    return `<tr><td>${t.date}</td><td>${esc(emp(t.emp)?.name||'?')}</td><td>${tc}</td><td>${t.in} – ${t.out}</td><td class="n">${hrs(p.total)}</td><td class="n">${p.ot?'<b>'+hrs(p.ot)+'</b>':'–'}</td><td class="n">${rm(p.normalPay)}</td><td class="n">${rm(p.otPay)}</td>
+    <td><button class="btn sm" onclick="editTime('${t.id}')">Edit</button> <button class="btn sm bad" onclick="delTime('${t.id}')">Padam</button></td></tr>`;}).join('');
+  $('#timeList').innerHTML=rows.length?`<table><thead><tr><th>Tarikh</th><th>Pekerja</th><th>Hari</th><th>Masa</th><th class="n">Jam</th><th class="n">OT</th><th class="n">Bayaran biasa</th><th class="n">Bayaran OT</th><th></th></tr></thead><tbody>${body}</tbody>
+  <tfoot><tr><td colspan="4">Jumlah</td><td class="n">${hrs(T.total)}</td><td class="n">${hrs(T.ot)}</td><td class="n">${rm(T.normalPay)}</td><td class="n">${rm(T.otPay)}</td><td></td></tr></tfoot></table>`
+  :'<div class="empty">Tiada rekod untuk bulan ini.</div>';
+}
+
+/* ---------- Cuti ---------- */
+function saveLeave(ev){
+  ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
+  if(f.to<f.from) return alert('Tarikh "Hingga" mesti selepas "Dari".');
+  const half=f.half==='1', to=half?f.from:f.to, days=leaveDays(f.from,to,half);
+  if(!days) return alert('Tiada hari bekerja dalam julat ini (semua hari rehat / cuti umum).');
+  const e=emp(f.emp), y=f.from.slice(0,4), u=leaveUsed(f.emp,y), k=f.type==='EL'?'AL':f.type;
+  if(k==='AL'&&u.AL+days>e.al&&!confirm(`Baki cuti tahunan tidak cukup (baki ${e.al-u.AL} hari). Teruskan juga?`)) return;
+  if(k==='SL'&&u.SL+days>e.sl&&!confirm(`Baki cuti sakit tidak cukup (baki ${e.sl-u.SL} hari). Teruskan juga?`)) return;
+  db.leaves.push({id:uid(),emp:f.emp,type:f.type,from:f.from,to,half,days,reason:f.reason,status:'P',applied:today()});
+  save(); ev.target.reset(); render(); alert(`Permohonan ${days} hari dihantar.`);
+}
+function setLeave(id,st){const l=db.leaves.find(x=>x.id===id); l.status=st; save(); render();}
+function delLeave(id){if(!confirm('Padam permohonan ini?'))return; db.leaves=db.leaves.filter(l=>l.id!==id); save(); render();}
+function leaveRow(l,actions=true){
+  const [s,c]=LSTAT[l.status];
+  return `<tr><td>${esc(emp(l.emp)?.name||'?')}</td><td>${LTYPE[l.type]}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}</td><td><span class="tag ${c}">${s}</span></td>
+  <td>${actions?(l.status==='P'?`<button class="btn sm ok" onclick="setLeave('${l.id}','A')">Lulus</button> <button class="btn sm bad" onclick="setLeave('${l.id}','R')">Tolak</button> `:'')+`<button class="btn sm" onclick="delLeave('${l.id}')">Padam</button>`:''}</td></tr>`;
+}
+const leaveHead='<thead><tr><th>Pekerja</th><th>Jenis</th><th>Tarikh</th><th class="n">Hari</th><th>Sebab</th><th>Status</th><th></th></tr></thead>';
+function renderLeave(){
+  const y=String($('#leaveYear').value);
+  $('#leaveBal').innerHTML=db.employees.length?`<table><thead><tr><th>Pekerja</th><th class="n">Tahunan (guna/hak)</th><th class="n">Baki tahunan</th><th class="n">Sakit (guna/hak)</th><th class="n">Baki sakit</th><th class="n">Tanpa gaji</th></tr></thead><tbody>${
+    db.employees.map(e=>{const u=leaveUsed(e.id,y);return `<tr><td>${esc(e.name)}</td><td class="n">${u.AL} / ${e.al}</td><td class="n"><b>${e.al-u.AL}</b></td><td class="n">${u.SL} / ${e.sl}</td><td class="n"><b>${e.sl-u.SL}</b></td><td class="n">${u.UL}</td></tr>`;}).join('')}</tbody></table>`:'<div class="empty">Tiada pekerja.</div>';
+  const ls=[...db.leaves].sort((a,b)=>b.from.localeCompare(a.from));
+  $('#leaveList').innerHTML=ls.length?`<table>${leaveHead}<tbody>${ls.map(l=>leaveRow(l)).join('')}</tbody></table>`:'<div class="empty">Tiada permohonan.</div>';
+}
+
+/* ---------- Gaji ---------- */
+function renderPay(){
+  const m=$('#payMonth').value;
+  if(!db.employees.length){$('#payList').innerHTML='<div class="empty">Tiada pekerja.</div>';return;}
+  const P=db.employees.map(e=>payroll(e.id,m));
+  const sum=k=>rm(P.reduce((a,p)=>a+p[k],0));
+  $('#payList').innerHTML=`<table><thead><tr><th>Pekerja</th><th class="n">Jam biasa</th><th class="n">Jam OT</th><th class="n">Gaji jam</th><th class="n">OT</th><th class="n">Cuti berbayar</th><th class="n">Elaun+Bonus</th><th class="n">Kasar</th><th class="n">Potongan</th><th class="n">Bersih</th><th></th></tr></thead><tbody>${
+    P.map(p=>`<tr><td><b>${esc(p.e.name)}</b>${p.unpaidDays?`<div class="muted" style="font-size:12px">${p.unpaidDays} hari tanpa gaji</div>`:''}</td><td class="n">${hrs(p.hN)}</td><td class="n">${hrs(p.hOT)}</td><td class="n">${rm(p.normalPay)}</td><td class="n">${rm(p.otPay)}</td><td class="n">${rm(p.leavePay)}</td><td class="n">${rm(p.allow+p.bonus)}</td><td class="n">${rm(p.gross)}</td><td class="n">${rm(p.totalDed)}</td><td class="n"><b>${rm(p.net)}</b></td>
+    <td><button class="btn sm" onclick="adjust('${p.e.id}')">Laras</button> <button class="btn sm pri" onclick="slip('${p.e.id}')">Slip</button></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Jumlah</td><td></td><td></td><td class="n">${sum('normalPay')}</td><td class="n">${sum('otPay')}</td><td class="n">${sum('leavePay')}</td><td></td><td class="n">${sum('gross')}</td><td class="n">${sum('totalDed')}</td><td class="n">${sum('net')}</td><td></td></tr></tfoot></table>`;
+}
+function adjust(empId){
+  const m=$('#payMonth').value, a=db.adj[m+'_'+empId]||{};
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">Laras gaji – ${esc(emp(empId).name)} (${monthLabel(m)})</h2>
+  <form class="form" onsubmit="saveAdj(event,'${empId}')">
+    <div><label>Bonus / insentif (RM)</label><input name="bonus" type="number" step="0.01" value="${a.bonus||0}"></div>
+    <div><label>Potongan lain (RM)</label><input name="ded" type="number" step="0.01" value="${a.ded||0}"></div>
+    <div><label>PCB / cukai (RM)</label><input name="pcb" type="number" step="0.01" value="${a.pcb||0}"></div>
+    <div style="grid-column:1/-1"><label>Catatan</label><input name="note" value="${esc(a.note||'')}"></div>
+    <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="dlg.close()">Batal</button></div>
+  </form>`; dlg.showModal();
+}
+function saveAdj(ev,empId){
+  ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
+  db.adj[$('#payMonth').value+'_'+empId]={bonus:+f.bonus||0,ded:+f.ded||0,pcb:+f.pcb||0,note:f.note};
+  save(); dlg.close(); renderPay();
+}
+function slip(empId){
+  const m=$('#payMonth').value, p=payroll(empId,m), e=p.e;
+  const line=(k,v)=>v?`<tr><td>${k}</td><td class="n">${rm(v)}</td></tr>`:'';
+  $('#dlgBody').innerHTML=`<div class="slip">
+    <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>${esc(db.settings.company)}</h3><div class="muted">Slip Gaji – ${monthLabel(m)}</div></div>
+    <div class="noprint row"><button class="btn" onclick="print()">Cetak</button><button class="btn" onclick="dlg.close()">Tutup</button></div></div>
+    <table style="margin:14px 0"><tr><td>Nama</td><td><b>${esc(e.name)}</b></td><td>No. IC</td><td>${esc(e.ic)}</td></tr>
+    <tr><td>Jawatan</td><td>${esc(e.pos)}</td><td>Bank</td><td>${esc(e.bank)}</td></tr>
+    <tr><td>Kadar sejam</td><td>${rm(e.rate)}</td><td>Hari bekerja</td><td>${p.days}</td></tr></table>
+    <div class="two"><div><b>Pendapatan</b><table>
+      ${line(`Gaji jam (${hrs(p.hN)} jam)`,p.normalPay)}${line(`Lebih masa / OT (${hrs(p.hOT)} jam)`,p.otPay)}
+      ${line(`Cuti berbayar (${p.paidLeaveDays} hari)`,p.leavePay)}${line('Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}
+      <tr><td><b>Gaji kasar</b></td><td class="n"><b>${rm(p.gross)}</b></td></tr></table></div>
+    <div><b>Potongan</b><table>
+      ${line('KWSP',p.epfE)}${line('PERKESO',p.socE)}${line('SIP / EIS',p.eisE)}${line('PCB',p.pcb)}${line('Potongan lain',p.ded)}
+      <tr><td><b>Jumlah potongan</b></td><td class="n"><b>${rm(p.totalDed)}</b></td></tr></table></div></div>
+    <div class="card" style="margin:16px 0 8px;display:flex;justify-content:space-between;align-items:center"><b>GAJI BERSIH</b><b style="font-size:22px">${rm(p.net)}</b></div>
+    <div class="muted" style="font-size:13px">Caruman majikan: KWSP ${rm(p.epfR)} · PERKESO ${rm(p.socR)} · SIP ${rm(p.eisR)}${p.unpaidDays?` · Cuti tanpa gaji: ${p.unpaidDays} hari`:''}${p.note?`<br>Catatan: ${esc(p.note)}`:''}</div>
+  </div>`; dlg.showModal();
+}
+function exportCSV(){
+  const m=$('#payMonth').value;
+  const head=['Nama','No IC','Bank','Jam biasa','Jam OT','Gaji jam','OT','Cuti berbayar','Elaun','Bonus','Kasar','KWSP pekerja','PERKESO pekerja','SIP pekerja','PCB','Potongan lain','Bersih','KWSP majikan','PERKESO majikan','SIP majikan'];
+  const rows=db.employees.map(e=>{const p=payroll(e.id,m);return [e.name,e.ic,e.bank,hrs(p.hN),hrs(p.hOT),p.normalPay,p.otPay,p.leavePay,p.allow,p.bonus,p.gross,p.epfE,p.socE,p.eisE,p.pcb,p.ded,p.net,p.epfR,p.socR,p.eisR];});
+  const csv=[head,...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  download(`gaji-${m}.csv`,'﻿'+csv,'text/csv');
+}
+
+/* ---------- Utama ---------- */
+function renderDash(){
+  const m=$('#dashMonth').value, P=db.employees.map(e=>payroll(e.id,m)), s=k=>P.reduce((a,p)=>a+p[k],0);
+  const pend=db.leaves.filter(l=>l.status==='P');
+  const onLeave=db.leaves.filter(l=>l.status==='A'&&l.from<=today()&&l.to>=today()).length;
+  $('#dashStats').innerHTML=[['Pekerja',db.employees.length],['Jumlah jam',hrs(s('hN')+s('hOT'))],['Jam OT',hrs(s('hOT'))],['Bayaran OT',rm(s('otPay'))],
+    ['Gaji kasar',rm(s('gross'))],['Gaji bersih',rm(s('net'))],['Cuti menunggu',pend.length],['Bercuti hari ini',onLeave]]
+    .map(([k,v])=>`<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  $('#dashLeave').innerHTML=pend.length?`<div class="tbl"><table>${leaveHead}<tbody>${pend.map(l=>leaveRow(l)).join('')}</tbody></table></div>`:'<div class="empty">Tiada.</div>';
+}
+
+/* ---------- Tetapan ---------- */
+function saveSettings(ev){
+  ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
+  Object.keys(f).forEach(k=>db.settings[k]=k==='company'?f[k]:+f[k]); save(); render(); alert('Tetapan disimpan.');
+}
+function addHoliday(ev){
+  ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
+  db.holidays=db.holidays.filter(h=>h.date!==f.date); db.holidays.push(f); db.holidays.sort((a,b)=>a.date.localeCompare(b.date));
+  save(); ev.target.reset(); renderSet();
+}
+function delHoliday(d){db.holidays=db.holidays.filter(h=>h.date!==d); save(); renderSet();}
+function renderSet(){
+  const f=$('#setForm'); Object.entries(db.settings).forEach(([k,v])=>{if(f.elements[k]) f.elements[k].value=v;});
+  $('#phList').innerHTML=db.holidays.length?`<table><tbody>${db.holidays.map(h=>`<tr><td>${h.date}</td><td>${esc(h.name)}</td><td><button class="btn sm bad" onclick="delHoliday('${h.date}')">Padam</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Belum ada cuti umum.</div>';
+}
+function wipeAll(){if(confirm('Padam SEMUA data? Tindakan ini tidak boleh diundur.')&&confirm('Pasti?')){db=structuredClone(DEFAULT);save();render();}}
+
+/* ---------- Backup ---------- */
+function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+function exportData(){download(`backup-gaji-${today()}.json`,JSON.stringify(db,null,2),'application/json');}
+function importData(inp){
+  const file=inp.files[0]; if(!file) return;
+  file.text().then(t=>{const d=JSON.parse(t); if(!d.employees) throw 0;
+    if(confirm('Ganti semua data sekarang dengan backup ini?')){db={...DEFAULT,...d,settings:{...DEFAULT.settings,...d.settings}};save();render();}
+  }).catch(()=>alert('Fail backup tidak sah.')).finally(()=>inp.value='');
+}
+
+/* ---------- Mula ---------- */
+function render(){
+  $('#coName').textContent=db.settings.company||'Sistem Gaji';
+  fillEmpSelects(); renderDash(); renderEmp(); renderTime(); renderLeave(); renderPay(); renderSet();
+}
+const dlg=$('#dlg');
+['#dashMonth','#timeMonth','#payMonth'].forEach(s=>$(s).value=thisMonth());
+$('#leaveYear').value=new Date().getFullYear();
+render(); resetTimeForm();
+</script>
+</body>
+</html>
