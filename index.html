@@ -54,6 +54,20 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .slip .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media (max-width:560px){.slip .two{grid-template-columns:1fr}}
 .note{font-size:13px;color:var(--muted);margin-top:8px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{font-size:12px;color:var(--muted);text-align:center;padding:4px 0;font-weight:600}
+.cal .d{min-height:78px;border:1px solid var(--line);border-radius:8px;padding:4px 5px;font-size:12px;min-width:0;overflow:hidden;background:var(--card)}
+.cal .d.out{visibility:hidden}
+.cal .d.rest{background:var(--bg)}
+.cal .d.ph{background:var(--bad-soft);border-color:var(--bad)}
+.cal .n{font-weight:700;font-size:13px;display:inline-block;padding:0 5px;border-radius:99px}
+.cal .d.today .n{background:var(--pri);color:#fff}
+.cal .ev{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;line-height:1.3}
+.cal .ev.ph{color:var(--bad);font-weight:600}
+.cal .ev.lv{color:var(--ok)}.cal .ev.lp{color:var(--warn)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--line);vertical-align:-2px;margin-right:5px}
+@media (max-width:560px){.cal{gap:2px}.cal .d{min-height:60px;padding:3px 2px}.cal .ev{font-size:10px}.cal .n{font-size:12px;padding:0 3px}}
 @media print{
   body *{visibility:hidden}
   dialog[open],dialog[open] *{visibility:visible}
@@ -71,6 +85,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </div>
   <nav id="nav">
     <button data-t="dash" class="on">Utama</button>
+    <button data-t="cal">Kalender</button>
     <button data-t="emp">Pekerja</button>
     <button data-t="time">Rekod Jam &amp; OT</button>
     <button data-t="leave">Cuti</button>
@@ -85,6 +100,26 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="row" style="margin-bottom:12px"><label style="margin:0">Bulan</label><input type="month" id="dashMonth" style="width:auto" onchange="renderDash()"></div>
   <div class="grid" id="dashStats"></div>
   <div class="card" style="margin-top:16px"><h2>Permohonan cuti menunggu kelulusan</h2><div id="dashLeave"></div></div>
+</section>
+
+<!-- KALENDER -->
+<section id="t-cal" class="hide">
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn sm" onclick="calMove(-1)" aria-label="Bulan sebelum">&#8249;</button>
+      <h2 id="calTitle" style="margin:0;min-width:150px;text-align:center"></h2>
+      <button class="btn sm" onclick="calMove(1)" aria-label="Bulan seterusnya">&#8250;</button>
+      <button class="btn sm" onclick="calMove(0)">Bulan ini</button>
+    </div>
+    <div class="cal" id="calGrid"></div>
+    <div class="legend">
+      <span><i style="background:var(--bad-soft);border-color:var(--bad)"></i>Cuti umum</span>
+      <span><i style="background:var(--bg)"></i>Hari rehat</span>
+      <span style="color:var(--ok)">&#9632; Cuti lulus</span>
+      <span style="color:var(--warn)">&#9632; Cuti menunggu</span>
+    </div>
+  </div>
+  <div class="card"><h2>Cuti umum bulan ini</h2><div class="tbl" id="calPH"></div></div>
 </section>
 
 <!-- PEKERJA -->
@@ -199,6 +234,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </div>
   <div class="card">
     <h2>Cuti umum</h2>
+    <div class="form" style="margin-bottom:8px">
+      <div><label for="phState">Negeri</label><select id="phState"><option value="KDH">Kedah</option><option value="KTN">Kelantan</option><option value="TRG">Terengganu</option></select></div>
+      <div><button type="button" class="btn pri" onclick="loadPH()">Masukkan cuti umum 2026 &amp; 2027</button></div>
+    </div>
+    <p class="note" style="margin-bottom:16px">Termasuk cuti ganti (cuti jatuh pada Jumaat/Sabtu diganti hari bekerja berikutnya). Tarikh cuti Islam ialah anggaran dan boleh berubah ikut pengisytiharan rasmi — semak dengan warta JPM / kerajaan negeri dan betulkan di bawah jika perlu.</p>
     <form class="form" onsubmit="addHoliday(event)">
       <div><label>Tarikh</label><input name="date" type="date" required></div>
       <div><label>Nama</label><input name="name" required></div>
@@ -472,6 +512,102 @@ function renderDash(){
   $('#dashLeave').innerHTML=pend.length?`<div class="tbl"><table>${leaveHead}<tbody>${pend.map(l=>leaveRow(l)).join('')}</tbody></table></div>`:'<div class="empty">Tiada.</div>';
 }
 
+/* ---------- Kalender ---------- */
+let calM=thisMonth();
+const HARI=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+function calMove(n){
+  if(!n) calM=thisMonth(); else {const [y,m]=calM.split('-').map(Number); calM=ymd(new Date(y,m-1+n,1)).slice(0,7);}
+  renderCal();
+}
+function renderCal(){
+  const [y,m]=calM.split('-').map(Number); $('#calTitle').textContent=monthLabel(calM);
+  const days=new Date(y,m,0).getDate(), lead=(new Date(y,m-1,1).getDay()+6)%7, td=today();
+  let html=['Isn','Sel','Rab','Kha','Jum','Sab','Ahd'].map(h=>`<div class="h">${h}</div>`).join('')+'<div class="d out"></div>'.repeat(lead);
+  for(let d=1;d<=days;d++){
+    const ds=calM+'-'+String(d).padStart(2,'0'), dow=new Date(y,m-1,d).getDay();
+    const ph=db.holidays.filter(h=>h.date===ds);
+    const lv=db.leaves.filter(l=>l.status!=='R'&&l.from<=ds&&l.to>=ds);
+    const cls=['d']; if(ph.length) cls.push('ph'); else if(dow==db.settings.restDay) cls.push('rest'); if(ds===td) cls.push('today');
+    const tip=[...ph.map(h=>h.name),...lv.map(l=>(emp(l.emp)?.name||'?')+' – Cuti '+LTYPE[l.type]+(l.status==='P'?' (menunggu)':''))].join('\n');
+    html+=`<div class="${cls.join(' ')}" title="${esc(tip)}"><span class="n">${d}</span>${
+      ph.map(h=>`<span class="ev ph">${esc(h.name)}</span>`).join('')}${
+      lv.map(l=>`<span class="ev ${l.status==='A'?'lv':'lp'}">${esc(emp(l.emp)?.name||'?')}</span>`).join('')}</div>`;
+  }
+  $('#calGrid').innerHTML=html;
+  const ph=db.holidays.filter(h=>h.date.startsWith(calM));
+  $('#calPH').innerHTML=ph.length?`<table><tbody>${ph.map(h=>`<tr><td>${h.date}</td><td>${HARI[new Date(h.date+'T00:00').getDay()]}</td><td style="white-space:normal">${esc(h.name)}</td></tr>`).join('')}</tbody></table>`
+    :'<div class="empty">Tiada cuti umum bulan ini.</div>';
+}
+
+/* ---------- Cuti umum siap (Kedah / Kelantan / Terengganu) ---------- */
+// [tarikh, nama, negeri] — '*' = ketiga-tiga negeri. Tarikh cuti Islam ialah anggaran.
+const NEGERI={KDH:'Kedah',KTN:'Kelantan',TRG:'Terengganu'};
+const PH_DATA=[
+ ['2026-01-17','Israk dan Mikraj','KDH TRG'],
+ ['2026-02-17','Tahun Baru Cina','*'],['2026-02-18','Tahun Baru Cina (Hari Kedua)','*'],
+ ['2026-02-19','Awal Ramadan','KDH'],
+ ['2026-03-04','Ulang Tahun Pertabalan Sultan Terengganu','TRG'],
+ ['2026-03-07','Nuzul Al-Quran','KTN TRG'],
+ ['2026-03-21','Hari Raya Aidilfitri','*'],['2026-03-22','Hari Raya Aidilfitri (Hari Kedua)','*'],
+ ['2026-04-26','Hari Keputeraan Sultan Terengganu','TRG'],
+ ['2026-05-01','Hari Pekerja','*'],
+ ['2026-05-26','Hari Arafah','KTN TRG'],
+ ['2026-05-27','Hari Raya Aidiladha','*'],['2026-05-28','Hari Raya Aidiladha (Hari Kedua)','*'],
+ ['2026-05-31','Hari Wesak','*'],
+ ['2026-06-01','Hari Keputeraan Yang di-Pertuan Agong','*'],
+ ['2026-06-17','Awal Muharram','*'],
+ ['2026-06-21','Hari Keputeraan Sultan Kedah','KDH'],
+ ['2026-08-25','Maulidur Rasul','*'],
+ ['2026-08-31','Hari Kebangsaan','*'],
+ ['2026-09-16','Hari Malaysia','*'],
+ ['2026-09-29','Hari Keputeraan Sultan Kelantan','KTN'],['2026-09-30','Hari Keputeraan Sultan Kelantan (Hari Kedua)','KTN'],
+ ['2026-11-08','Hari Deepavali','*'],
+ ['2026-12-25','Hari Krismas','*'],
+ ['2027-01-06','Israk dan Mikraj','KDH TRG'],
+ ['2027-02-06','Tahun Baru Cina','*'],['2027-02-07','Tahun Baru Cina (Hari Kedua)','*'],
+ ['2027-02-08','Awal Ramadan','KDH'],
+ ['2027-02-24','Nuzul Al-Quran','KTN TRG'],
+ ['2027-03-04','Ulang Tahun Pertabalan Sultan Terengganu','TRG'],
+ ['2027-03-10','Hari Raya Aidilfitri','*'],['2027-03-11','Hari Raya Aidilfitri (Hari Kedua)','*'],
+ ['2027-04-26','Hari Keputeraan Sultan Terengganu','TRG'],
+ ['2027-05-01','Hari Pekerja','*'],
+ ['2027-05-16','Hari Arafah','KTN TRG'],
+ ['2027-05-17','Hari Raya Aidiladha','*'],['2027-05-18','Hari Raya Aidiladha (Hari Kedua)','*'],
+ ['2027-05-20','Hari Wesak','*'],
+ ['2027-06-06','Awal Muharram','*'],
+ ['2027-06-07','Hari Keputeraan Yang di-Pertuan Agong','*'],
+ ['2027-06-20','Hari Keputeraan Sultan Kedah','KDH'],
+ ['2027-08-15','Maulidur Rasul','*'],
+ ['2027-08-31','Hari Kebangsaan','*'],
+ ['2027-09-16','Hari Malaysia','*'],
+ ['2027-09-29','Hari Keputeraan Sultan Kelantan','KTN'],['2027-09-30','Hari Keputeraan Sultan Kelantan (Hari Kedua)','KTN'],
+ ['2027-10-28','Hari Deepavali','*'],
+ ['2027-12-25','Hari Krismas','*'],
+ ['2027-12-26','Israk dan Mikraj','KDH TRG'],
+];
+function stateHolidays(st){
+  const base=PH_DATA.filter(r=>r[2]==='*'||r[2].split(' ').includes(st)).map(r=>({date:r[0],name:r[1]})).sort((a,b)=>a.date.localeCompare(b.date));
+  const taken=new Set(base.map(h=>h.date)), out=[...base], WEEKEND=[5,6]; // Jumaat & Sabtu
+  base.forEach(h=>{
+    const d=new Date(h.date+'T00:00'); if(!WEEKEND.includes(d.getDay())) return;
+    do d.setDate(d.getDate()+1); while(WEEKEND.includes(d.getDay())||taken.has(ymd(d)));
+    taken.add(ymd(d)); out.push({date:ymd(d),name:'Cuti ganti '+h.name});
+  });
+  return out.sort((a,b)=>a.date.localeCompare(b.date));
+}
+const okBox=m=>Promise.resolve(confirm(m));
+const notify=m=>alert(m);
+async function loadPH(){
+  const st=$('#phState').value, list=stateHolidays(st), have=new Set(db.holidays.map(h=>h.date));
+  const add=list.filter(h=>!have.has(h.date));
+  if(!add.length) return notify(`Semua cuti umum ${NEGERI[st]} 2026 & 2027 sudah ada.`);
+  if(!await okBox(`Masukkan ${add.length} cuti umum ${NEGERI[st]} (2026 & 2027, termasuk cuti ganti)? Tarikh yang sudah ada tidak diubah.`)) return;
+  db.holidays.push(...add); db.holidays.sort((a,b)=>a.date.localeCompare(b.date)); db.settings.state=st; save(); render();
+  if(db.settings.restDay!=5 && await okBox(`${add.length} cuti umum dimasukkan. Di ${NEGERI[st]} hujung minggu ialah Jumaat & Sabtu. Tukar hari rehat mingguan kepada Jumaat?`)){
+    db.settings.restDay=5; save(); render();
+  }
+}
+
 /* ---------- Tetapan ---------- */
 function saveSettings(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
@@ -484,6 +620,7 @@ function addHoliday(ev){
 }
 function delHoliday(d){db.holidays=db.holidays.filter(h=>h.date!==d); save(); renderSet();}
 function renderSet(){
+  if(db.settings.state) $('#phState').value=db.settings.state;
   const f=$('#setForm'); Object.entries(db.settings).forEach(([k,v])=>{if(f.elements[k]) f.elements[k].value=v;});
   $('#phList').innerHTML=db.holidays.length?`<table><tbody>${db.holidays.map(h=>`<tr><td>${h.date}</td><td>${esc(h.name)}</td><td><button class="btn sm bad" onclick="delHoliday('${h.date}')">Padam</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Belum ada cuti umum.</div>';
 }
@@ -502,7 +639,7 @@ function importData(inp){
 /* ---------- Mula ---------- */
 function render(){
   $('#coName').textContent=db.settings.company||'Sistem Gaji';
-  fillEmpSelects(); renderDash(); renderEmp(); renderTime(); renderLeave(); renderPay(); renderSet();
+  fillEmpSelects(); renderDash(); renderCal(); renderEmp(); renderTime(); renderLeave(); renderPay(); renderSet();
 }
 const dlg=$('#dlg');
 ['#dashMonth','#timeMonth','#payMonth'].forEach(s=>$(s).value=thisMonth());

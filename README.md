@@ -6,6 +6,7 @@ Aplikasi gaji satu fail (`index.html`) — buka terus dalam browser, tak perlu s
 - **Rekod Jam & OT** — masuk/keluar/rehat; jam lebih dari jam normal = OT
 - **Cuti** — tahunan, sakit, kecemasan, tanpa gaji; lulus/tolak; baki automatik
 - **Gaji** — kasar, KWSP/PERKESO/SIP, PCB, bonus, potongan, slip gaji (cetak), CSV
-- **Tetapan** — gandaan OT (biasa 1.5x, hari rehat 2x, cuti umum 3x), kadar caruman, cuti umum
+- **Kalender** — paparan bulanan: cuti umum, hari rehat, pekerja bercuti
+- **Tetapan** — cuti umum Kedah / Kelantan / Terengganu 2026–2027 (siap dengan cuti ganti), gandaan OT (biasa 1.5x, hari rehat 2x, cuti umum 3x), kadar caruman, cuti umum
 
 Data disimpan dalam browser (localStorage). Guna "Simpan Backup" selalu.
