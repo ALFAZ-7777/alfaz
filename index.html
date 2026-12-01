@@ -222,6 +222,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Hari rehat mingguan</label><select name="restDay">
         <option value="0">Ahad</option><option value="1">Isnin</option><option value="2">Selasa</option><option value="3">Rabu</option>
         <option value="4">Khamis</option><option value="5">Jumaat</option><option value="6">Sabtu</option><option value="-1">Tiada</option></select></div>
+      <div class="online-only" hidden><label>Rehat auto untuk punch kad (minit)</label><input name="punchBrk" type="number" min="0" step="5"></div>
       <div style="grid-column:1/-1"><h2 style="margin:8px 0 0">Gandaan bayaran</h2></div>
       <div><label>Hari biasa – jam normal</label><input name="m_normal_n" type="number" step="0.1"></div>
       <div><label>Hari biasa – OT</label><input name="m_normal_ot" type="number" step="0.1"></div>
@@ -278,7 +279,7 @@ const KEY='sistemGaji.v1';
 const DEFAULT={
   settings:{company:'Syarikat Saya',restDay:0,
     m_normal_n:1,m_normal_ot:1.5,m_rest_n:2,m_rest_ot:2,m_ph_n:2,m_ph_ot:3,
-    epfE:11,epfR:13,socsoE:0.5,socsoR:1.75,eisE:0.2,eisR:0.2,socsoCap:6000,
+    epfE:11,epfR:13,socsoE:0.5,socsoR:1.75,eisE:0.2,eisR:0.2,socsoCap:6000,punchBrk:60,
     otMinMin:0,otMaxDay:0,otMaxMonth:0,otRateMin:0,otRateMax:0},
   employees:[],times:[],leaves:[],holidays:[],adj:{},paid:{}
 };
@@ -874,5 +875,12 @@ $('#leaveYear').value=new Date().getFullYear();
 $('#payHalf').value=new Date().getDate()<=15?'1':'2';
 render(); resetTimeForm();
 </script>
+<!-- ONLINE -->
+<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="online.js"></script>
+<!-- /ONLINE -->
 </body>
 </html>

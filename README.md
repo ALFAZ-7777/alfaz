@@ -1,6 +1,6 @@
 # Sistem Gaji
 
-Aplikasi gaji satu fail (`index.html`) — buka terus dalam browser, tak perlu server.
+Aplikasi gaji (`index.html`). Boleh digunakan **dalam talian** (Firebase + GitHub Pages, dengan log masuk pemilik & staff) atau **luar talian** dalam browser.
 
 - **Pekerja** — jenis gaji: bulanan (gaji pokok) atau per jam; kadar sejam, jam normal sehari, elaun, hak cuti
 - **Rekod Jam & OT** — masuk/keluar/rehat; jam lebih dari jam normal = OT; had OT min/max (jam sehari, sebulan, kadar sejam); butang Salin (satu rekod) dan Salin semua jam (1–15, 16–akhir atau sebulan) ke pekerja lain
@@ -9,4 +9,7 @@ Aplikasi gaji satu fail (`index.html`) — buka terus dalam browser, tak perlu s
 - **Kalender** — paparan bulanan: cuti umum, hari rehat, pekerja bercuti
 - **Tetapan** — cuti umum Kedah / Kelantan / Terengganu 2026–2027 (siap dengan cuti ganti), gandaan OT (biasa 1.5x, hari rehat 2x, cuti umum 3x), kadar caruman, cuti umum
 
-Data disimpan dalam browser (localStorage). Guna "Simpan Backup" selalu.
+- **Dalam talian** (`online.js`) — log masuk pemilik (sistem penuh) & staff (ID + PIN): punch masuk/keluar ikut masa pelayan, mohon cuti, baki cuti, jam sendiri. Staff tidak nampak gaji. Peraturan keselamatan dalam `firestore.rules`.
+
+**Sediakan dalam talian:** ikut [PANDUAN-ONLINE.md](PANDUAN-ONLINE.md), kemudian isi `firebase-config.js`.
+Selagi `firebase-config.js` belum diisi, sistem berjalan dalam mod luar talian (data dalam browser sahaja, guna "Simpan Backup").

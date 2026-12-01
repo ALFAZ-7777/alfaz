@@ -1,0 +1,383 @@
+/* Sistem Gaji — lapisan dalam talian (Firebase Auth + Firestore).
+   Dimuat selepas skrip utama index.html. Menggantikan simpanan pelayar dengan
+   pangkalan data dalam talian, dan menambah log masuk pemilik / staff. */
+(function(){
+'use strict';
+const cfg=window.FIREBASE_CONFIG;
+const hdr=document.querySelector('header'), mainEl=document.querySelector('main');
+
+/* ---------- Gaya ---------- */
+const css=document.createElement('style');
+css.textContent=`
+#gate{max-width:520px;margin:0 auto;padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#gate h1{font-size:22px;margin:0 0 4px}
+#gate .sub{color:var(--muted);margin:0 0 20px}
+#gate form{display:grid;gap:12px}
+.err{background:var(--bad-soft);color:var(--bad);padding:10px 12px;border-radius:8px;font-size:14px}
+.okmsg{background:var(--ok-soft);color:var(--ok);padding:10px 12px;border-radius:8px;font-size:14px}
+.clock{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.punch{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 8px}
+.punch button{padding:22px 8px;font-size:17px;font-weight:700;border-radius:12px;white-space:normal;min-width:0}
+.punch .in{background:var(--ok);border-color:var(--ok);color:#fff}
+.punch .out{background:var(--bad);border-color:var(--bad);color:#fff}
+.punch button:disabled{opacity:.35;cursor:not-allowed}
+.sync{font-size:12px;color:var(--muted)}
+.banner{background:var(--warn-soft);color:var(--warn);padding:10px 16px;font-size:14px;text-align:center}
+`;
+document.head.appendChild(css);
+
+const gate=document.createElement('div'); gate.id='gate'; gate.hidden=true;
+document.body.insertBefore(gate,hdr);
+const show=html=>{hdr.hidden=true;mainEl.hidden=true;gate.hidden=false;gate.innerHTML=html;};
+
+/* Belum disambung ke Firebase: guna versi pelayar (luar talian) seperti biasa. */
+if(!cfg){
+  const b=document.createElement('div'); b.className='banner';
+  b.textContent='Mod luar talian: data disimpan dalam pelayar ini sahaja. Sistem dalam talian belum disambung (firebase-config.js).';
+  document.body.insertBefore(b,hdr);
+  return;
+}
+if(!window.firebase){
+  show(`<h1>Tidak dapat disambung</h1><p class="sub">Semak sambungan internet dan muat semula halaman ini.</p><button class="btn pri" onclick="location.reload()">Muat semula</button>`);
+  return;
+}
+
+/* ---------- Firebase ---------- */
+firebase.initializeApp(cfg);
+const auth=firebase.auth(), fs=firebase.firestore();
+const EMU=!!window.FIREBASE_EMULATOR;
+if(EMU){auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});fs.useEmulator('127.0.0.1',8080);}
+const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
+const STAFF_DOMAIN='staff.sistemgaji.app';
+const loginEmail=id=>id.includes('@')?id.trim():id.trim().toLowerCase()+'@'+STAFF_DOMAIN;
+const SNAP={serverTimestamps:'estimate'};
+hdr.hidden=true; mainEl.hidden=true;
+document.querySelectorAll('.online-only').forEach(x=>x.hidden=false);
+
+/* Masa Malaysia untuk punch kad (dari masa pelayan) */
+const KLF=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function kl(d){const p=Object.fromEntries(KLF.formatToParts(d).map(x=>[x.type,x.value]));return {date:`${p.year}-${p.month}-${p.day}`,time:`${p.hour}:${p.minute}`};}
+const klToday=()=>kl(new Date()).date;
+
+/* JSON tetap (kunci disusun) untuk banding perubahan */
+function J(v){
+  if(Array.isArray(v)) return '['+v.map(J).join(',')+']';
+  if(v&&typeof v==='object') return '{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+J(v[k])).join(',')+'}';
+  return JSON.stringify(v===undefined?null:v);
+}
+const clean=o=>JSON.parse(JSON.stringify(o));
+
+/* Rekod punch → rekod jam biasa */
+function normTime(id,d){
+  if(!d.punch) return {id,emp:d.emp,date:d.date,type:d.type,in:d.in,out:d.out,brk:d.brk==null?0:d.brk};
+  const i=d.inAt?kl(d.inAt.toDate()):null, o=d.outAt?kl(d.outAt.toDate()):null;
+  const date=d.date||(i?i.date:klToday());
+  let brk=d.brk;
+  if(brk==null){ brk=(d.inAt&&d.outAt&&(d.outAt.toMillis()-d.inAt.toMillis())/36e5>=5)?(+db.settings.punchBrk||0):0; }
+  return {id,emp:d.emp,date,type:d.type||dayTypeOf(date),in:d.in||(i?i.time:''),out:d.out||(o?o.time:''),brk,punch:true};
+}
+// punch yang belum keluar: 0 jam
+const _wh=workedHours;
+workedHours=t=>(!t.in||!t.out)?0:_wh(t);
+
+let role=null;
+const errBox=e=>`<div class="err">${esc(msg(e))}</div>`;
+function msg(e){
+  const c=e&&e.code||'';
+  if(c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')||c.includes('invalid-login')) return 'ID atau PIN / kata laluan salah.';
+  if(c.includes('too-many-requests')) return 'Terlalu banyak cubaan. Tunggu sebentar dan cuba lagi.';
+  if(c.includes('email-already-in-use')) return 'ID ini sudah digunakan. Pilih ID lain.';
+  if(c.includes('weak-password')) return 'Kata laluan / PIN terlalu pendek (sekurang-kurangnya 6 aksara).';
+  if(c.includes('invalid-email')) return 'ID atau emel tidak sah.';
+  if(c.includes('permission-denied')) return 'Tiada kebenaran. Semak peraturan Firestore (firestore.rules) sudah ditampal.';
+  if(c.includes('network')||c.includes('unavailable')) return 'Tiada sambungan internet. Cuba lagi.';
+  return (e&&e.message)||String(e);
+}
+
+/* ---------- Log masuk ---------- */
+async function showLogin(note){
+  let hasOwner=true;
+  try{ hasOwner=(await fs.doc('config/owner').get()).exists; }catch(e){}
+  show(`<h1 id="lgTitle"></h1><p class="sub">Log masuk untuk teruskan</p>
+  ${note?`<div class="okmsg" style="margin-bottom:12px">${esc(note)}</div>`:''}
+  <form id="lgForm">
+    <div><label for="lgId">ID staff atau emel pemilik</label><input id="lgId" autocomplete="username" required autocapitalize="none"></div>
+    <div><label for="lgPw">PIN / kata laluan</label><input id="lgPw" type="password" autocomplete="current-password" required></div>
+    <div id="lgErr"></div>
+    <button class="btn pri">Log masuk</button>
+  </form>
+  ${hasOwner?'':`<div class="card" style="margin-top:24px"><h2>Kali pertama? Cipta akaun pemilik</h2>
+    <p class="muted" style="margin-top:0">Akaun pertama yang dicipta menjadi pemilik sistem ini (akses penuh). Buat sekarang supaya tiada orang lain menuntutnya.</p>
+    <form id="ownForm"><div><label for="owEm">Emel</label><input id="owEm" type="email" required autocomplete="username"></div>
+    <div><label for="owPw">Kata laluan (sekurang-kurangnya 8 aksara)</label><input id="owPw" type="password" minlength="8" required autocomplete="new-password"></div>
+    <div id="owErr"></div><button class="btn">Cipta akaun pemilik</button></form></div>`}`);
+  $('#lgTitle').textContent='Sistem Gaji';
+  $('#lgForm').onsubmit=async ev=>{
+    ev.preventDefault(); const b=ev.target.querySelector('button'); b.disabled=true; $('#lgErr').innerHTML='';
+    try{ await auth.signInWithEmailAndPassword(loginEmail($('#lgId').value),$('#lgPw').value); }
+    catch(e){ $('#lgErr').innerHTML=errBox(e); b.disabled=false; }
+  };
+  const of=$('#ownForm');
+  if(of) of.onsubmit=async ev=>{
+    ev.preventDefault(); const b=of.querySelector('button'); b.disabled=true; $('#owErr').innerHTML='';
+    try{
+      const cr=await auth.createUserWithEmailAndPassword($('#owEm').value.trim(),$('#owPw').value);
+      await fs.doc('config/owner').set({uid:cr.user.uid});
+      location.reload();
+    }catch(e){ $('#owErr').innerHTML=errBox(e); b.disabled=false; }
+  };
+}
+
+auth.onAuthStateChanged(async user=>{
+  if(!user){ role=null; return showLogin(); }
+  show('<p class="sub">Memuatkan…</p>');
+  try{
+    const o=await fs.doc('config/owner').get();
+    if(o.exists&&o.data().uid===user.uid){ role='owner'; startOwner(user); }
+    else { role='staff'; startStaff(user); }
+  }catch(e){ show(errBox(e)+'<button class="btn" style="margin-top:12px" onclick="firebase.auth().signOut()">Log keluar</button>'); }
+});
+const logout=()=>auth.signOut().then(()=>location.reload());
+
+/* =====================================================================
+   PEMILIK: sistem penuh, data disegerakkan dengan Firestore
+   ===================================================================== */
+let ready=false, got={}, lastState=null, lastPub=null;
+const lastT=new Map(), lastL=new Map(), lastStaff=new Map(), rawT=new Map(), rawL=new Map();
+let syncEl;
+const stateObj=()=>({settings:db.settings,employees:db.employees,holidays:db.holidays,adj:db.adj,paid:db.paid});
+const pubObj=()=>({company:db.settings.company||'',restDay:+db.settings.restDay,holidays:db.holidays,punchBrk:+db.settings.punchBrk||0});
+function staffDocs(){
+  const m=new Map();
+  db.employees.filter(e=>e.uid&&e.access!==false).forEach(e=>m.set(e.uid,{empId:e.id,name:e.name,login:e.login||'',al:+e.al||0,sl:+e.sl||0,hours:+e.hours||8}));
+  return m;
+}
+function setSync(t,bad){ if(syncEl){syncEl.textContent=t;syncEl.style.color=bad?'var(--bad)':'';} }
+
+// Ganti simpanan pelayar: hantar hanya perubahan ke Firestore
+save=function(){
+  if(role!=='owner'||!ready) return;
+  const ops=[];
+  const st=J(stateObj()); if(st!==lastState){ lastState=st; const v=clean(stateObj()); ops.push(b=>b.set(fs.doc('state/main'),v)); }
+  const syncCol=(col,list,last,merge)=>{
+    const cur=new Map(list.map(r=>[r.id,r]));
+    cur.forEach((r,id)=>{const j=J(r); if(last.get(id)!==j){ last.set(id,j); const v=clean(r); ops.push(b=>merge?b.set(fs.doc(col+'/'+id),v,{merge:true}):b.set(fs.doc(col+'/'+id),v)); }});
+    [...last.keys()].forEach(id=>{ if(!cur.has(id)){ last.delete(id); ops.push(b=>b.delete(fs.doc(col+'/'+id))); }});
+  };
+  syncCol('times',db.times,lastT,true);
+  syncCol('leaves',db.leaves,lastL,false);
+  const sd=staffDocs();
+  sd.forEach((v,uid)=>{const j=J(v); if(lastStaff.get(uid)!==j){ lastStaff.set(uid,j); ops.push(b=>b.set(fs.doc('staff/'+uid),v)); }});
+  [...lastStaff.keys()].forEach(uid=>{ if(!sd.has(uid)){ lastStaff.delete(uid); ops.push(b=>b.delete(fs.doc('staff/'+uid))); }});
+  const pj=J(pubObj()); if(pj!==lastPub){ lastPub=pj; const v=clean(pubObj()); ops.push(b=>b.set(fs.doc('pub/cal'),v)); }
+  if(!ops.length) return;
+  setSync('Menyimpan…');
+  const chunks=[]; for(let i=0;i<ops.length;i+=400) chunks.push(ops.slice(i,i+400));
+  Promise.all(chunks.map(c=>{const b=fs.batch(); c.forEach(f=>f(b)); return b.commit();}))
+    .then(()=>setSync('✔ Disimpan dalam talian'))
+    .catch(e=>{ setSync('⚠ Gagal simpan: '+msg(e),true); alert('Gagal simpan ke pangkalan data: '+msg(e)); });
+};
+
+function liveRender(){
+  if(!ready) return;
+  const a=document.activeElement;
+  if(a&&a.closest&&(a.closest('#setForm')||a.closest('#empForm'))){ fillEmpSelects(); renderDash(); renderCal(); renderTime(); renderLeave(); renderPay(); renderAcc(); }
+  else render();
+}
+function rebuildTimes(){
+  db.times=[...rawT].map(([id,d])=>normTime(id,d));
+  lastT.clear(); db.times.forEach(t=>lastT.set(t.id,J(t)));
+}
+function gotAll(k){
+  got[k]=true;
+  if(ready||!(got.s&&got.t&&got.l&&got.f)) return;
+  ready=true; hdr.hidden=false; mainEl.hidden=false; gate.hidden=true;
+  render(); save();
+}
+function startOwner(user){
+  db=structuredClone(DEFAULT);
+  // butang log keluar + status
+  const top=document.querySelector('.top');
+  syncEl=document.createElement('span'); syncEl.className='sync'; syncEl.textContent='✔ Dalam talian';
+  const lo=document.createElement('button'); lo.className='btn sm'; lo.textContent='Log keluar'; lo.onclick=logout;
+  top.append(syncEl,lo);
+  document.querySelector('#t-set .card:last-child p.muted').textContent='Data disimpan dalam talian dan sama di semua peranti. "Simpan Backup" masih boleh digunakan untuk salinan tambahan, atau untuk memindahkan data dari versi lama.';
+  const fail=e=>{ setSync('⚠ '+msg(e),true); if(!ready) show(errBox(e)+'<button class="btn" style="margin-top:12px" id="lo2">Log keluar</button>'), $('#lo2')&&($('#lo2').onclick=logout); };
+  fs.doc('state/main').onSnapshot(s=>{
+    const d=s.data();
+    if(d){ db.settings={...DEFAULT.settings,...d.settings}; db.employees=d.employees||[]; db.holidays=d.holidays||[]; db.adj=d.adj||{}; db.paid=d.paid||{}; lastState=J(stateObj()); }
+    else lastState=null;
+    rebuildTimes(); gotAll('s'); liveRender();
+  },fail);
+  fs.collection('times').onSnapshot(s=>{
+    s.docChanges().forEach(c=>{ if(c.type==='removed') rawT.delete(c.doc.id); else rawT.set(c.doc.id,c.doc.data(SNAP)); });
+    rebuildTimes(); gotAll('t'); liveRender();
+  },fail);
+  fs.collection('leaves').onSnapshot(s=>{
+    s.docChanges().forEach(c=>{ if(c.type==='removed') rawL.delete(c.doc.id); else rawL.set(c.doc.id,{...c.doc.data(),id:c.doc.id}); });
+    db.leaves=[...rawL.values()]; lastL.clear(); db.leaves.forEach(l=>lastL.set(l.id,J(l)));
+    gotAll('l'); liveRender();
+  },fail);
+  fs.collection('staff').onSnapshot(s=>{
+    lastStaff.clear(); s.docs.forEach(d=>lastStaff.set(d.id,J(d.data()))); gotAll('f');
+  },fail);
+}
+
+/* ---------- Akaun staff (tab Pekerja) ---------- */
+const accCard=document.createElement('div'); accCard.className='card';
+accCard.innerHTML=`<h2>Akaun staff (punch kad &amp; mohon cuti)</h2>
+<p class="muted" style="margin-top:0">Staff log masuk di pautan yang sama dengan ID + PIN 6 digit. Mereka hanya nampak punch kad, cuti dan jam sendiri — bukan gaji.</p>
+<div class="tbl" id="accList"></div>`;
+document.querySelector('#t-emp .card').after(accCard);
+function renderAcc(){
+  const el=$('#accList'); if(!el) return;
+  el.innerHTML=db.employees.length?`<table><thead><tr><th>Pekerja</th><th>ID log masuk</th><th>PIN</th><th>Status</th><th></th></tr></thead><tbody>${db.employees.map(e=>{
+    const on=e.uid&&e.access!==false;
+    return `<tr><td><b>${esc(e.name)}</b></td><td>${e.login?esc(e.login):'–'}</td><td>${e.uid?esc(e.pin||''):'–'}</td>
+    <td>${!e.uid?'<span class="tag pri">Tiada akaun</span>':on?'<span class="tag ok">Aktif</span>':'<span class="tag bad">Akses dibuang</span>'}</td>
+    <td>${!e.uid?`<button class="btn sm pri" onclick="accCreate('${e.id}')">Cipta akaun</button>`:
+      on?`<button class="btn sm" onclick="accPin('${e.id}')">Tukar PIN</button> <button class="btn sm bad" onclick="accRevoke('${e.id}')">Buang akses</button>`:
+      `<button class="btn sm ok" onclick="accRestore('${e.id}')">Beri akses semula</button>`}</td></tr>`;}).join('')}</tbody></table>`
+    :'<div class="empty">Tambah pekerja dahulu.</div>';
+}
+const _renderEmp=renderEmp; renderEmp=function(){ _renderEmp(); renderAcc(); };
+let secApp;
+function secAuth(){
+  if(!secApp){ secApp=firebase.initializeApp(cfg,'sec'); const a=secApp.auth(); if(EMU) a.useEmulator('http://127.0.0.1:9099',{disableWarnings:true}); }
+  const a=secApp.auth(); return a.setPersistence(firebase.auth.Auth.Persistence.NONE).then(()=>a);
+}
+const pinOk=p=>/^\d{6}$/.test(p);
+function accDialog(title,body,onOk){
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">${title}</h2><form id="accForm" style="display:grid;gap:12px">${body}<div id="accErr"></div>
+  <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="dlg.close()">Batal</button></div></form>`;
+  dlg.showModal();
+  $('#accForm').onsubmit=async ev=>{
+    ev.preventDefault(); const b=ev.target.querySelector('.pri'); b.disabled=true; $('#accErr').innerHTML='';
+    try{ await onOk(); dlg.close(); }catch(e){ $('#accErr').innerHTML=errBox(e); b.disabled=false; }
+  };
+}
+window.accCreate=id=>{
+  const e=emp(id), sug=(e.name.toLowerCase().split(/\s+/)[0]||'staff').replace(/[^a-z0-9]/g,'');
+  accDialog(`Cipta akaun – ${esc(e.name)}`,`<div><label for="acId">ID log masuk (huruf kecil &amp; nombor)</label><input id="acId" value="${esc(sug)}" required pattern="[a-z0-9]{3,20}" autocapitalize="none"></div>
+    <div><label for="acPin">PIN (6 digit)</label><input id="acPin" inputmode="numeric" required pattern="\\d{6}" maxlength="6"></div>`,async()=>{
+    const login=$('#acId').value.trim().toLowerCase(), pin=$('#acPin').value.trim();
+    if(!/^[a-z0-9]{3,20}$/.test(login)) throw new Error('ID mesti 3–20 huruf kecil atau nombor.');
+    if(!pinOk(pin)) throw new Error('PIN mesti 6 digit.');
+    if(db.employees.some(x=>x.login===login&&x.id!==id)) throw new Error('ID ini sudah digunakan oleh pekerja lain.');
+    const a=await secAuth(); const cr=await a.createUserWithEmailAndPassword(loginEmail(login),pin); await a.signOut();
+    Object.assign(e,{uid:cr.user.uid,login,pin,access:true}); save(); render();
+    alert(`Akaun dicipta.\n\nBeri kepada ${e.name}:\nPautan: ${location.origin+location.pathname}\nID: ${login}\nPIN: ${pin}`);
+  });
+};
+window.accPin=id=>{
+  const e=emp(id);
+  accDialog(`Tukar PIN – ${esc(e.name)}`,`<div><label for="acPin">PIN baru (6 digit)</label><input id="acPin" inputmode="numeric" required pattern="\\d{6}" maxlength="6"></div>`,async()=>{
+    const pin=$('#acPin').value.trim(); if(!pinOk(pin)) throw new Error('PIN mesti 6 digit.');
+    const a=await secAuth(); const cr=await a.signInWithEmailAndPassword(loginEmail(e.login),e.pin); await cr.user.updatePassword(pin); await a.signOut();
+    e.pin=pin; save(); render();
+  });
+};
+window.accRevoke=id=>{ const e=emp(id); if(!confirm(`Buang akses ${e.name}? Dia tidak lagi boleh punch kad atau mohon cuti.`)) return; e.access=false; save(); render(); };
+window.accRestore=id=>{ emp(id).access=true; save(); render(); };
+
+/* =====================================================================
+   STAFF: punch kad, cuti, jam sendiri
+   ===================================================================== */
+let me=null, myT=new Map(), myL=new Map(), busy=false, clockTimer;
+function startStaff(user){
+  fs.doc('staff/'+user.uid).onSnapshot(async s=>{
+    if(!s.exists){ show(`<h1>Akaun belum aktif</h1><p class="sub">Akaun ini belum disambungkan kepada mana-mana pekerja, atau aksesnya telah dibuang. Hubungi majikan anda.</p><button class="btn" id="lo3">Log keluar</button>`); $('#lo3').onclick=logout; return; }
+    const first=!me; me=s.data();
+    if(first){
+      const p=(await fs.doc('pub/cal').get()).data()||{};
+      db=structuredClone(DEFAULT); db.settings.restDay=p.restDay??0; db.settings.punchBrk=p.punchBrk??60; db.holidays=p.holidays||[]; db.settings.company=p.company||'';
+      buildStaff();
+      fs.collection('times').where('emp','==',me.empId).onSnapshot(q=>{ q.docChanges().forEach(c=>c.type==='removed'?myT.delete(c.doc.id):myT.set(c.doc.id,c.doc.data(SNAP))); renderStaff(); },e=>staffErr(e));
+      fs.collection('leaves').where('emp','==',me.empId).onSnapshot(q=>{ q.docChanges().forEach(c=>c.type==='removed'?myL.delete(c.doc.id):myL.set(c.doc.id,{...c.doc.data(),id:c.doc.id})); renderStaff(); },e=>staffErr(e));
+    }
+    renderStaff();
+  },e=>show(errBox(e)));
+}
+const staffErr=e=>{const x=$('#stErr'); if(x) x.innerHTML=errBox(e);};
+function buildStaff(){
+  show(`<div class="row" style="justify-content:space-between;margin-bottom:8px"><div><h1 id="stName"></h1><div class="sub" id="stCo" style="margin:0"></div></div><button class="btn sm" id="stLo">Log keluar</button></div>
+  <div class="card"><div class="clock" id="stClock"></div><div class="muted" id="stDate"></div>
+    <div class="punch"><button class="btn in" id="pIn">PUNCH MASUK</button><button class="btn out" id="pOut">PUNCH KELUAR</button></div>
+    <div id="stStatus"></div><div id="stErr"></div>
+    <p class="note">Masa diambil dari pelayan, bukan dari telefon.</p></div>
+  <div class="card"><h2>Baki cuti <span class="muted" id="stYear" style="font-weight:400"></span></h2><div id="stBal"></div></div>
+  <div class="card"><h2>Mohon cuti</h2>
+    <form id="stLeave" class="form">
+      <div><label for="slType">Jenis cuti</label><select id="slType"><option value="AL">Cuti tahunan</option><option value="SL">Cuti sakit</option><option value="EL">Cuti kecemasan (tolak cuti tahunan)</option><option value="UL">Cuti tanpa gaji</option></select></div>
+      <div><label for="slFrom">Dari</label><input id="slFrom" type="date" required></div>
+      <div><label for="slTo">Hingga</label><input id="slTo" type="date" required></div>
+      <div><label for="slHalf">Separuh hari?</label><select id="slHalf"><option value="0">Tidak</option><option value="1">Ya (0.5 hari)</option></select></div>
+      <div style="grid-column:1/-1"><label for="slReason">Sebab</label><input id="slReason"></div>
+      <div id="slMsg" style="grid-column:1/-1"></div>
+      <div><button class="btn pri">Hantar permohonan</button></div>
+    </form></div>
+  <div class="card"><h2>Permohonan cuti saya</h2><div class="tbl" id="stLeaves"></div></div>
+  <div class="card"><h2>Jam kerja saya <span class="muted" id="stPer" style="font-weight:400"></span></h2><div class="tbl" id="stTimes"></div></div>`);
+  $('#stLo').onclick=logout;
+  $('#pIn').onclick=punchIn; $('#pOut').onclick=punchOut;
+  $('#stLeave').onsubmit=applyLeave;
+  const tick=()=>{const n=new Date(); $('#stClock').textContent=n.toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kuala_Lumpur'}); $('#stDate').textContent=n.toLocaleDateString('ms-MY',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kuala_Lumpur'});};
+  tick(); clearInterval(clockTimer); clockTimer=setInterval(tick,15000);
+}
+const openPunch=()=>[...myT].filter(([,d])=>d.punch&&!d.outAt&&!d.out).sort((a,b)=>(b[1].inAt?.toMillis()||0)-(a[1].inAt?.toMillis()||0))[0];
+async function punchIn(){
+  if(busy||openPunch()) return; busy=true; renderStaff(); $('#stErr').innerHTML='';
+  try{ await fs.collection('times').add({emp:me.empId,punch:true,inAt:TS(),outAt:null}); }
+  catch(e){ staffErr(e); } finally{ busy=false; renderStaff(); }
+}
+async function punchOut(){
+  const op=openPunch(); if(busy||!op) return; busy=true; renderStaff(); $('#stErr').innerHTML='';
+  try{ await fs.doc('times/'+op[0]).update({outAt:TS()}); }
+  catch(e){ staffErr(e); } finally{ busy=false; renderStaff(); }
+}
+async function applyLeave(ev){
+  ev.preventDefault(); const m=$('#slMsg'); m.innerHTML='';
+  const half=$('#slHalf').value==='1', from=$('#slFrom').value, to=half?from:$('#slTo').value;
+  if(!from||!to) return;
+  if(to<from){ m.innerHTML='<div class="err">Tarikh "Hingga" mesti sama atau selepas "Dari".</div>'; return; }
+  const days=leaveDays(from,to,half);
+  if(!days){ m.innerHTML='<div class="err">Tiada hari bekerja dalam julat ini (hari rehat / cuti umum).</div>'; return; }
+  const b=ev.target.querySelector('.pri'); b.disabled=true;
+  try{
+    await fs.collection('leaves').add({emp:me.empId,type:$('#slType').value,from,to,half,days,reason:$('#slReason').value.trim(),status:'P',applied:klToday(),bySelf:true});
+    ev.target.reset(); m.innerHTML=`<div class="okmsg">Permohonan ${days} hari dihantar. Tunggu kelulusan majikan.</div>`;
+  }catch(e){ m.innerHTML=errBox(e); }
+  b.disabled=false;
+}
+window.staffCancel=async id=>{ if(!confirm('Batalkan permohonan ini?')) return; try{ await fs.doc('leaves/'+id).delete(); }catch(e){ staffErr(e); } };
+function renderStaff(){
+  if(!me||!$('#stName')) return;
+  $('#stName').textContent='Hai, '+me.name; $('#stCo').textContent=db.settings.company||'';
+  const op=openPunch();
+  $('#pIn').disabled=busy||!!op; $('#pOut').disabled=busy||!op;
+  const today=klToday();
+  const todays=[...myT].map(([id,d])=>normTime(id,d)).filter(t=>t.date===today).sort((a,b)=>a.in.localeCompare(b.in));
+  $('#stStatus').innerHTML=op?`<div class="okmsg">&#10004; Anda sedang bekerja — masuk ${esc(normTime(op[0],op[1]).in)}</div>`
+    :todays.length?`<div class="muted">Hari ini: ${todays.map(t=>`${esc(t.in)}–${esc(t.out)}`).join(', ')}</div>`:'<div class="muted">Belum punch masuk hari ini.</div>';
+  // baki cuti
+  const y=today.slice(0,4), u={AL:0,SL:0,UL:0}, L=[...myL.values()];
+  L.filter(l=>l.status==='A'&&l.from.startsWith(y)).forEach(l=>u[l.type==='EL'?'AL':l.type]+=l.days);
+  $('#stYear').textContent=y;
+  $('#stBal').innerHTML=`<div class="grid"><div class="stat"><div class="k">Cuti tahunan</div><div class="v">${me.al-u.AL} <span class="muted" style="font-size:14px;font-weight:400">/ ${me.al} hari</span></div></div>
+    <div class="stat"><div class="k">Cuti sakit</div><div class="v">${me.sl-u.SL} <span class="muted" style="font-size:14px;font-weight:400">/ ${me.sl} hari</span></div></div></div>`;
+  const ls=L.sort((a,b)=>b.from.localeCompare(a.from));
+  $('#stLeaves').innerHTML=ls.length?`<table><thead><tr><th>Tarikh</th><th>Jenis</th><th class="n">Hari</th><th>Status</th><th></th></tr></thead><tbody>${ls.map(l=>{const [s,c]=LSTAT[l.status]||['?','pri'];
+    return `<tr><td>${ddmm(l.from)}${l.to!==l.from?' – '+ddmm(l.to):''}</td><td>${LTYPE[l.type]||''}</td><td class="n">${l.days}</td><td><span class="tag ${c}">${s}</span></td><td>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:''}</td></tr>`;}).join('')}</tbody></table>`
+    :'<div class="empty">Tiada permohonan.</div>';
+  // jam tempoh semasa
+  const mo=today.slice(0,7), h=+today.slice(8)<=15?1:2, [f,t]=periodRange(mo,h);
+  $('#stPer').textContent=periodLabel(mo,h);
+  const ts=[...myT].map(([id,d])=>normTime(id,d)).filter(x=>x.date>=f&&x.date<=t).sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in));
+  let tot=0,ot=0;
+  const rows=ts.map(x=>{const w=workedHours(x), o=x.out?Math.max(0,w-me.hours):0; tot+=w; ot+=o;
+    return `<tr><td>${ddmm(x.date)}</td><td>${esc(x.in)} – ${x.out?esc(x.out):'<span class="tag ok">sedang bekerja</span>'}</td><td class="n">${hrs(w)}</td><td class="n">${o?hrs(o):'–'}</td></tr>`;}).join('');
+  $('#stTimes').innerHTML=ts.length?`<table><thead><tr><th>Tarikh</th><th>Masa</th><th class="n">Jam</th><th class="n">OT</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="2">Jumlah</td><td class="n">${hrs(tot)}</td><td class="n">${hrs(ot)}</td></tr></tfoot></table><p class="note">Anggaran. Jam & OT muktamad seperti dalam slip gaji.</p>`
+    :'<div class="empty">Tiada rekod dalam tempoh ini.</div>';
+}
+})();

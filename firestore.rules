@@ -1,0 +1,68 @@
+rules_version = '2';
+// Peraturan keselamatan Sistem Gaji.
+// Tampal semua ini di Firebase Console → Firestore Database → Rules → Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function ownerDoc() { return /databases/$(database)/documents/config/owner; }
+    function isOwner() { return signedIn() && exists(ownerDoc()) && get(ownerDoc()).data.uid == request.auth.uid; }
+    function staffDoc() { return /databases/$(database)/documents/staff/$(request.auth.uid); }
+    function isStaff() { return signedIn() && exists(staffDoc()); }
+    function myEmp() { return get(staffDoc()).data.empId; }
+
+    // Pemilik: akaun pertama yang menuntut sistem ini. Hanya boleh dicipta sekali.
+    match /config/owner {
+      allow read: if true;
+      allow create: if signedIn() && !exists(ownerDoc())
+                    && request.resource.data.keys().hasOnly(['uid'])
+                    && request.resource.data.uid == request.auth.uid;
+    }
+
+    // Data gaji, pekerja & tetapan: pemilik sahaja.
+    match /state/{doc} { allow read, write: if isOwner(); }
+
+    // Kalendar (hari rehat, cuti umum): semua yang log masuk boleh baca.
+    match /pub/{doc} {
+      allow read: if signedIn();
+      allow write: if isOwner();
+    }
+
+    // Profil staff: staff baca profil sendiri sahaja.
+    match /staff/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow write: if isOwner();
+    }
+
+    // Rekod jam. Staff: baca rekod sendiri, punch masuk & keluar ikut masa pelayan.
+    match /times/{id} {
+      allow read, write: if isOwner();
+      allow read: if isStaff() && resource.data.emp == myEmp();
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['emp', 'punch', 'inAt', 'outAt'])
+        && request.resource.data.emp == myEmp()
+        && request.resource.data.punch == true
+        && request.resource.data.inAt == request.time
+        && request.resource.data.outAt == null;
+      allow update: if isStaff()
+        && resource.data.emp == myEmp()
+        && resource.data.punch == true
+        && resource.data.outAt == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt'])
+        && request.resource.data.outAt == request.time;
+    }
+
+    // Cuti. Staff: baca permohonan sendiri, mohon (status Menunggu), batal yang masih menunggu.
+    match /leaves/{id} {
+      allow read, write: if isOwner();
+      allow read: if isStaff() && resource.data.emp == myEmp();
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['emp', 'type', 'from', 'to', 'half', 'days', 'reason', 'status', 'applied', 'bySelf'])
+        && request.resource.data.emp == myEmp()
+        && request.resource.data.status == 'P'
+        && request.resource.data.type in ['AL', 'SL', 'EL', 'UL']
+        && request.resource.data.days is number
+        && request.resource.data.days > 0 && request.resource.data.days <= 60;
+      allow delete: if isStaff() && resource.data.emp == myEmp() && resource.data.status == 'P';
+    }
+  }
+}
