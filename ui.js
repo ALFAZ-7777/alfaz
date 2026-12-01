@@ -1,0 +1,193 @@
+/* Alfaz Sistem — paparan telefon yang kemas.
+   Telefon (≤700px): bar atas ringkas + menu ☰, menu bawah, borang dalam tetingkap (+ Tambah),
+   jadual dipaparkan sebagai kad. Komputer: kekal seperti biasa. */
+(function(){
+'use strict';
+const PHONE='(max-width: 700px)';
+const isPhone=()=>window.matchMedia(PHONE).matches;
+const $=s=>document.querySelector(s);
+const hdr=$('header'), nav=$('#nav');
+if(!hdr||!nav) return;
+
+/* ---------- Gaya ---------- */
+const css=document.createElement('style');
+css.textContent=`
+#mBtn{display:none;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;flex:none;position:relative;cursor:pointer}
+#mBtn svg{width:22px;height:22px}
+#mBtn .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#4ade80;border:2px solid var(--brand,#0a5430)}
+#mBtn .dot.bad{background:#f87171}
+#botnav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:20;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+#botnav button{background:none;border:0;padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font:600 11px system-ui,sans-serif;cursor:pointer}
+#botnav button svg{width:24px;height:24px}
+#botnav button.on{color:var(--pri)}
+#botnav button.on svg{background:var(--pri-soft);border-radius:99px;padding:3px 12px;width:48px;height:30px;box-sizing:border-box}
+#sheet,#fsBack{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.4)}
+#sheet{display:flex;align-items:flex-end}
+#sheet[hidden],#fsBack[hidden]{display:none}
+#sheet .in{background:var(--card);width:100%;border-radius:18px 18px 0 0;padding:10px 12px calc(16px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow:auto}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 10px}
+#sheet .in>button{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;padding:14px 10px;font:500 16px system-ui,sans-serif;color:var(--text);border-radius:10px;text-align:left;cursor:pointer}
+#sheet .in>button:active{background:var(--bg)}
+#sheet .in>button svg{width:22px;height:22px;color:var(--pri);flex:none}
+#sheet hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+#sheet .who{padding:6px 10px 10px;color:var(--muted);font-size:13px}
+.m-add,.fs-x{display:none}
+@media ${PHONE}{
+  .top{flex-wrap:nowrap;gap:10px;padding-block:8px}
+  .top h1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+  .hdr-logo{height:30px!important}
+  .top>.btn,.top>label.btn,.top>button:not(#mBtn),.top>.sync{display:none!important}
+  #mBtn{display:flex}
+  nav{display:none}
+  main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  #botnav{display:grid}
+  #botnav[hidden]{display:none}
+  #pwaBtn{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+  .grid{grid-template-columns:1fr 1fr;gap:10px}
+  .stat{padding:12px}.stat .v{font-size:19px}
+  .card{padding:14px;border-radius:12px}
+  /* (A) borang dalam tetingkap */
+  .m-add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-bottom:12px;padding:12px;font-weight:600;font-size:16px}
+  .fsheet{display:none}
+  .fsheet.open{display:block;position:fixed;left:0;right:0;bottom:0;z-index:46;margin:0;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+  .fsheet.open .fs-x{display:flex}
+  .fs-x{position:absolute;top:10px;right:10px;width:36px;height:36px;align-items:center;justify-content:center;border:0;border-radius:50%;background:var(--bg);color:var(--text);font-size:18px;cursor:pointer}
+  .fsheet.open h2{padding-right:44px}
+  /* (B) jadual jadi kad */
+  .tbl{overflow:visible}
+  table.cards,table.cards tbody,table.cards tfoot,table.cards tr{display:block;width:100%}
+  table.cards thead{display:none}
+  table.cards tr{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px;background:var(--card)}
+  table.cards td{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border:0;padding:5px 0;text-align:right;white-space:normal;position:static!important;background:none!important}
+  table.cards td::before{content:attr(data-label);color:var(--muted);font-size:13px;font-weight:400;text-align:left;flex:none;max-width:45%}
+  table.cards td:empty{display:none}
+  table.cards td.c-title{display:block;text-align:left;font-size:16px;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:4px}
+  table.cards td.c-title::before{display:none}
+  table.cards td.c-act{justify-content:flex-end;flex-wrap:wrap;padding-top:8px}
+  table.cards td.c-act::before{display:none}
+  table.cards td.c-full{display:block;text-align:left;font-weight:600}
+  table.cards td.c-full::before{display:none}
+  table.cards tr:has(td.c-full:only-child){border:0;background:none;padding:6px 2px 0;margin-bottom:6px}
+  table.cards tfoot tr{background:var(--pri-soft);border-color:transparent}
+  table.cards td .tag{white-space:nowrap}
+}`;
+document.head.appendChild(css);
+
+/* ---------- Ikon ---------- */
+const I={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+leave:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>',
+menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.4.2 4 1.8 4.6 4.5"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+save:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
+load:'<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
+out:'<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h11"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+const go=t=>{const b=nav.querySelector(`button[data-t="${t}"]`); if(b) b.click(); window.scrollTo(0,0);};
+const cur=()=>nav.querySelector('button.on')?.dataset.t;
+
+/* ---------- Menu bawah ---------- */
+const bn=document.createElement('nav'); bn.id='botnav'; bn.setAttribute('aria-label','Menu utama');
+bn.innerHTML=[['dash','Utama','home'],['time','Jam','clock'],['leave','Cuti','leave'],['pay','Gaji','money'],['more','Lagi','menu']]
+  .map(([t,l,i])=>`<button type="button" data-b="${t}">${svg(i)}<span>${l}</span></button>`).join('');
+document.body.appendChild(bn);
+function syncNav(){
+  const c=cur();
+  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set'].includes(c))));
+}
+bn.onclick=e=>{const b=e.target.closest('button'); if(!b) return; if(b.dataset.b==='more') return openMenu(); go(b.dataset.b); syncNav();};
+nav.addEventListener('click',()=>setTimeout(syncNav));
+// sembunyi menu bawah bila sistem pemilik tidak dipaparkan (log masuk / portal staff)
+const syncVis=()=>{ bn.hidden=hdr.hidden; };
+new MutationObserver(syncVis).observe(hdr,{attributes:true,attributeFilter:['hidden']}); syncVis();
+
+/* ---------- Menu ☰ / Lagi ---------- */
+const sh=document.createElement('div'); sh.id='sheet'; sh.hidden=true;
+document.body.appendChild(sh);
+function openMenu(){
+  const sync=$('.top .sync'), who=window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth().currentUser;
+  sh.innerHTML=`<div class="in" role="dialog" aria-label="Menu"><div class="grab"></div>
+  <button type="button" data-g="cal">${svg('cal')}Kalender</button>
+  <button type="button" data-g="emp">${svg('users')}Pekerja &amp; akaun staff</button>
+  <button type="button" data-g="set">${svg('gear')}Tetapan</button><hr>
+  <button type="button" data-a="save">${svg('save')}Simpan backup</button>
+  <button type="button" data-a="load">${svg('load')}Muat backup</button><hr>
+  <div class="who"></div>
+  ${window.appLogout?`<button type="button" data-a="out" style="color:var(--bad)">${svg('out')}Log keluar</button>`:''}</div>`;
+  sh.querySelector('.who').textContent=[(sync&&sync.textContent)||'',who&&who.email||''].filter(Boolean).join(' · ');
+  sh.hidden=false;
+}
+sh.onclick=e=>{
+  if(e.target===sh){ sh.hidden=true; return; }
+  const g=e.target.closest('[data-g]'), a=e.target.closest('[data-a]');
+  if(g){ sh.hidden=true; go(g.dataset.g); syncNav(); }
+  if(a){ sh.hidden=true;
+    if(a.dataset.a==='save') window.exportData&&exportData();
+    if(a.dataset.a==='load') window.importDlg&&importDlg();
+    if(a.dataset.a==='out') window.appLogout&&appLogout(); }
+};
+const mb=document.createElement('button'); mb.type='button'; mb.id='mBtn'; mb.setAttribute('aria-label','Menu');
+mb.innerHTML=svg('menu')+'<span class="dot"></span>'; mb.onclick=openMenu;
+$('.top').appendChild(mb);
+// titik status simpan
+const dot=mb.querySelector('.dot');
+const syncDot=()=>{const s=$('.top .sync'); dot.hidden=!s; if(s) dot.classList.toggle('bad',/⚠/.test(s.textContent));};
+new MutationObserver(syncDot).observe($('.top'),{childList:true,subtree:true,characterData:true}); syncDot();
+
+/* ---------- (A) Borang dalam tetingkap ---------- */
+const back=document.createElement('div'); back.id='fsBack'; back.hidden=true; document.body.appendChild(back);
+let openCard=null;
+function openForm(card){ if(!isPhone()) return; closeForm(); openCard=card; card.classList.add('open'); back.hidden=false; }
+function closeForm(){ if(openCard){ openCard.classList.remove('open'); openCard=null; } back.hidden=true; }
+back.onclick=closeForm;
+function setupForm(formSel,label){
+  const f=$(formSel); if(!f) return null;
+  const card=f.closest('.card'); card.classList.add('fsheet'); card.style.position='relative';
+  const x=document.createElement('button'); x.type='button'; x.className='fs-x'; x.setAttribute('aria-label','Tutup'); x.textContent='✕'; x.onclick=closeForm;
+  card.prepend(x);
+  const add=document.createElement('button'); add.type='button'; add.className='btn pri m-add'; add.textContent='+ '+label;
+  add.onclick=()=>openForm(card);
+  card.before(add);
+  return card;
+}
+const empCard=setupForm('#empForm','Tambah pekerja');
+const timeCard=setupForm('#timeForm','Tambah rekod jam');
+const leaveCard=setupForm('#leaveForm','Mohon cuti');
+const wrap=(name,fn)=>{ const o=window[name]; if(typeof o==='function') window[name]=fn(o); };
+wrap('editEmp',o=>function(){ const r=o.apply(this,arguments); openForm(empCard); return r; });
+wrap('editTime',o=>function(){ const r=o.apply(this,arguments); openForm(timeCard); return r; });
+wrap('resetEmpForm',o=>function(){ const r=o.apply(this,arguments); if(openCard===empCard) closeForm(); return r; });
+wrap('resetTimeForm',o=>function(){ const r=o.apply(this,arguments); if(openCard===timeCard) closeForm(); return r; });
+wrap('saveLeave',o=>function(){ const n=db.leaves.length; const r=o.apply(this,arguments);
+  Promise.resolve(r).then(()=>{ if(db.leaves.length>n&&openCard===leaveCard) closeForm(); }); return r; });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeForm(); sh.hidden=true; } });
+window.matchMedia(PHONE).addEventListener?.('change',()=>{ if(!isPhone()) closeForm(); });
+
+/* ---------- (B) Jadual jadi kad di telefon ---------- */
+function cardify(t){
+  if(t.dataset.cards||t.closest('dialog')||t.closest('.slip')) return;
+  t.dataset.cards='1'; t.classList.add('cards');
+  const heads=[...t.querySelectorAll('thead th')].map(th=>th.textContent.trim());
+  t.querySelectorAll('tbody tr, tfoot tr').forEach(tr=>{
+    let col=0; const cells=[...tr.children];
+    cells.forEach((td,i)=>{
+      const span=+td.getAttribute('colspan')||1;
+      if(span>1&&span>=Math.max(heads.length-1,2)) td.classList.add('c-full');
+      else{
+        const lbl=heads[col]||'';
+        td.setAttribute('data-label',lbl);
+        if(i===0&&heads.length) td.classList.add('c-title');
+        else if(!lbl&&td.querySelector('button')) td.classList.add('c-act');
+      }
+      col+=span;
+    });
+  });
+}
+let pend=false;
+const scan=()=>{ pend=false; document.querySelectorAll('main table, #gate table').forEach(cardify); };
+new MutationObserver(()=>{ if(!pend){ pend=true; requestAnimationFrame(scan); } }).observe(document.body,{childList:true,subtree:true});
+scan(); syncNav();
+})();

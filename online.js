@@ -230,6 +230,7 @@ auth.onAuthStateChanged(async user=>{
   }catch(e){ loadFail(msg(e)); }
 });
 const logout=()=>auth.signOut().then(()=>location.reload());
+window.appLogout=logout;
 
 /* =====================================================================
    PEMILIK: sistem penuh, data disegerakkan dengan Firestore
