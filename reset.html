@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulihkan Alfaz Sistem</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--text:#1d2330;--muted:#6b7280;--pri:#0a5430}
+@media (prefers-color-scheme: dark){:root{--bg:#12151b;--card:#1b1f27;--text:#e6e8ec;--muted:#9aa3b2;--pri:#3dbb72}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:480px;margin:0 auto;padding:32px 16px}
+.card{background:var(--card);border-radius:12px;padding:20px}
+h1{font-size:20px;margin:0 0 8px}
+p{color:var(--muted)}
+li{margin:4px 0}
+a.btn{display:inline-block;background:var(--pri);color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;margin-top:8px}
+</style>
+</head>
+<body>
+<main><div class="card">
+  <h1>Memulihkan Alfaz Sistem…</h1>
+  <p>Membersihkan salinan lama dalam telefon ini. Data anda selamat dalam talian.</p>
+  <ul id="log"></ul>
+  <a class="btn" id="go" href="./" hidden>Buka Alfaz Sistem</a>
+</div></main>
+<script>
+(function(){
+  var log=document.getElementById('log');
+  function say(t){var li=document.createElement('li');li.textContent=t;log.appendChild(li);}
+  var jobs=[];
+  if('serviceWorker' in navigator){
+    jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){
+      return Promise.all(rs.map(function(r){return r.unregister();})).then(function(){say('Service worker dibuang ('+rs.length+')');});
+    }).catch(function(){say('Service worker: tidak dapat dibuang');}));
+  }
+  if(window.caches){
+    jobs.push(caches.keys().then(function(ks){
+      return Promise.all(ks.map(function(k){return caches.delete(k);})).then(function(){say('Cache fail dibuang ('+ks.length+')');});
+    }).catch(function(){say('Cache: tidak dapat dibuang');}));
+  }
+  if(window.indexedDB&&indexedDB.databases){
+    jobs.push(indexedDB.databases().then(function(ds){
+      var n=0;ds.forEach(function(x){if(/firestore|firebase/i.test(x.name)){indexedDB.deleteDatabase(x.name);n++;}});
+      say('Cache data dibuang ('+n+')');
+    }).catch(function(){}));
+  }
+  try{localStorage.removeItem('sistemGaji.longPoll');}catch(e){}
+  Promise.all(jobs).then(function(){
+    say('Selesai.');
+    document.querySelector('h1').textContent='Selesai dipulihkan';
+    var a=document.getElementById('go');a.hidden=false;a.href='./?r='+Date.now();
+    setTimeout(function(){location.replace(a.href);},2500);
+  });
+})();
+</script>
+</body>
+</html>
