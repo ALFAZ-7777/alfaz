@@ -431,6 +431,8 @@ $('#nav').addEventListener('click',ev=>{
   const b=ev.target.closest('button'); if(!b) return;
   document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='t-'+b.dataset.t));
+  // ingat bahagian semasa: kekal di sini bila halaman dimuat semula
+  try{ history.replaceState(null,'',b.dataset.t==='dash'?location.pathname+location.search:'#'+b.dataset.t); }catch(e){}
   render();
 });
 
@@ -939,6 +941,7 @@ const dlg=$('#dlg');
 $('#leaveYear').value=new Date().getFullYear();
 $('#payHalf').value=new Date().getDate()<=15?'1':'2';
 render(); resetTimeForm();
+{ const t0=location.hash.slice(1), b0=t0&&document.querySelector(`#nav button[data-t="${t0}"]`); if(b0) b0.click(); }
 </script>
 <!-- ONLINE -->
 <script>
