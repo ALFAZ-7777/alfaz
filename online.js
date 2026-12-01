@@ -45,10 +45,14 @@ if(!window.firebase){
 /* ---------- Firebase ---------- */
 firebase.initializeApp(cfg);
 const auth=firebase.auth(), fs=firebase.firestore();
-// Sambungan long-polling: lebih serasi dengan Safari iPhone & rangkaian telefon
-try{ fs.settings({experimentalForceLongPolling:true, merge:true}); }catch(e){}
 const EMU=!!window.FIREBASE_EMULATOR;
 if(EMU){auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});fs.useEmulator('127.0.0.1',8080);}
+// Sambungan: laju (auto) dahulu; jika pernah tersekat, guna long-polling (lebih serasi iPhone / WhatsApp)
+const LP_KEY='sistemGaji.longPoll';
+let forceLP=false; try{ forceLP=localStorage.getItem(LP_KEY)==='1'; }catch(e){}
+try{ fs.settings(forceLP?{experimentalForceLongPolling:true,merge:true}:{experimentalAutoDetectLongPolling:true,merge:true}); }catch(e){}
+// Cache dalam peranti: buka semula terus dari cache, kemudian dikemas kini dari pelayan
+if(!EMU||window.FIREBASE_CACHE) fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
 const STAFF_DOMAIN='staff.sistemgaji.app';
 const loginEmail=id=>id.includes('@')?id.trim():id.trim().toLowerCase()+'@'+STAFF_DOMAIN;
@@ -142,7 +146,11 @@ const loadFail=why=>{
 const loading=()=>{
   show('<p class="sub">Memuatkan…</p>');
   clearTimeout(loadTimer);
-  loadTimer=setTimeout(()=>loadFail('Tiada jawapan dari pelayan selepas 20 saat.'+(lastErr?' Ralat: '+lastErr:'')),20000);
+  // 8 saat tanpa jawapan: cuba semula dengan sambungan long-polling (sekali)
+  loadTimer=setTimeout(()=>{
+    if(!forceLP){ try{ localStorage.setItem(LP_KEY,'1'); location.reload(); return; }catch(e){} }
+    loadTimer=setTimeout(()=>loadFail('Tiada jawapan dari pelayan.'+(lastErr?' Ralat: '+lastErr:'')),12000);
+  },8000);
 };
 const loaded=()=>clearTimeout(loadTimer);
 window.addEventListener('error',e=>{ lastErr=e.message||String(e); if(loadTimer) loadFail('Ralat: '+lastErr); });
@@ -305,12 +313,13 @@ window.accRestore=id=>{ emp(id).access=true; save(); render(); };
    ===================================================================== */
 let me=null, myT=new Map(), myL=new Map(), busy=false, clockTimer;
 function startStaff(user){
+  const pubP=fs.doc('pub/cal').get().then(x=>x.data()||{}).catch(e=>{ lastErr=msg(e); return {}; });
   fs.doc('staff/'+user.uid).onSnapshot(async s=>{
     loaded();
     if(!s.exists){ show(`<h1>Akaun belum aktif</h1><p class="sub">Akaun ini belum disambungkan kepada mana-mana pekerja, atau aksesnya telah dibuang. Hubungi majikan anda.</p><button class="btn" id="lo3">Log keluar</button>`); $('#lo3').onclick=logout; return; }
     const first=!me; me=s.data();
     if(first){
-      let p={}; try{ p=(await fs.doc('pub/cal').get()).data()||{}; }catch(e){ lastErr=msg(e); }
+      const p=await pubP;
       db=structuredClone(DEFAULT); db.settings.restDay=p.restDay??0; db.settings.punchBrk=p.punchBrk??60; db.holidays=p.holidays||[]; db.settings.company=p.company||'';
       buildStaff();
       fs.collection('times').where('emp','==',me.empId).onSnapshot(q=>{ q.docChanges().forEach(c=>c.type==='removed'?myT.delete(c.doc.id):myT.set(c.doc.id,c.doc.data(SNAP))); renderStaff(); },e=>staffErr(e));
