@@ -96,7 +96,20 @@ function normTime(id,d){
   const date=d.date||(i?i.date:klToday());
   let brk=d.brk;
   if(brk==null){ brk=(d.inAt&&d.outAt&&(d.outAt.toMillis()-d.inAt.toMillis())/36e5>=5)?(+db.settings.punchBrk||0):0; }
-  return {id,emp:d.emp,date,type:d.type||dayTypeOf(date),in:d.in||(i?i.time:''),out:d.out||(o?o.time:''),brk,punch:true};
+  const gIn=d.inGeo?d.inGeo.dist:d.gIn, gOut=d.outGeo?d.outGeo.dist:d.gOut;
+  return {id,emp:d.emp,date,type:d.type||dayTypeOf(date),in:d.in||(i?i.time:''),out:d.out||(o?o.time:''),brk,punch:true,gIn,gOut};
+}
+/* GPS */
+function getPos(){return new Promise((res,rej)=>{ if(!navigator.geolocation) return rej({code:9});
+  navigator.geolocation.getCurrentPosition(p=>res(p.coords),rej,{enableHighAccuracy:true,timeout:20000,maximumAge:0}); });}
+function distM(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function geoErrMsg(e){
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  if(e&&e.code===1) return 'Lokasi tidak dibenarkan. '+(ios
+    ?'Buka Settings → Privacy & Security → Location Services → hidupkan, kemudian Safari Websites → "While Using". Muat semula dan cuba lagi.'
+    :'Tekan ikon 🔒 / ⓘ di sebelah alamat → Permissions / Kebenaran → Location / Lokasi → Allow. Pastikan Lokasi telefon dihidupkan. Muat semula dan cuba lagi.');
+  if(e&&e.code===9) return 'Telefon / pelayar ini tidak menyokong lokasi.';
+  return 'Tidak dapat lokasi. Pastikan GPS / Lokasi telefon dihidupkan, kemudian cuba lagi.';
 }
 // punch yang belum keluar: 0 jam
 const _wh=workedHours;
@@ -190,7 +203,8 @@ let ready=false, got={}, lastState=null, lastPub=null;
 const lastT=new Map(), lastL=new Map(), lastStaff=new Map(), rawT=new Map(), rawL=new Map();
 let syncEl;
 const stateObj=()=>({settings:db.settings,employees:db.employees,holidays:db.holidays,adj:db.adj,paid:db.paid});
-const pubObj=()=>({company:db.settings.company||'',restDay:+db.settings.restDay,holidays:db.holidays,punchBrk:+db.settings.punchBrk||0});
+const pubObj=()=>({company:db.settings.company||'',restDay:+db.settings.restDay,holidays:db.holidays,punchBrk:+db.settings.punchBrk||0,
+  geo:{on:!!db.settings.geoOn&&db.settings.geoLat!=null,lat:db.settings.geoLat,lng:db.settings.geoLng,radius:+db.settings.geoRadius||50,mode:db.settings.geoMode||'block'}});
 function staffDocs(){
   const m=new Map();
   db.employees.filter(e=>e.uid&&e.access!==false).forEach(e=>m.set(e.uid,{empId:e.id,name:e.name,login:e.login||'',al:+e.al||0,sl:+e.sl||0,hours:+e.hours||8}));
@@ -225,7 +239,7 @@ save=function(){
 function liveRender(){
   if(!ready) return;
   const a=document.activeElement;
-  if(a&&a.closest&&(a.closest('#setForm')||a.closest('#empForm'))){ fillEmpSelects(); renderDash(); renderCal(); renderTime(); renderLeave(); renderPay(); renderAcc(); }
+  if(a&&a.closest&&(a.closest('#setForm')||a.closest('#empForm')||a.closest('#geoForm'))){ fillEmpSelects(); renderDash(); renderCal(); renderTime(); renderLeave(); renderPay(); renderAcc(); }
   else render();
 }
 function rebuildTimes(){
@@ -285,6 +299,42 @@ function renderAcc(){
     :'<div class="empty">Tambah pekerja dahulu.</div>';
 }
 const _renderEmp=renderEmp; renderEmp=function(){ _renderEmp(); renderAcc(); };
+
+const geoCard=document.createElement('div'); geoCard.className='card';
+geoCard.innerHTML=`<h2>Lokasi kedai (punch kad GPS)</h2>
+<form class="form" id="geoForm">
+  <div><label for="geoOn">Semakan lokasi</label><select id="geoOn"><option value="1">Hidup</option><option value="0">Mati</option></select></div>
+  <div><label for="geoLat">Latitud</label><input id="geoLat" type="number" step="any" inputmode="decimal"></div>
+  <div><label for="geoLng">Longitud</label><input id="geoLng" type="number" step="any" inputmode="decimal"></div>
+  <div><label for="geoRadius">Jarak dibenarkan (meter)</label><input id="geoRadius" type="number" min="10" step="5"></div>
+  <div><label for="geoMode">Jika di luar kawasan</label><select id="geoMode"><option value="block">Tak boleh punch</option><option value="flag">Boleh punch, tapi ditanda &#9888;</option></select></div>
+  <div class="row" style="grid-column:1/-1"><button type="button" class="btn" id="geoHere">&#128205; Guna lokasi saya sekarang</button><button class="btn pri">Simpan lokasi</button><span id="geoMap"></span></div>
+</form>
+<div id="geoMsg" style="margin-top:10px"></div>
+<p class="note">Tekan "Guna lokasi saya sekarang" semasa berada di dalam kedai. GPS dalam bangunan biasanya tepat ±20–100 m; jika staff kerap gagal punch, besarkan jarak dibenarkan. App "Fake GPS" boleh menipu lokasi — semakan ini menghalang kebanyakan penipuan biasa, bukan 100%.</p>`;
+document.querySelector('#t-set .card').after(geoCard);
+function renderGeo(){
+  const a=document.activeElement; if(a&&a.closest&&a.closest('#geoForm')) return;
+  const st=db.settings;
+  $('#geoOn').value=st.geoOn?'1':'0'; $('#geoLat').value=st.geoLat??''; $('#geoLng').value=st.geoLng??'';
+  $('#geoRadius').value=st.geoRadius||50; $('#geoMode').value=st.geoMode||'block';
+  $('#geoMap').innerHTML=st.geoLat!=null?`<a href="https://www.google.com/maps?q=${+st.geoLat},${+st.geoLng}" target="_blank" rel="noopener">Lihat di peta</a>`:'';
+}
+const _renderSet=renderSet; renderSet=function(){ _renderSet(); renderGeo(); };
+$('#geoHere').onclick=async()=>{
+  const m=$('#geoMsg'); m.innerHTML='<div class="muted">&#128205; Mendapatkan lokasi…</div>';
+  try{ const c=await getPos(); $('#geoLat').value=c.latitude.toFixed(6); $('#geoLng').value=c.longitude.toFixed(6); $('#geoOn').value='1';
+    m.innerHTML=`<div class="okmsg">Lokasi diambil (ketepatan ±${Math.round(c.accuracy)} m). Tekan <b>Simpan lokasi</b>.</div>`; }
+  catch(e){ m.innerHTML=`<div class="err">${esc(geoErrMsg(e))}</div>`; }
+};
+$('#geoForm').onsubmit=ev=>{
+  ev.preventDefault(); const m=$('#geoMsg');
+  const on=$('#geoOn').value==='1', lat=$('#geoLat').value, lng=$('#geoLng').value, rad=+$('#geoRadius').value||50;
+  if(on&&(lat===''||lng===''||Math.abs(+lat)>90||Math.abs(+lng)>180)){ m.innerHTML='<div class="err">Masukkan lokasi kedai dahulu (tekan "Guna lokasi saya sekarang").</div>'; return; }
+  Object.assign(db.settings,{geoOn:on,geoLat:lat===''?null:+lat,geoLng:lng===''?null:+lng,geoRadius:Math.max(10,rad),geoMode:$('#geoMode').value});
+  save(); document.activeElement&&document.activeElement.blur&&document.activeElement.blur(); render();
+  m.innerHTML=`<div class="okmsg">Disimpan. ${on?`Staff hanya boleh punch dalam ${db.settings.geoRadius} m dari lokasi ini${db.settings.geoMode==='flag'?' (di luar kawasan: dibenarkan tapi ditanda ⚠)':''}.`:'Semakan lokasi dimatikan.'}</div>`;
+};
 let secApp;
 function secAuth(){
   if(!secApp){ secApp=firebase.initializeApp(cfg,'sec'); const a=secApp.auth(); if(EMU) a.useEmulator('http://127.0.0.1:9099',{disableWarnings:true}); }
@@ -327,7 +377,7 @@ window.accRestore=id=>{ emp(id).access=true; save(); render(); };
 /* =====================================================================
    STAFF: punch kad, cuti, jam sendiri
    ===================================================================== */
-let me=null, myT=new Map(), myL=new Map(), busy=false, clockTimer;
+let me=null, myT=new Map(), myL=new Map(), busy=false, clockTimer, pubGeo=null;
 function startStaff(user){
   const pubP=fs.doc('pub/cal').get().then(x=>x.data()||{}).catch(e=>{ lastErr=msg(e); return {}; });
   fs.doc('staff/'+user.uid).onSnapshot(async s=>{
@@ -336,6 +386,7 @@ function startStaff(user){
     const first=!me; me=s.data();
     if(first){
       const p=await pubP;
+      pubGeo=p.geo&&p.geo.on?p.geo:null;
       db=structuredClone(DEFAULT); db.settings.restDay=p.restDay??0; db.settings.punchBrk=p.punchBrk??60; db.holidays=p.holidays||[]; db.settings.company=p.company||'';
       buildStaff();
       fs.collection('times').where('emp','==',me.empId).onSnapshot(q=>{ q.docChanges().forEach(c=>c.type==='removed'?myT.delete(c.doc.id):myT.set(c.doc.id,c.doc.data(SNAP))); renderStaff(); },e=>staffErr(e));
@@ -350,7 +401,8 @@ function buildStaff(){
   <div class="card"><div class="clock" id="stClock"></div><div class="muted" id="stDate"></div>
     <div class="punch"><button class="btn in" id="pIn">PUNCH MASUK</button><button class="btn out" id="pOut">PUNCH KELUAR</button></div>
     <div id="stStatus"></div><div id="stErr"></div>
-    <p class="note">Masa diambil dari pelayan, bukan dari telefon.</p></div>
+    <div id="stGeo" class="muted" style="margin-top:6px"></div>
+    <p class="note">Masa diambil dari pelayan, bukan dari telefon.<span id="stGeoNote"></span></p></div>
   <div class="card"><h2>Baki cuti <span class="muted" id="stYear" style="font-weight:400"></span></h2><div id="stBal"></div></div>
   <div class="card"><h2>Mohon cuti</h2>
     <form id="stLeave" class="form">
@@ -371,14 +423,26 @@ function buildStaff(){
   tick(); clearInterval(clockTimer); clockTimer=setInterval(tick,15000);
 }
 const openPunch=()=>[...myT].filter(([,d])=>d.punch&&!d.outAt&&!d.out).sort((a,b)=>(b[1].inAt?.toMillis()||0)-(a[1].inAt?.toMillis()||0))[0];
+// Semak lokasi sebelum punch. Pulangkan {lat,lng,acc,dist} atau null jika semakan dimatikan.
+async function checkGeo(){
+  const g=pubGeo; if(!g) return null;
+  $('#stGeo').textContent='📍 Mendapatkan lokasi…';
+  let c; try{ c=await getPos(); }catch(e){ throw new Error(geoErrMsg(e)); } finally{ $('#stGeo').textContent=''; }
+  const dist=Math.round(distM(g.lat,g.lng,c.latitude,c.longitude)), acc=Math.round(c.accuracy);
+  if(dist>g.radius&&g.mode!=='flag')
+    throw new Error(`Anda ${fmtDist(dist)} dari kedai (had ${g.radius} m). Punch hanya boleh dibuat di kedai.`+(acc>g.radius?` Ketepatan GPS sekarang ±${acc} m — cuba dekat pintu / tingkap, kemudian cuba lagi.`:''));
+  return {lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc,dist};
+}
 async function punchIn(){
   if(busy||openPunch()) return; busy=true; renderStaff(); $('#stErr').innerHTML='';
-  try{ await fs.collection('times').add({emp:me.empId,punch:true,inAt:TS(),outAt:null}); }
+  try{ const geo=await checkGeo(); const d={emp:me.empId,punch:true,inAt:TS(),outAt:null}; if(geo) d.inGeo=geo;
+    await fs.collection('times').add(d); }
   catch(e){ staffErr(e); } finally{ busy=false; renderStaff(); }
 }
 async function punchOut(){
   const op=openPunch(); if(busy||!op) return; busy=true; renderStaff(); $('#stErr').innerHTML='';
-  try{ await fs.doc('times/'+op[0]).update({outAt:TS()}); }
+  try{ const geo=await checkGeo(); const u={outAt:TS()}; if(geo) u.outGeo=geo;
+    await fs.doc('times/'+op[0]).update(u); }
   catch(e){ staffErr(e); } finally{ busy=false; renderStaff(); }
 }
 async function applyLeave(ev){
@@ -399,6 +463,7 @@ window.staffCancel=async id=>{ if(!confirm('Batalkan permohonan ini?')) return; 
 function renderStaff(){
   if(!me||!$('#stName')) return;
   $('#stName').textContent='Hai, '+me.name; $('#stCo').textContent=db.settings.company||'';
+  $('#stGeoNote').textContent=pubGeo?` Punch perlu dibuat dalam ${pubGeo.radius} m dari kedai — benarkan lokasi apabila diminta.`:'';
   const op=openPunch();
   $('#pIn').disabled=busy||!!op; $('#pOut').disabled=busy||!op;
   const today=klToday();

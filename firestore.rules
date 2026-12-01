@@ -38,7 +38,7 @@ service cloud.firestore {
       allow read, write: if isOwner();
       allow read: if isStaff() && resource.data.emp == myEmp();
       allow create: if isStaff()
-        && request.resource.data.keys().hasOnly(['emp', 'punch', 'inAt', 'outAt'])
+        && request.resource.data.keys().hasOnly(['emp', 'punch', 'inAt', 'outAt', 'inGeo'])
         && request.resource.data.emp == myEmp()
         && request.resource.data.punch == true
         && request.resource.data.inAt == request.time
@@ -47,7 +47,7 @@ service cloud.firestore {
         && resource.data.emp == myEmp()
         && resource.data.punch == true
         && resource.data.outAt == null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt', 'outGeo'])
         && request.resource.data.outAt == request.time;
     }
 
