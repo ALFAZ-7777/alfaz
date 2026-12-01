@@ -450,6 +450,52 @@ function fillEmpSelects(){
 }
 
 /* ---------- Rekod jam ---------- */
+/* Salin jam kerja ke pekerja lain */
+const dayTypeOf=d=>isHoliday(d)?'ph':(new Date(d+'T00:00').getDay()==db.settings.restDay?'rest':'normal');
+function copyTime(id){
+  const t=db.times.find(x=>x.id===id), others=db.employees.filter(e=>e.id!==t.emp);
+  if(!others.length) return notify('Tiada pekerja lain untuk disalin.');
+  const chk='style="width:auto;margin:0 6px 0 0;vertical-align:-2px"', lbl='style="margin:0;color:var(--text);font-size:15px"';
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">Salin jam ${esc(emp(t.emp)?.name||'?')}</h2>
+  <p class="muted" style="margin-top:-6px">${t.in} – ${t.out}, rehat ${t.brk} minit · ${DAYTYPE[t.type]} · ${ddmm(t.date)}</p>
+  <form id="copyForm" style="display:grid;gap:14px">
+    <div><label>Kepada</label>
+      <div class="row" style="gap:6px 18px"><label ${lbl}><input type="checkbox" id="cpAll" ${chk}><b>Semua</b></label></div>
+      <div class="row" style="gap:6px 18px;margin-top:6px">${others.map(e=>`<label ${lbl}><input type="checkbox" name="to" value="${e.id}" ${chk}>${esc(e.name)}</label>`).join('')}</div>
+    </div>
+    <div><label for="cpDate">Tarikh</label><input type="date" id="cpDate" value="${t.date}" required style="width:auto"></div>
+    <div id="cpWarn" style="font-size:13px;color:var(--warn)"></div>
+    <div class="row"><button class="btn pri" id="cpBtn" disabled>Salin</button><button type="button" class="btn" onclick="dlg.close()">Batal</button></div>
+  </form>`;
+  const f=$('#copyForm'), boxes=[...f.querySelectorAll('input[name=to]')];
+  const plan=()=>{
+    const d=$('#cpDate').value, ok=[], dup=[], cuti=[];
+    boxes.filter(b=>b.checked).forEach(b=>{
+      const e=emp(b.value);
+      if(db.times.some(x=>x.emp===e.id&&x.date===d)) dup.push(e.name);
+      else if(db.leaves.some(l=>l.emp===e.id&&l.status==='A'&&!l.half&&l.from<=d&&l.to>=d)) cuti.push(e.name);
+      else ok.push(e.id);
+    });
+    return {d,ok,dup,cuti};
+  };
+  const update=()=>{
+    const p=plan();
+    $('#cpAll').checked=boxes.every(b=>b.checked);
+    $('#cpWarn').innerHTML=[...p.dup.map(n=>`&#9888; ${esc(n)} sudah ada rekod pada ${p.d?ddmm(p.d):'-'} — dilangkau`),
+      ...p.cuti.map(n=>`&#9888; ${esc(n)} bercuti pada ${ddmm(p.d)} — dilangkau`)].join('<br>');
+    $('#cpBtn').textContent=p.ok.length?`Salin ke ${p.ok.length} pekerja`:'Salin';
+    $('#cpBtn').disabled=!p.ok.length||!p.d;
+  };
+  $('#cpAll').onchange=e=>{boxes.forEach(b=>b.checked=e.target.checked);update();};
+  boxes.forEach(b=>b.onchange=update); $('#cpDate').oninput=update; $('#cpDate').onchange=update;
+  f.onsubmit=ev=>{
+    ev.preventDefault(); const p=plan(); if(!p.ok.length||!p.d) return;
+    const type=p.d===t.date?t.type:dayTypeOf(p.d);
+    p.ok.forEach(eid=>db.times.push({id:uid(),emp:eid,date:p.d,type,in:t.in,out:t.out,brk:t.brk}));
+    save(); dlg.close(); render(); notify(`Disalin ke ${p.ok.length} pekerja.`);
+  };
+  dlg.showModal(); update();
+}
 function autoDayType(f){
   const d=f.elements.date.value; if(!d) return;
   f.elements.type.value=isHoliday(d)?'ph':(new Date(d+'T00:00').getDay()==db.settings.restDay?'rest':'normal');
@@ -481,7 +527,7 @@ function renderTime(){
     const otCell=p.otUnpaid>0.001?`<b>${hrs(p.otPaid)}</b> <span class="tag warn" title="${hrs(p.otUnpaid)} jam melebihi had OT, tidak dibayar">&#9888; (${hrs(p.ot)})</span>`:(p.ot?'<b>'+hrs(p.ot)+'</b>':'–');
     const tc=t.type==='normal'?'':`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`;
     return `<tr><td>${t.date}</td><td>${esc(emp(t.emp)?.name||'?')}</td><td>${tc}</td><td>${t.in} – ${t.out}</td><td class="n">${hrs(p.total)}</td><td class="n">${otCell}</td><td class="n">${rm(p.normalPay)}</td><td class="n">${rm(p.otPay)}</td>
-    <td><button class="btn sm" onclick="editTime('${t.id}')">Edit</button> <button class="btn sm bad" onclick="delTime('${t.id}')">Padam</button></td></tr>`;}).join('');
+    <td><button class="btn sm" onclick="editTime('${t.id}')">Edit</button> <button class="btn sm" onclick="copyTime('${t.id}')">Salin</button> <button class="btn sm bad" onclick="delTime('${t.id}')">Padam</button></td></tr>`;}).join('');
   $('#timeList').innerHTML=rows.length?`<table><thead><tr><th>Tarikh</th><th>Pekerja</th><th>Hari</th><th>Masa</th><th class="n">Jam</th><th class="n">OT dibayar</th><th class="n">Bayaran biasa</th><th class="n">Bayaran OT</th><th></th></tr></thead><tbody>${body}</tbody>
   <tfoot><tr><td colspan="4">Jumlah</td><td class="n">${hrs(T.total)}</td><td class="n">${hrs(T.ot)}</td><td class="n">${rm(T.normalPay)}</td><td class="n">${rm(T.otPay)}</td><td></td></tr></tfoot></table>`
   :'<div class="empty">Tiada rekod untuk bulan ini.</div>';
