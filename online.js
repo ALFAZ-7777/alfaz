@@ -436,13 +436,16 @@ async function checkGeo(){
 async function punchIn(){
   if(busy||openPunch()) return; busy=true; renderStaff(); $('#stErr').innerHTML='';
   try{ const geo=await checkGeo(); const d={emp:me.empId,punch:true,inAt:TS(),outAt:null}; if(geo) d.inGeo=geo;
-    await fs.collection('times').add(d); }
+    // Jika peraturan Firestore lama (belum benarkan lokasi): lokasi sudah disemak, simpan punch tanpa jarak
+    try{ await fs.collection('times').add(d); }
+    catch(e){ if(!(geo&&String(e.code).includes('permission-denied'))) throw e; delete d.inGeo; await fs.collection('times').add(d); } }
   catch(e){ staffErr(e); } finally{ busy=false; renderStaff(); }
 }
 async function punchOut(){
   const op=openPunch(); if(busy||!op) return; busy=true; renderStaff(); $('#stErr').innerHTML='';
   try{ const geo=await checkGeo(); const u={outAt:TS()}; if(geo) u.outGeo=geo;
-    await fs.doc('times/'+op[0]).update(u); }
+    try{ await fs.doc('times/'+op[0]).update(u); }
+    catch(e){ if(!(geo&&String(e.code).includes('permission-denied'))) throw e; delete u.outGeo; await fs.doc('times/'+op[0]).update(u); } }
   catch(e){ staffErr(e); } finally{ busy=false; renderStaff(); }
 }
 async function applyLeave(ev){
