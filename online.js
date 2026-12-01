@@ -117,7 +117,7 @@ async function showLogin(note){
     <form id="ownForm"><div><label for="owEm">Emel</label><input id="owEm" type="email" required autocomplete="username"></div>
     <div><label for="owPw">Kata laluan (sekurang-kurangnya 8 aksara)</label><input id="owPw" type="password" minlength="8" required autocomplete="new-password"></div>
     <div id="owErr"></div><button class="btn">Cipta akaun pemilik</button></form></div>`}`);
-  $('#lgTitle').textContent='Sistem Gaji';
+  $('#lgTitle').textContent='Alfaz Sistem';
   $('#lgForm').onsubmit=async ev=>{
     ev.preventDefault(); const b=ev.target.querySelector('button'); b.disabled=true; $('#lgErr').innerHTML='';
     try{ await auth.signInWithEmailAndPassword(loginEmail($('#lgId').value),$('#lgPw').value); }
