@@ -345,7 +345,8 @@ function timePay(t){
   let otRate=hr*mo; if(+s.otRateMin) otRate=Math.max(otRate,+s.otRateMin); if(+s.otRateMax) otRate=Math.min(otRate,+s.otRateMax);
   otRate=r2(otRate);   // kadar OT dibundarkan kepada sen supaya jam × kadar = amaun dalam slip
   const otPaid=otPaidHours(t);
-  return {total,normal,ot,otPaid,otUnpaid:Math.max(0,ot-otPaid),otRate,otMult:mo,normalPay:r2(normal*r2(hr*nm)),otPay:r2(otPaid*otRate)};
+  const normRate=r2(hr*nm);
+  return {type:t.type,date:t.date,total,normal,ot,otPaid,otUnpaid:Math.max(0,ot-otPaid),otRate,otMult:mo,normRate,normalPay:r2(normal*normRate),otPay:r2(otPaid*otRate)};
 }
 const isHoliday=d=>db.holidays.some(h=>h.date===d);
 function leaveDays(from,to,half){
@@ -382,11 +383,18 @@ function leaveDaysInRange(l,from,to){
   return n;
 }
 // pendapatan (tanpa caruman) bagi satu tempoh: half 0 = sebulan, 1 = 1–15, 2 = 16–akhir
+function payGroups(ps,hk,rk){
+  const g={}; ps.forEach(q=>{ if(q[hk]>0){ const k=q.type+'|'+q[rk]; (g[k]=g[k]||{type:q.type,rate:q[rk],mult:q.otMult,h:0,days:[]}); g[k].h+=q[hk]; g[k].days.push([q.date,q[hk]]); } });
+  return Object.values(g).sort((a,b)=>['normal','rest','ph'].indexOf(a.type)-['normal','rest','ph'].indexOf(b.type)).map(x=>({...x,amt:r2(Math.round(x.h*60)/60*x.rate)}));
+}
 function earnings(empId,month,half){
   const e=emp(empId), [from,to]=periodRange(month,half), part=half?0.5:1;
   const ts=db.times.filter(t=>t.emp===empId&&t.date>=from&&t.date<=to);
   let hN=0,hOT=0,otUnpaid=0,normalPay=0,otPay=0;
-  ts.forEach(t=>{const p=timePay(t);hN+=p.normal;hOT+=p.otPaid;otUnpaid+=p.otUnpaid;normalPay+=p.normalPay;otPay+=p.otPay;});
+  const ps=ts.map(timePay);
+  ps.forEach(p=>{hN+=p.normal;hOT+=p.otPaid;otUnpaid+=p.otUnpaid;});
+  normalPay=payGroups(ps,'normal','normRate').reduce((a,g)=>a+g.amt,0);
+  otPay=payGroups(ps,'otPaid','otRate').reduce((a,g)=>a+g.amt,0);
   let paidLeaveDays=0, unpaidDays=0;
   db.leaves.filter(l=>l.emp===empId&&l.status==='A').forEach(l=>{
     const d=leaveDaysInRange(l,from,to); if(l.type==='UL') unpaidDays+=d; else paidLeaveDays+=d;});
@@ -716,25 +724,22 @@ function saveAdj(ev,empId,half){
 const hm=h=>{const t=Math.round((+h||0)*60);return Math.floor(t/60)+'j '+String(t%60).padStart(2,'0')+'m';};
 // Butiran jam biasa untuk slip, ikut jenis hari (supaya jam × kadar = amaun)
 function normDetail(p){
-  const [f,t]=periodRange(p.month,p.half), g={};
-  db.times.filter(x=>x.emp===p.e.id&&x.date>=f&&x.date<=t).forEach(x=>{const q=timePay(x); if(q.normalPay>0){(g[x.type]=g[x.type]||{h:0,pay:0}); g[x.type].h+=q.normal; g[x.type].pay+=q.normalPay;}});
+  const [f,t]=periodRange(p.month,p.half);
+  const G=payGroups(db.times.filter(x=>x.emp===p.e.id&&x.date>=f&&x.date<=t).map(timePay),'normal','normRate').filter(g=>g.rate>0);
   const L=p.monthly?{rest:'Kerja hari rehat (tambahan)',ph:'Kerja cuti umum (tambahan)',normal:'Kerja hari biasa'}:{normal:'Gaji jam hari biasa',rest:'Gaji jam hari rehat',ph:'Gaji jam cuti umum'};
-  return ['normal','rest','ph'].filter(k=>g[k]).map(k=>`<tr><td>${L[k]} · ${hm(g[k].h)} × ${rm(g[k].pay/g[k].h)}</td><td class="n">${rm(g[k].pay)}</td></tr>`).join('');
+  return G.map(g=>`<tr><td>${L[g.type]} · ${hm(g.h)} × ${rm(g.rate)}</td><td class="n">${rm(g.amt)}</td></tr>`).join('');
 }
-// Butiran OT untuk slip: setiap tarikh + ringkasan ikut jenis hari
+// OT ringkas: satu baris setiap jenis hari (jam × kadar = amaun) + senarai tarikh kecil
 function otDetail(empId,month,half){
   const [f,t]=periodRange(month,half);
-  const rows=db.times.filter(x=>x.emp===empId&&x.date>=f&&x.date<=t).sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in))
-    .map(x=>({x,p:timePay(x)})).filter(r=>r.p.otPaid>0);
-  if(!rows.length) return '';
-  const sum={};
-  rows.forEach(({x,p})=>{const k=x.type+'|'+p.otRate;(sum[k]=sum[k]||{type:x.type,rate:p.otRate,mult:p.otMult,h:0,rm:0});sum[k].h+=p.otPaid;sum[k].rm+=p.otPay;});
-  const S=Object.values(sum), tot=rows.reduce((a,r)=>a+r.p.otPay,0), totH=rows.reduce((a,r)=>a+r.p.otPaid,0);
-  const sub='style="font-size:13px;color:var(--muted)"';
-  return `<tr><td colspan="2" style="font-weight:600;padding-top:10px">Lebih masa (OT)</td></tr>
-    ${rows.map(({x,p})=>`<tr><td ${sub}>${ddmm(x.date).slice(0,5)} · ${DAYTYPE[x.type]} · ${hm(p.otPaid)} × ${rm(p.otRate)} (${p.otMult}x)</td><td class="n" ${sub}>${rm(p.otPay)}</td></tr>`).join('')}
-    ${S.length>1?S.map(g=>`<tr><td>OT ${DAYTYPE[g.type].toLowerCase()} · ${hm(g.h)} × ${rm(g.rate)}</td><td class="n">${rm(g.rm)}</td></tr>`).join(''):''}
-    <tr><td><b>Jumlah OT (${hm(totH)})</b></td><td class="n"><b>${rm(tot)}</b></td></tr>`;
+  const G=payGroups(db.times.filter(x=>x.emp===empId&&x.date>=f&&x.date<=t).map(timePay),'otPaid','otRate');
+  if(!G.length) return '';
+  const hm2=h=>{const m=Math.round(h*60);return (m>=60?Math.floor(m/60)+'j':'')+(m%60?String(m%60)+'m':'');};
+  const NM={normal:'hari biasa',rest:'hari rehat',ph:'cuti umum'};
+  const totH=G.reduce((a,g)=>a+g.h,0), tot=G.reduce((a,g)=>a+g.amt,0);
+  return G.map(g=>`<tr><td>OT ${NM[g.type]} (${g.mult}x) · ${hm(g.h)} × ${rm(g.rate)}
+      <div style="font-size:12px;color:var(--muted)">${g.days.sort((a,b)=>a[0].localeCompare(b[0])).map(([d,h])=>d.slice(8,10)+'/'+d.slice(5,7)+' '+hm2(h)).join(', ')}</div></td><td class="n">${rm(g.amt)}</td></tr>`).join('')
+    +(G.length>1?`<tr><td><b>Jumlah OT · ${hm(totH)}</b></td><td class="n"><b>${rm(tot)}</b></td></tr>`:'');
 }
 function slip(empId,half){
   const m=$('#payMonth').value, p=payroll(empId,m,half), e=p.e;
