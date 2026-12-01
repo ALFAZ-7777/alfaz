@@ -45,6 +45,8 @@ if(!window.firebase){
 /* ---------- Firebase ---------- */
 firebase.initializeApp(cfg);
 const auth=firebase.auth(), fs=firebase.firestore();
+// Sambungan long-polling: lebih serasi dengan Safari iPhone & rangkaian telefon
+try{ fs.settings({experimentalForceLongPolling:true, merge:true}); }catch(e){}
 const EMU=!!window.FIREBASE_EMULATOR;
 if(EMU){auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});fs.useEmulator('127.0.0.1',8080);}
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
@@ -128,14 +130,32 @@ async function showLogin(note){
   };
 }
 
-auth.onAuthStateChanged(async user=>{
-  if(!user){ role=null; return showLogin(); }
+/* Jika tersekat semasa memuatkan: tunjuk sebab & jalan keluar */
+let loadTimer=null, lastErr='';
+const loadFail=why=>{
+  clearTimeout(loadTimer);
+  show(`<h1>Tidak dapat memuatkan</h1><p class="sub">${esc(why)}</p>
+  <div class="row"><button class="btn pri" onclick="location.reload()">Muat semula</button><button class="btn" id="loF">Log keluar</button></div>
+  <p class="note">Jika berulang: cuba Wi-Fi / data lain, atau buka dalam Chrome / Safari (bukan dari dalam WhatsApp). Hantar gambar skrin ini kepada pentadbir.</p>`);
+  $('#loF').onclick=()=>auth.signOut().then(()=>location.reload());
+};
+const loading=()=>{
   show('<p class="sub">Memuatkan…</p>');
+  clearTimeout(loadTimer);
+  loadTimer=setTimeout(()=>loadFail('Tiada jawapan dari pelayan selepas 20 saat.'+(lastErr?' Ralat: '+lastErr:'')),20000);
+};
+const loaded=()=>clearTimeout(loadTimer);
+window.addEventListener('error',e=>{ lastErr=e.message||String(e); if(loadTimer) loadFail('Ralat: '+lastErr); });
+window.addEventListener('unhandledrejection',e=>{ lastErr=msg(e.reason); if(loadTimer) loadFail('Ralat: '+lastErr); });
+
+auth.onAuthStateChanged(async user=>{
+  if(!user){ role=null; loaded(); return showLogin(); }
+  loading();
   try{
     const o=await fs.doc('config/owner').get();
     if(o.exists&&o.data().uid===user.uid){ role='owner'; startOwner(user); }
     else { role='staff'; startStaff(user); }
-  }catch(e){ show(errBox(e)+'<button class="btn" style="margin-top:12px" onclick="firebase.auth().signOut()">Log keluar</button>'); }
+  }catch(e){ loadFail(msg(e)); }
 });
 const logout=()=>auth.signOut().then(()=>location.reload());
 
@@ -191,7 +211,7 @@ function rebuildTimes(){
 function gotAll(k){
   got[k]=true;
   if(ready||!(got.s&&got.t&&got.l&&got.f)) return;
-  ready=true; hdr.hidden=false; mainEl.hidden=false; gate.hidden=true;
+  ready=true; loaded(); hdr.hidden=false; mainEl.hidden=false; gate.hidden=true;
   render(); save();
 }
 function startOwner(user){
@@ -202,7 +222,7 @@ function startOwner(user){
   const lo=document.createElement('button'); lo.className='btn sm'; lo.textContent='Log keluar'; lo.onclick=logout;
   top.append(syncEl,lo);
   document.querySelector('#t-set .card:last-child p.muted').textContent='Data disimpan dalam talian dan sama di semua peranti. "Simpan Backup" masih boleh digunakan untuk salinan tambahan, atau untuk memindahkan data dari versi lama.';
-  const fail=e=>{ setSync('⚠ '+msg(e),true); if(!ready) show(errBox(e)+'<button class="btn" style="margin-top:12px" id="lo2">Log keluar</button>'), $('#lo2')&&($('#lo2').onclick=logout); };
+  const fail=e=>{ setSync('⚠ '+msg(e),true); if(!ready) loadFail(msg(e)); };
   fs.doc('state/main').onSnapshot(s=>{
     const d=s.data();
     if(d){ db.settings={...DEFAULT.settings,...d.settings}; db.employees=d.employees||[]; db.holidays=d.holidays||[]; db.adj=d.adj||{}; db.paid=d.paid||{}; lastState=J(stateObj()); }
@@ -286,17 +306,18 @@ window.accRestore=id=>{ emp(id).access=true; save(); render(); };
 let me=null, myT=new Map(), myL=new Map(), busy=false, clockTimer;
 function startStaff(user){
   fs.doc('staff/'+user.uid).onSnapshot(async s=>{
+    loaded();
     if(!s.exists){ show(`<h1>Akaun belum aktif</h1><p class="sub">Akaun ini belum disambungkan kepada mana-mana pekerja, atau aksesnya telah dibuang. Hubungi majikan anda.</p><button class="btn" id="lo3">Log keluar</button>`); $('#lo3').onclick=logout; return; }
     const first=!me; me=s.data();
     if(first){
-      const p=(await fs.doc('pub/cal').get()).data()||{};
+      let p={}; try{ p=(await fs.doc('pub/cal').get()).data()||{}; }catch(e){ lastErr=msg(e); }
       db=structuredClone(DEFAULT); db.settings.restDay=p.restDay??0; db.settings.punchBrk=p.punchBrk??60; db.holidays=p.holidays||[]; db.settings.company=p.company||'';
       buildStaff();
       fs.collection('times').where('emp','==',me.empId).onSnapshot(q=>{ q.docChanges().forEach(c=>c.type==='removed'?myT.delete(c.doc.id):myT.set(c.doc.id,c.doc.data(SNAP))); renderStaff(); },e=>staffErr(e));
       fs.collection('leaves').where('emp','==',me.empId).onSnapshot(q=>{ q.docChanges().forEach(c=>c.type==='removed'?myL.delete(c.doc.id):myL.set(c.doc.id,{...c.doc.data(),id:c.doc.id})); renderStaff(); },e=>staffErr(e));
     }
     renderStaff();
-  },e=>show(errBox(e)));
+  },e=>loadFail(msg(e)));
 }
 const staffErr=e=>{const x=$('#stErr'); if(x) x.innerHTML=errBox(e);};
 function buildStaff(){
