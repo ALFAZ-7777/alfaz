@@ -142,12 +142,44 @@ async function showLogin(note){
     <div id="lgErr"></div>
     <button class="btn pri">Log masuk</button>
   </form>
+  ${hasOwner?`<p style="text-align:center;margin-top:20px"><a href="#" id="regLink">Staff baru? Daftar akaun</a></p>
+  <div class="card" id="regCard" hidden style="margin-top:12px"><h2>Daftar akaun staff</h2>
+    <form id="regForm">
+      <div><label for="rgName">Nama penuh</label><input id="rgName" required maxlength="60" autocomplete="name"></div>
+      <div><label for="rgPhone">No. telefon</label><input id="rgPhone" required maxlength="20" inputmode="tel" autocomplete="tel"></div>
+      <div><label for="rgId">ID log masuk (huruf kecil &amp; nombor, 3–20)</label><input id="rgId" required autocapitalize="none" autocomplete="off"></div>
+      <div><label for="rgPin">PIN (6 digit)</label><input id="rgPin" type="password" inputmode="numeric" maxlength="6" required autocomplete="new-password"></div>
+      <div><label for="rgPin2">Ulang PIN</label><input id="rgPin2" type="password" inputmode="numeric" maxlength="6" required autocomplete="new-password"></div>
+      <div id="rgErr"></div>
+      <button class="btn pri">Daftar</button>
+    </form></div>`:''}
   ${hasOwner?'':`<div class="card" style="margin-top:24px"><h2>Kali pertama? Cipta akaun pemilik</h2>
     <p class="muted" style="margin-top:0">Akaun pertama yang dicipta menjadi pemilik sistem ini (akses penuh). Buat sekarang supaya tiada orang lain menuntutnya.</p>
     <form id="ownForm"><div><label for="owEm">Emel</label><input id="owEm" type="email" required autocomplete="username"></div>
     <div><label for="owPw">Kata laluan (sekurang-kurangnya 8 aksara)</label><input id="owPw" type="password" minlength="8" required autocomplete="new-password"></div>
     <div id="owErr"></div><button class="btn">Cipta akaun pemilik</button></form></div>`}`);
   $('#lgTitle').textContent='Alfaz Sistem';
+  const rl=$('#regLink');
+  if(rl){
+    rl.onclick=ev=>{ev.preventDefault(); $('#regCard').hidden=false; rl.parentNode.hidden=true; $('#rgName').focus();};
+    $('#regForm').onsubmit=async ev=>{
+      ev.preventDefault(); const b=ev.target.querySelector('button'), er=$('#rgErr'); er.innerHTML='';
+      const name=$('#rgName').value.trim().replace(/\s+/g,' '), phone=$('#rgPhone').value.trim(), login=$('#rgId').value.trim().toLowerCase(), pin=$('#rgPin').value.trim();
+      const bad=t=>er.innerHTML=`<div class="err">${esc(t)}</div>`;
+      if(name.length<2) return bad('Masukkan nama penuh.');
+      if(!/^[0-9+\-\s]{7,20}$/.test(phone)) return bad('No. telefon tidak sah.');
+      if(!/^[a-z0-9]{3,20}$/.test(login)) return bad('ID mesti 3–20 huruf kecil atau nombor, tanpa jarak.');
+      if(!/^\d{6}$/.test(pin)) return bad('PIN mesti 6 digit nombor.');
+      if(pin!==$('#rgPin2').value.trim()) return bad('PIN dan Ulang PIN tidak sama.');
+      b.disabled=true; registering=true;
+      try{
+        const cr=await auth.createUserWithEmailAndPassword(loginEmail(login),pin);
+        try{ await fs.doc('requests/'+cr.user.uid).set({name,phone,login,pin,at:TS()}); }
+        catch(e){ await cr.user.delete().catch(()=>{}); throw e; }   // jangan tinggalkan ID tanpa permohonan
+        registering=false; role='staff'; startStaff(cr.user);
+      }catch(e){ registering=false; b.disabled=false; bad(msg(e)); if(auth.currentUser) auth.signOut(); }
+    };
+  }
   $('#lgForm').onsubmit=async ev=>{
     ev.preventDefault(); const b=ev.target.querySelector('button'); b.disabled=true; $('#lgErr').innerHTML='';
     try{ await auth.signInWithEmailAndPassword(loginEmail($('#lgId').value),$('#lgPw').value); }
@@ -186,7 +218,9 @@ const loaded=()=>clearTimeout(loadTimer);
 window.addEventListener('error',e=>{ lastErr=e.message||String(e); if(loadTimer) loadFail('Ralat: '+lastErr); });
 window.addEventListener('unhandledrejection',e=>{ lastErr=msg(e.reason); if(loadTimer) loadFail('Ralat: '+lastErr); });
 
+let registering=false;
 auth.onAuthStateChanged(async user=>{
+  if(registering) return;
   if(!user){ role=null; loaded(); return showLogin(); }
   loading();
   try{
@@ -280,26 +314,61 @@ function startOwner(user){
   fs.collection('staff').onSnapshot(s=>{
     lastStaff.clear(); s.docs.forEach(d=>lastStaff.set(d.id,J(d.data()))); gotAll('f');
   },fail);
+  fs.collection('requests').onSnapshot(s=>{
+    reqs=s.docs.map(d=>({uid:d.id,...d.data(SNAP)})).sort((a,b)=>(a.at?.toMillis()||0)-(b.at?.toMillis()||0)); reqErr=''; renderReq();
+  },e=>{ reqErr=msg(e); renderReq(); });
 }
+let reqs=[], reqErr='';
 
 /* ---------- Akaun staff (tab Pekerja) ---------- */
+const reqCard=document.createElement('div'); reqCard.className='card'; reqCard.hidden=true;
+reqCard.innerHTML=`<h2>Permohonan akaun staff <span class="tag warn" id="reqCount"></span></h2><div id="reqList"></div>`;
+function renderReq(){
+  const el=$('#reqList'); if(!el) return;
+  reqCard.hidden=!reqs.length&&!reqErr; $('#reqCount').textContent=reqs.length||'';
+  if(reqErr){ el.innerHTML=`<div class="err">Tidak dapat membaca permohonan: ${esc(reqErr)} Kemas kini peraturan Firebase (firestore.rules).</div>`; return; }
+  const free=db.employees.filter(e=>!e.uid||e.access===false);
+  el.innerHTML=reqs.map(r=>{
+    const guess=free.find(e=>e.name.toLowerCase()===String(r.name).toLowerCase());
+    return `<div style="border-top:1px solid var(--line);padding:12px 0">
+      <div><b>${esc(r.name)}</b> · ${esc(r.phone)} · ID: <b>${esc(r.login)}</b> · PIN: <b>${esc(r.pin)}</b> <span class="muted">· ${r.at?ddmm(kl(r.at.toDate()).date)+' '+kl(r.at.toDate()).time:''}</span></div>
+      <div class="row" style="margin-top:8px"><label style="margin:0">Sambung ke</label>
+        <select id="rq_${r.uid}" style="width:auto"><option value="__new">+ Cipta pekerja baru: ${esc(r.name)}</option>${free.map(e=>`<option value="${e.id}"${guess&&guess.id===e.id?' selected':''}>${esc(e.name)} (sedia ada)</option>`).join('')}</select>
+        <button class="btn sm ok" onclick="reqApprove('${r.uid}')">Luluskan</button><button class="btn sm bad" onclick="reqReject('${r.uid}')">Tolak</button></div></div>`;}).join('');
+}
+window.reqApprove=async rid=>{
+  const r=reqs.find(x=>x.uid===rid); if(!r) return; const sel=$('#rq_'+rid).value;
+  if(db.employees.some(e=>e.login===r.login&&e.uid!==rid)) return alert('ID "'+r.login+'" sudah digunakan oleh pekerja lain.');
+  let e;
+  if(sel==='__new'){ e={id:uid(),name:r.name,ic:'',pos:'',payType:'hourly',rate:0,basic:0,hours:8,allow:0,al:8,sl:14,bank:'',freq:'half',statutory:'1'}; db.employees.push(e); }
+  else e=emp(sel);
+  if(!confirm(`Luluskan ${r.name} (ID: ${r.login}) dan sambungkan kepada pekerja "${e.name}"?`)){ if(sel==='__new') db.employees.pop(); return; }
+  Object.assign(e,{uid:r.uid,login:r.login,pin:r.pin,phone:r.phone,access:true});
+  save(); render();
+  try{ await fs.doc('requests/'+rid).delete(); }catch(err){ alert('Diluluskan, tetapi permohonan tidak dapat dibuang: '+msg(err)); }
+  if(sel==='__new') alert(`${r.name} diluluskan sebagai pekerja baru.\n\nSila lengkapkan kadar gaji / jawatan di tab Pekerja (Edit).`);
+};
+window.reqReject=async rid=>{
+  const r=reqs.find(x=>x.uid===rid); if(!r||!confirm(`Tolak permohonan ${r.name} (ID: ${r.login})?`)) return;
+  try{ await fs.doc('requests/'+rid).delete(); }catch(err){ alert(msg(err)); }
+};
 const accCard=document.createElement('div'); accCard.className='card';
 accCard.innerHTML=`<h2>Akaun staff (punch kad &amp; mohon cuti)</h2>
 <p class="muted" style="margin-top:0">Staff log masuk di pautan yang sama dengan ID + PIN 6 digit. Mereka hanya nampak punch kad, cuti dan jam sendiri — bukan gaji.</p>
 <div class="tbl" id="accList"></div>`;
-document.querySelector('#t-emp .card').after(accCard);
+document.querySelector('#t-emp .card').after(accCard); document.querySelector('#t-emp .card').after(reqCard);
 function renderAcc(){
   const el=$('#accList'); if(!el) return;
   el.innerHTML=db.employees.length?`<table><thead><tr><th>Pekerja</th><th>ID log masuk</th><th>PIN</th><th>Status</th><th></th></tr></thead><tbody>${db.employees.map(e=>{
     const on=e.uid&&e.access!==false;
-    return `<tr><td><b>${esc(e.name)}</b></td><td>${e.login?esc(e.login):'–'}</td><td>${e.uid?esc(e.pin||''):'–'}</td>
+    return `<tr><td><b>${esc(e.name)}</b>${e.phone?`<div class="muted" style="font-size:12px">${esc(e.phone)}</div>`:''}</td><td>${e.login?esc(e.login):'–'}</td><td>${e.uid?esc(e.pin||''):'–'}</td>
     <td>${!e.uid?'<span class="tag pri">Tiada akaun</span>':on?'<span class="tag ok">Aktif</span>':'<span class="tag bad">Akses dibuang</span>'}</td>
     <td>${!e.uid?`<button class="btn sm pri" onclick="accCreate('${e.id}')">Cipta akaun</button>`:
       on?`<button class="btn sm" onclick="accPin('${e.id}')">Tukar PIN</button> <button class="btn sm bad" onclick="accRevoke('${e.id}')">Buang akses</button>`:
       `<button class="btn sm ok" onclick="accRestore('${e.id}')">Beri akses semula</button>`}</td></tr>`;}).join('')}</tbody></table>`
     :'<div class="empty">Tambah pekerja dahulu.</div>';
 }
-const _renderEmp=renderEmp; renderEmp=function(){ _renderEmp(); renderAcc(); };
+const _renderEmp=renderEmp; renderEmp=function(){ _renderEmp(); renderAcc(); renderReq(); };
 
 const geoCard=document.createElement('div'); geoCard.className='card';
 geoCard.innerHTML=`<h2>Lokasi kedai (punch kad GPS)</h2>
@@ -382,7 +451,13 @@ let me=null, myT=new Map(), myL=new Map(), busy=false, clockTimer, pubGeo=null;
 function startStaff(user){
   const pubP=Promise.race([fs.doc('pub/cal').get().then(x=>x.data()||{}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('Tiada jawapan dari pelayan (kalendar).')),15000))]);
   fs.doc('staff/'+user.uid).onSnapshot(async s=>{
-    if(!s.exists){ loaded(); show(`<h1>Akaun belum aktif</h1><p class="sub">Akaun ini belum disambungkan kepada mana-mana pekerja, atau aksesnya telah dibuang. Hubungi majikan anda.</p><button class="btn" id="lo3">Log keluar</button>`); $('#lo3').onclick=logout; return; }
+    if(!s.exists){
+      let req=null; try{ const r=await fs.doc('requests/'+user.uid).get(); if(r.exists) req=r.data(); }catch(e){}
+      loaded(); me=null;
+      show(req?`${LOGO}<h1>Menunggu kelulusan</h1><p class="sub">Pendaftaran <b>${esc(req.name)}</b> (ID: ${esc(req.login)}) telah dihantar. Tunggu majikan meluluskan akaun anda — halaman ini akan dibuka sendiri apabila diluluskan.</p><button class="btn" id="lo3">Log keluar</button>`
+        :`<h1>Akaun belum aktif</h1><p class="sub">Akaun ini belum disambungkan kepada mana-mana pekerja, permohonan ditolak, atau aksesnya telah dibuang. Hubungi majikan anda.</p><button class="btn" id="lo3">Log keluar</button>`);
+      $('#lo3').onclick=logout; return;
+    }
     const first=!me; me=s.data();
     if(first){
       let p; try{ p=await pubP; }catch(e){ return loadFail(msg(e)); }
