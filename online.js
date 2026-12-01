@@ -68,7 +68,8 @@ const LP_KEY='sistemGaji.longPoll';
 let forceLP=false; try{ forceLP=localStorage.getItem(LP_KEY)==='1'; }catch(e){}
 try{ fs.settings(forceLP?{experimentalForceLongPolling:true,merge:true}:{experimentalAutoDetectLongPolling:true,merge:true}); }catch(e){}
 // Cache dalam peranti: buka semula terus dari cache, kemudian dikemas kini dari pelayan
-if(!EMU||window.FIREBASE_CACHE) fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+const webkit=/iphone|ipad|ipod/i.test(navigator.userAgent)||(/Safari/.test(navigator.userAgent)&&!/Chrome|CriOS|Android|Edg/.test(navigator.userAgent))||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if((!EMU||window.FIREBASE_CACHE)&&!webkit) fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
 const STAFF_DOMAIN='staff.sistemgaji.app';
 const loginEmail=id=>id.includes('@')?id.trim():id.trim().toLowerCase()+'@'+STAFF_DOMAIN;
@@ -379,13 +380,13 @@ window.accRestore=id=>{ emp(id).access=true; save(); render(); };
    ===================================================================== */
 let me=null, myT=new Map(), myL=new Map(), busy=false, clockTimer, pubGeo=null;
 function startStaff(user){
-  const pubP=fs.doc('pub/cal').get().then(x=>x.data()||{}).catch(e=>{ lastErr=msg(e); return {}; });
+  const pubP=Promise.race([fs.doc('pub/cal').get().then(x=>x.data()||{}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('Tiada jawapan dari pelayan (kalendar).')),15000))]);
   fs.doc('staff/'+user.uid).onSnapshot(async s=>{
-    loaded();
-    if(!s.exists){ show(`<h1>Akaun belum aktif</h1><p class="sub">Akaun ini belum disambungkan kepada mana-mana pekerja, atau aksesnya telah dibuang. Hubungi majikan anda.</p><button class="btn" id="lo3">Log keluar</button>`); $('#lo3').onclick=logout; return; }
+    if(!s.exists){ loaded(); show(`<h1>Akaun belum aktif</h1><p class="sub">Akaun ini belum disambungkan kepada mana-mana pekerja, atau aksesnya telah dibuang. Hubungi majikan anda.</p><button class="btn" id="lo3">Log keluar</button>`); $('#lo3').onclick=logout; return; }
     const first=!me; me=s.data();
     if(first){
-      const p=await pubP;
+      let p; try{ p=await pubP; }catch(e){ return loadFail(msg(e)); }
+      loaded();
       pubGeo=p.geo&&p.geo.on?p.geo:null;
       db=structuredClone(DEFAULT); db.settings.restDay=p.restDay??0; db.settings.punchBrk=p.punchBrk??60; db.holidays=p.holidays||[]; db.settings.company=p.company||'';
       buildStaff();

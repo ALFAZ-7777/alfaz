@@ -898,6 +898,26 @@ $('#payHalf').value=new Date().getDate()<=15?'1':'2';
 render(); resetTimeForm();
 </script>
 <!-- ONLINE -->
+<script>
+/* Pemulihan: jika halaman kosong selepas 12 saat, tunjuk sebab & butang pulih */
+window.addEventListener('error',function(e){window.__lastErr=(e.message||'Ralat')+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':'');});
+setTimeout(function(){
+  var h=document.querySelector('header'),g=document.getElementById('gate');
+  if((h&&!h.hidden)||(g&&!g.hidden&&g.innerText.trim())) return;
+  var d=document.createElement('div');d.className='card';d.style.margin='24px 16px';
+  d.innerHTML='<h2>Halaman tidak dapat dipaparkan</h2><p class="muted">'+(window.__lastErr||'Tiada maklumat ralat.')+'</p><div class="row"><button class="btn pri" id="rcv1">Muat semula</button><button class="btn" id="rcv2">Kosongkan cache &amp; muat semula</button></div><p class="note">Data anda selamat dalam talian. Mengosongkan cache hanya memadam salinan dalam telefon ini.</p>';
+  document.body.appendChild(d);
+  document.getElementById('rcv1').onclick=function(){location.reload();};
+  document.getElementById('rcv2').onclick=function(){
+    var jobs=[];
+    if(navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister();}));}));
+    if(window.caches) jobs.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}));
+    if(window.indexedDB&&indexedDB.databases) jobs.push(indexedDB.databases().then(function(ds){ds.forEach(function(x){if(/firestore|firebase/i.test(x.name))indexedDB.deleteDatabase(x.name);});}));
+    try{localStorage.removeItem('sistemGaji.longPoll');}catch(e){}
+    Promise.all(jobs).catch(function(){}).then(function(){location.reload();});
+  };
+},12000);
+</script>
 <script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
