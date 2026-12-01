@@ -82,7 +82,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="top">
     <h1 id="coName">Sistem Gaji</h1>
     <button class="btn sm" onclick="exportData()">Simpan Backup</button>
-    <label class="btn sm" style="margin:0;color:var(--text)">Muat Backup<input type="file" accept=".json" class="hide" onchange="importData(this)"></label>
+    <button class="btn sm" onclick="importDlg()">Muat Backup</button>
   </div>
   <nav id="nav">
     <button data-t="dash" class="on">Utama</button>
@@ -857,11 +857,19 @@ function wipeAll(){if(confirm('Padam SEMUA data? Tindakan ini tidak boleh diundu
 /* ---------- Backup ---------- */
 function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function exportData(){download(`backup-gaji-${today()}.json`,JSON.stringify(db,null,2),'application/json');}
-function importData(inp){
-  const file=inp.files[0]; if(!file) return;
-  file.text().then(t=>{const d=JSON.parse(t); if(!d.employees) throw 0;
-    if(confirm('Ganti semua data sekarang dengan backup ini?')){db={...DEFAULT,...d,settings:{...DEFAULT.settings,...d.settings}};save();render();}
-  }).catch(()=>alert('Fail backup tidak sah.')).finally(()=>inp.value='');
+function importDlg(){
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">Muat backup</h2><p class="muted">Tampal teks backup di kotak bawah (tekan lama → Tampal / Paste), atau pilih fail .json. Semua data sekarang akan diganti.</p>
+  <textarea id="impTxt" placeholder="Tampal teks backup di sini" style="min-height:160px;font:12px/1.4 ui-monospace,monospace"></textarea>
+  <div style="margin-top:8px"><input type="file" accept=".json,application/json,text/plain" id="impFile"></div>
+  <div class="row" style="margin-top:12px"><button class="btn pri" id="impBtn">Ganti data dengan backup</button><button class="btn" onclick="dlg.close()">Batal</button></div>`;
+  dlg.showModal();
+  $('#impFile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>$('#impTxt').value=t);};
+  $('#impBtn').onclick=()=>{
+    let d; try{d=JSON.parse($('#impTxt').value.trim());}catch(e){}
+    if(!d||!Array.isArray(d.employees)) return notify('Teks backup tidak sah. Pastikan semua teks disalin penuh (bermula dengan { dan berakhir dengan }).');
+    db={...DEFAULT,...d,settings:{...DEFAULT.settings,...d.settings}};save();dlg.close();render();
+    notify(`Backup dimuatkan: ${db.employees.length} pekerja, ${db.times.length} rekod jam, ${db.leaves.length} cuti.`);
+  };
 }
 
 /* ---------- Mula ---------- */
