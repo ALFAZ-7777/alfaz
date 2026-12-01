@@ -23,9 +23,25 @@ css.textContent=`
 .punch button:disabled{opacity:.35;cursor:not-allowed}
 .sync{font-size:12px;color:var(--muted)}
 .banner{background:var(--warn-soft);color:var(--warn);padding:10px 16px;font-size:14px;text-align:center}
+/* Tema Alfaz House Dungun: hijau & kuning */
+:root{--pri:#0a5430;--pri-soft:#e2f0e7;--brand:#0a5430;--gold:#ffc20e}
+@media (prefers-color-scheme: dark){:root{--pri:#3dbb72;--pri-soft:#15301f;--brand:#0b3d24}}
+header{background:var(--brand);border-bottom:0}
+.top h1{color:#fff}
+.hdr-logo{height:34px;width:auto;background:#fff;border-radius:8px;padding:3px 6px;flex:none}
+.top .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
+nav button{color:rgba(255,255,255,.75)}
+nav button.on{color:#fff;border-bottom:3px solid var(--gold)}
+.stat{border-top:3px solid var(--gold)}
+.sync{color:rgba(255,255,255,.85)}
+.logo-card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:16px 20px;width:min(280px,80%);margin:8px auto 24px}
+.logo-card img{display:block;width:100%;height:auto}
 `;
 document.head.appendChild(css);
 
+const hl=document.createElement('img'); hl.src='icons/logo.png'; hl.alt=''; hl.className='hdr-logo';
+hl.onerror=()=>hl.remove(); document.getElementById('coName').before(hl);
+const LOGO='<div class="logo-card"><img src="icons/logo.png" alt="Alfaz House Dungun" onerror="this.parentNode.remove()"></div>';
 const gate=document.createElement('div'); gate.id='gate'; gate.hidden=true;
 document.body.insertBefore(gate,hdr);
 const show=html=>{hdr.hidden=true;mainEl.hidden=true;gate.hidden=false;gate.innerHTML=html;};
@@ -104,7 +120,7 @@ function msg(e){
 async function showLogin(note){
   let hasOwner=true;
   try{ hasOwner=(await fs.doc('config/owner').get()).exists; }catch(e){}
-  show(`<h1 id="lgTitle"></h1><p class="sub">Log masuk untuk teruskan</p>
+  show(`${LOGO}<h1 id="lgTitle"></h1><p class="sub">Log masuk untuk teruskan</p>
   ${note?`<div class="okmsg" style="margin-bottom:12px">${esc(note)}</div>`:''}
   <form id="lgForm">
     <div><label for="lgId">ID staff atau emel pemilik</label><input id="lgId" autocomplete="username" required autocapitalize="none"></div>
