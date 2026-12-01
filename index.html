@@ -171,6 +171,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <h2 style="margin:0;flex:1">Senarai rekod</h2>
       <select id="timeFilterEmp" class="empSel" style="width:auto" onchange="renderTime()"></select>
       <input type="month" id="timeMonth" style="width:auto" onchange="renderTime()">
+      <button class="btn" onclick="copyAll()">Salin semua jam</button>
     </div>
     <div class="tbl" id="timeList"></div>
   </div>
@@ -495,6 +496,77 @@ function copyTime(id){
     save(); dlg.close(); render(); notify(`Disalin ke ${p.ok.length} pekerja.`);
   };
   dlg.showModal(); update();
+}
+/* Salin semua jam seorang pekerja (satu tempoh) ke pekerja lain */
+function copyAll(){
+  const m=$('#timeMonth').value;
+  if(db.employees.length<2) return notify('Perlu sekurang-kurangnya 2 pekerja.');
+  const withRec=db.employees.filter(e=>db.times.some(t=>t.emp===e.id&&t.date.startsWith(m)));
+  if(!withRec.length) return notify(`Tiada rekod jam pada ${monthLabel(m)} untuk disalin.`);
+  const fe=$('#timeFilterEmp').value, start=withRec.some(e=>e.id===fe)?fe:withRec[0].id;
+  const chk='style="width:auto;margin:0 6px 0 0;vertical-align:-2px"', lbl='style="margin:0;color:var(--text);font-size:15px"';
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">Salin semua jam</h2>
+  <form id="caForm" style="display:grid;gap:14px">
+    <div><label for="caFrom">Dari pekerja</label><select id="caFrom" style="width:auto">${db.employees.map(e=>`<option value="${e.id}"${e.id===start?' selected':''}>${esc(e.name)}</option>`).join('')}</select></div>
+    <div><label>Tempoh</label><div class="row" style="gap:6px 18px">
+      <label ${lbl}><input type="radio" name="caHalf" value="1" ${chk} checked>1–15</label>
+      <label ${lbl}><input type="radio" name="caHalf" value="2" ${chk}>16–${lastDay(m)}</label>
+      <label ${lbl}><input type="radio" name="caHalf" value="0" ${chk}>Sebulan ${esc(monthLabel(m))}</label></div></div>
+    <div id="caSrc" class="muted"></div>
+    <div><label>Kepada</label>
+      <div class="row" style="gap:6px 18px"><label ${lbl}><input type="checkbox" id="caAll" ${chk}><b>Semua</b></label></div>
+      <div class="row" id="caTo" style="gap:6px 18px;margin-top:6px"></div></div>
+    <div id="caPrev" style="font-size:14px"></div>
+    <label ${lbl}><input type="checkbox" id="caReplace" ${chk}>Ganti rekod yang sudah ada</label>
+    <div class="row"><button class="btn pri" id="caBtn" disabled>Salin</button><button type="button" class="btn" onclick="dlg.close()">Batal</button></div>
+  </form>`;
+  const f=$('#caForm');
+  const half=()=>+f.querySelector('input[name=caHalf]:checked').value;
+  const boxes=()=>[...f.querySelectorAll('#caTo input')];
+  const buildTo=()=>{
+    const was=new Set(boxes().filter(b=>b.checked).map(b=>b.value)), src=$('#caFrom').value;
+    $('#caTo').innerHTML=db.employees.filter(e=>e.id!==src).map(e=>`<label ${lbl}><input type="checkbox" value="${e.id}" ${chk}${was.has(e.id)?' checked':''}>${esc(e.name)}</label>`).join('');
+    boxes().forEach(b=>b.onchange=update);
+  };
+  const plan=()=>{
+    const [from,to]=periodRange(m,half()), src=$('#caFrom').value, replace=$('#caReplace').checked;
+    const recs=db.times.filter(t=>t.emp===src&&t.date>=from&&t.date<=to).sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in));
+    const targets=boxes().filter(b=>b.checked).map(b=>{
+      const e=emp(b.value), had=new Set(db.times.filter(t=>t.emp===e.id).map(t=>t.date));
+      const add=[], dup=new Set(), cuti=new Set(), repl=new Set();
+      recs.forEach(r=>{
+        if(db.leaves.some(l=>l.emp===e.id&&l.status==='A'&&!l.half&&l.from<=r.date&&l.to>=r.date)) return cuti.add(r.date);
+        if(had.has(r.date)){ if(!replace) return dup.add(r.date); repl.add(r.date); }
+        add.push(r);
+      });
+      return {e,add,dup:[...dup],cuti:[...cuti],repl:[...repl]};
+    });
+    return {from,to,recs,targets};
+  };
+  const dl=a=>a.map(d=>d.slice(8,10)+'/'+d.slice(5,7)).join(', ');
+  function update(){
+    const p=plan(), bx=boxes(), n=p.targets.reduce((a,t)=>a+t.add.length,0);
+    $('#caAll').checked=bx.length>0&&bx.every(b=>b.checked);
+    $('#caSrc').textContent=`${emp($('#caFrom').value).name} ada ${p.recs.length} rekod dalam tempoh ${ddmm(p.from)} – ${ddmm(p.to)}.`;
+    $('#caPrev').innerHTML=p.targets.length?'<b>Pratonton:</b><br>'+p.targets.map(t=>`${esc(t.e.name)}: ${t.add.length} rekod${
+      t.repl.length?` <span style="color:var(--warn)">(${t.repl.length} hari diganti)</span>`:''}${
+      t.dup.length?`<br><span style="color:var(--warn);font-size:13px">&#9888; ${t.dup.length} hari dilangkau, sudah ada rekod: ${dl(t.dup)}</span>`:''}${
+      t.cuti.length?`<br><span style="color:var(--warn);font-size:13px">&#9888; ${t.cuti.length} hari dilangkau, bercuti: ${dl(t.cuti)}</span>`:''}`).join('<br>'):'';
+    $('#caBtn').textContent=n?`Salin ${n} rekod`:'Salin'; $('#caBtn').disabled=!n;
+  }
+  $('#caFrom').onchange=()=>{buildTo();update();};
+  f.querySelectorAll('input[name=caHalf]').forEach(r=>r.onchange=update);
+  $('#caReplace').onchange=update;
+  $('#caAll').onchange=e=>{boxes().forEach(b=>b.checked=e.target.checked);update();};
+  f.onsubmit=ev=>{
+    ev.preventDefault(); const p=plan(), n=p.targets.reduce((a,t)=>a+t.add.length,0); if(!n) return;
+    p.targets.forEach(t=>{
+      if(t.repl.length){const R=new Set(t.repl); db.times=db.times.filter(x=>!(x.emp===t.e.id&&R.has(x.date)));}
+      t.add.forEach(r=>db.times.push({id:uid(),emp:t.e.id,date:r.date,type:r.type,in:r.in,out:r.out,brk:r.brk}));
+    });
+    save(); dlg.close(); render(); notify(`${n} rekod disalin ke ${p.targets.filter(t=>t.add.length).length} pekerja.`);
+  };
+  buildTo(); dlg.showModal(); update();
 }
 function autoDayType(f){
   const d=f.elements.date.value; if(!d) return;
