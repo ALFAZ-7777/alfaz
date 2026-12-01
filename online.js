@@ -243,7 +243,7 @@ const pubObj=()=>({company:db.settings.company||'',restDay:+db.settings.restDay,
   geo:{on:!!db.settings.geoOn&&db.settings.geoLat!=null,lat:db.settings.geoLat,lng:db.settings.geoLng,radius:+db.settings.geoRadius||50,mode:db.settings.geoMode||'block'}});
 function staffDocs(){
   const m=new Map();
-  db.employees.filter(e=>e.uid&&e.access!==false).forEach(e=>m.set(e.uid,{empId:e.id,name:e.name,login:e.login||'',al:+e.al||0,sl:+e.sl||0,hours:+e.hours||8}));
+  db.employees.filter(e=>e.uid&&e.access!==false).forEach(e=>m.set(e.uid,{empId:e.id,name:e.name,login:e.login||'',al:+e.al||0,sl:+e.sl||0,hours:+e.hours||8,alFrom:e.alFrom||''}));
   return m;
 }
 function setSync(t,bad){ if(syncEl){syncEl.textContent=t;syncEl.style.color=bad?'var(--bad)':'';} }
@@ -483,7 +483,7 @@ function buildStaff(){
   <div class="card"><h2>Baki cuti <span class="muted" id="stYear" style="font-weight:400"></span></h2><div id="stBal"></div></div>
   <div class="card"><h2>Mohon cuti</h2>
     <form id="stLeave" class="form">
-      <div><label for="slType">Jenis cuti</label><select id="slType"><option value="AL">Cuti tahunan</option><option value="SL">Cuti sakit</option><option value="EL">Cuti kecemasan (tolak cuti tahunan)</option><option value="UL">Cuti tanpa gaji</option></select></div>
+      <div><label for="slType">Jenis cuti</label><select id="slType"><option value="AL">Cuti tahunan</option><option value="SL">Cuti sakit</option><option value="EL">Cuti kecemasan (tolak cuti tahunan)</option><option value="UL">Cuti tanpa gaji</option></select><div class="note" id="slElig" style="margin-top:4px"></div></div>
       <div><label for="slFrom">Dari</label><input id="slFrom" type="date" required></div>
       <div><label for="slTo">Hingga</label><input id="slTo" type="date" required></div>
       <div><label for="slHalf">Separuh hari?</label><select id="slHalf"><option value="0">Tidak</option><option value="1">Ya (0.5 hari)</option></select></div>
@@ -530,11 +530,13 @@ async function applyLeave(ev){
   const half=$('#slHalf').value==='1', from=$('#slFrom').value, to=half?from:$('#slTo').value;
   if(!from||!to) return;
   if(to<from){ m.innerHTML='<div class="err">Tarikh "Hingga" mesti sama atau selepas "Dari".</div>'; return; }
+  const tp=$('#slType').value;
+  if((tp==='AL'||tp==='EL')&&me.alFrom&&from<me.alFrom){ m.innerHTML=`<div class="err">Cuti tahunan hanya dibenarkan untuk tarikh mulai ${ddmm(me.alFrom)}. Pilih cuti tanpa gaji atau cuti sakit.</div>`; return; }
   const days=leaveDays(from,to,half);
   if(!days){ m.innerHTML='<div class="err">Tiada hari bekerja dalam julat ini (hari rehat / cuti umum).</div>'; return; }
   const b=ev.target.querySelector('.pri'); b.disabled=true;
   try{
-    await fs.collection('leaves').add({emp:me.empId,type:$('#slType').value,from,to,half,days,reason:$('#slReason').value.trim(),status:'P',applied:klToday(),bySelf:true});
+    await fs.collection('leaves').add({emp:me.empId,type:tp,from,to,half,days,reason:$('#slReason').value.trim(),status:'P',applied:klToday(),bySelf:true});
     ev.target.reset(); m.innerHTML=`<div class="okmsg">Permohonan ${days} hari dihantar. Tunggu kelulusan majikan.</div>`;
   }catch(e){ m.innerHTML=errBox(e); }
   b.disabled=false;
@@ -543,6 +545,10 @@ window.staffCancel=async id=>{ if(!confirm('Batalkan permohonan ini?')) return; 
 function renderStaff(){
   if(!me||!$('#stName')) return;
   $('#stName').textContent='Hai, '+me.name; $('#stCo').textContent=db.settings.company||'';
+  { const sel=$('#slType'), locked=!!(me.alFrom&&klToday()<me.alFrom);
+    sel.querySelectorAll('option[value=AL],option[value=EL]').forEach(o=>{o.hidden=locked;o.disabled=locked;});
+    if(locked&&(sel.value==='AL'||sel.value==='EL')) sel.value='UL';
+    $('#slElig').textContent=locked?`Cuti tahunan & kecemasan dibuka mulai ${ddmm(me.alFrom)}.`:''; }
   $('#stGeoNote').textContent=pubGeo?` Punch perlu dibuat dalam ${pubGeo.radius} m dari kedai — benarkan lokasi apabila diminta.`:'';
   const op=openPunch();
   $('#pIn').disabled=busy||!!op; $('#pOut').disabled=busy||!op;
@@ -558,7 +564,7 @@ function renderStaff(){
     <div class="stat"><div class="k">Cuti sakit</div><div class="v">${me.sl-u.SL} <span class="muted" style="font-size:14px;font-weight:400">/ ${me.sl} hari</span></div></div></div>`;
   const ls=L.sort((a,b)=>b.from.localeCompare(a.from));
   $('#stLeaves').innerHTML=ls.length?`<table><thead><tr><th>Tarikh</th><th>Jenis</th><th class="n">Hari</th><th>Status</th><th></th></tr></thead><tbody>${ls.map(l=>{const [s,c]=LSTAT[l.status]||['?','pri'];
-    return `<tr><td>${ddmm(l.from)}${l.to!==l.from?' – '+ddmm(l.to):''}</td><td>${LTYPE[l.type]||''}</td><td class="n">${l.days}</td><td><span class="tag ${c}">${s}</span></td><td>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:''}</td></tr>`;}).join('')}</tbody></table>`
+    return `<tr><td>${ddmm(l.from)}${l.to!==l.from?' – '+ddmm(l.to):''}</td><td>${LTYPE[l.type]||''}${l.converted?`<div style="font-size:12px;color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}</td><td class="n">${l.days}</td><td><span class="tag ${c}">${s}</span></td><td>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:''}</td></tr>`;}).join('')}</tbody></table>`
     :'<div class="empty">Tiada permohonan.</div>';
   // jam tempoh semasa
   const mo=today.slice(0,7), h=+today.slice(8)<=15?1:2, [f,t]=periodRange(mo,h);

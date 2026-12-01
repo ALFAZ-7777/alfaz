@@ -148,6 +148,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Elaun tetap / bulan (RM)</label><input name="allow" type="number" step="0.01" min="0" value="0"></div>
       <div><label>Cuti tahunan (hari/tahun)</label><input name="al" type="number" min="0" value="8"></div>
       <div><label>Cuti sakit (hari/tahun)</label><input name="sl" type="number" min="0" value="14"></div>
+      <div><label>Cuti tahunan dibenarkan mulai</label><input name="alFrom" type="date" title="Kosong = sudah layak"></div>
       <div><label>Bank &amp; no. akaun</label><input name="bank"></div>
       <div><label>Kekerapan bayaran</label><select name="freq"><option value="half">Setiap 15 hari</option><option value="monthly">Sebulan sekali</option></select></div>
       <div><label>Caruman KWSP/PERKESO</label><select name="statutory"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
@@ -428,7 +429,7 @@ $('#nav').addEventListener('click',ev=>{
 /* ---------- Pekerja ---------- */
 function saveEmp(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
-  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,bank:f.bank,freq:f.freq,statutory:f.statutory};
+  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,alFrom:f.alFrom||'',bank:f.bank,freq:f.freq,statutory:f.statutory};
   const i=db.employees.findIndex(e=>e.id===rec.id); i>=0?db.employees[i]=rec:db.employees.push(rec);
   save(); resetEmpForm(); render();
 }
@@ -622,6 +623,7 @@ function saveLeave(ev){
   const half=f.half==='1', to=half?f.from:f.to, days=leaveDays(f.from,to,half);
   if(!days) return alert('Tiada hari bekerja dalam julat ini (semua hari rehat / cuti umum).');
   const e=emp(f.emp), y=f.from.slice(0,4), u=leaveUsed(f.emp,y), k=f.type==='EL'?'AL':f.type;
+  if(k==='AL'&&e.alFrom&&f.from<e.alFrom&&!confirm(`${e.name} belum layak cuti tahunan (dibenarkan mulai ${ddmm(e.alFrom)}). Teruskan juga?`)) return;
   if(k==='AL'&&u.AL+days>e.al&&!confirm(`Baki cuti tahunan tidak cukup (baki ${e.al-u.AL} hari). Teruskan juga?`)) return;
   if(k==='SL'&&u.SL+days>e.sl&&!confirm(`Baki cuti sakit tidak cukup (baki ${e.sl-u.SL} hari). Teruskan juga?`)) return;
   db.leaves.push({id:uid(),emp:f.emp,type:f.type,from:f.from,to,half,days,reason:f.reason,status:'P',applied:today()});
@@ -629,10 +631,22 @@ function saveLeave(ev){
 }
 function setLeave(id,st){const l=db.leaves.find(x=>x.id===id); l.status=st; save(); render();}
 function delLeave(id){if(!confirm('Padam permohonan ini?'))return; db.leaves=db.leaves.filter(l=>l.id!==id); save(); render();}
+// Layak cuti tahunan pada tarikh cuti?
+const alEligible=(e,from)=>!e||!e.alFrom||from>=e.alFrom;
+function leaveWarn(l){
+  if(l.status!=='P'||!(l.type==='AL'||l.type==='EL')) return '';
+  const e=emp(l.emp); if(!e) return '';
+  if(!alEligible(e,l.from)) return `<div style="font-size:12px;color:var(--warn);white-space:normal">&#9888; Belum layak cuti tahunan (mulai ${ddmm(e.alFrom)})</div>`;
+  const u=leaveUsed(l.emp,l.from.slice(0,4)); if(u.AL+l.days>e.al) return `<div style="font-size:12px;color:var(--warn);white-space:normal">&#9888; Baki cuti tahunan tidak cukup (baki ${e.al-u.AL} hari)</div>`;
+  return '';
+}
+function approveUnpaid(id){const l=db.leaves.find(x=>x.id===id); if(!l) return; l.converted=l.type; l.type='UL'; l.status='A'; save(); render();}
 function leaveRow(l,actions=true){
   const [s,c]=LSTAT[l.status];
-  return `<tr><td>${esc(emp(l.emp)?.name||'?')}</td><td>${LTYPE[l.type]}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}</td><td><span class="tag ${c}">${s}</span></td>
-  <td>${actions?(l.status==='P'?`<button class="btn sm ok" onclick="setLeave('${l.id}','A')">Lulus</button> <button class="btn sm bad" onclick="setLeave('${l.id}','R')">Tolak</button> `:'')+`<button class="btn sm" onclick="delLeave('${l.id}')">Padam</button>`:''}</td></tr>`;
+  return `<tr><td>${esc(emp(l.emp)?.name||'?')}${leaveWarn(l)}</td><td>${LTYPE[l.type]}${l.converted?`<div class="muted" style="font-size:12px">asal: ${LTYPE[l.converted]||l.converted}</div>`:''}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}</td><td><span class="tag ${c}">${s}</span></td>
+  <td>${actions?(l.status==='P'?(()=>{const al=l.type==='AL'||l.type==='EL', warn=al&&!!leaveWarn(l);
+      const up=`<button class="btn sm ${warn?'ok':''}" onclick="approveUnpaid('${l.id}')">Lulus sebagai tanpa gaji</button> `, ok=`<button class="btn sm ok" onclick="setLeave('${l.id}','A')">Lulus</button> `;
+      return (al?(warn?up+ok:ok+up):ok)+`<button class="btn sm bad" onclick="setLeave('${l.id}','R')">Tolak</button> `;})():'')+`<button class="btn sm" onclick="delLeave('${l.id}')">Padam</button>`:''}</td></tr>`;
 }
 const leaveHead='<thead><tr><th>Pekerja</th><th>Jenis</th><th>Tarikh</th><th class="n">Hari</th><th>Sebab</th><th>Status</th><th></th></tr></thead>';
 function renderLeave(){

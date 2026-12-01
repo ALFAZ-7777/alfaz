@@ -74,6 +74,9 @@ service cloud.firestore {
         && request.resource.data.emp == myEmp()
         && request.resource.data.status == 'P'
         && request.resource.data.type in ['AL', 'SL', 'EL', 'UL']
+        && (!(request.resource.data.type in ['AL', 'EL'])
+            || get(staffDoc()).data.get('alFrom', '') == ''
+            || request.resource.data.from >= get(staffDoc()).data.alFrom)
         && request.resource.data.days is number
         && request.resource.data.days > 0 && request.resource.data.days <= 60;
       allow delete: if isStaff() && resource.data.emp == myEmp() && resource.data.status == 'P';
