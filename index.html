@@ -344,7 +344,7 @@ function timePay(t){
   let otRate=hr*mo; if(+s.otRateMin) otRate=Math.max(otRate,+s.otRateMin); if(+s.otRateMax) otRate=Math.min(otRate,+s.otRateMax);
   otRate=r2(otRate);   // kadar OT dibundarkan kepada sen supaya jam × kadar = amaun dalam slip
   const otPaid=otPaidHours(t);
-  return {total,normal,ot,otPaid,otUnpaid:Math.max(0,ot-otPaid),otRate,otMult:mo,normalPay:normal*hr*nm,otPay:r2(otPaid*otRate)};
+  return {total,normal,ot,otPaid,otUnpaid:Math.max(0,ot-otPaid),otRate,otMult:mo,normalPay:r2(normal*r2(hr*nm)),otPay:r2(otPaid*otRate)};
 }
 const isHoliday=d=>db.holidays.some(h=>h.date===d);
 function leaveDays(from,to,half){
@@ -700,6 +700,13 @@ function saveAdj(ev,empId,half){
   save(); dlg.close(); render();
 }
 const hm=h=>{const t=Math.round((+h||0)*60);return Math.floor(t/60)+'j '+String(t%60).padStart(2,'0')+'m';};
+// Butiran jam biasa untuk slip, ikut jenis hari (supaya jam × kadar = amaun)
+function normDetail(p){
+  const [f,t]=periodRange(p.month,p.half), g={};
+  db.times.filter(x=>x.emp===p.e.id&&x.date>=f&&x.date<=t).forEach(x=>{const q=timePay(x); if(q.normalPay>0){(g[x.type]=g[x.type]||{h:0,pay:0}); g[x.type].h+=q.normal; g[x.type].pay+=q.normalPay;}});
+  const L=p.monthly?{rest:'Kerja hari rehat (tambahan)',ph:'Kerja cuti umum (tambahan)',normal:'Kerja hari biasa'}:{normal:'Gaji jam hari biasa',rest:'Gaji jam hari rehat',ph:'Gaji jam cuti umum'};
+  return ['normal','rest','ph'].filter(k=>g[k]).map(k=>`<tr><td>${L[k]} · ${hm(g[k].h)} × ${rm(g[k].pay/g[k].h)}</td><td class="n">${rm(g[k].pay)}</td></tr>`).join('');
+}
 // Butiran OT untuk slip: setiap tarikh + ringkasan ikut jenis hari
 function otDetail(empId,month,half){
   const [f,t]=periodRange(month,half);
@@ -726,7 +733,7 @@ function slip(empId,half){
     <tr><td>${p.monthly?'Gaji pokok':'Kadar sejam'}</td><td>${p.monthly?rm(e.basic)+' /bulan<div class="muted" style="font-size:12px">Kadar sejam (OT): '+rm(p.hr)+'</div>':rm(p.hr)}</td><td>Hari bekerja</td><td>${p.days}</td></tr></table>
     <div class="two"><div><b>Pendapatan</b><table>
       ${line(p.half?'Gaji pokok (separuh bulan)':'Gaji pokok',p.basic)}${p.unpaidDed?`<tr><td>Cuti tanpa gaji (${p.unpaidDays} hari)</td><td class="n">-${rm(p.unpaidDed)}</td></tr>`:''}
-      ${line(p.monthly?'Kerja hari rehat / cuti umum':`Gaji jam (${hrs(p.hN)} jam)`,p.normalPay)}${p.otPay?otDetail(empId,m,p.half):''}
+      ${p.normalPay?normDetail(p):''}${p.otPay?otDetail(empId,m,p.half):''}
       ${line(`Cuti berbayar (${p.paidLeaveDays} hari)`,p.leavePay)}${line(p.half?'Elaun (separuh bulan)':'Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}
       ${p.otUnpaid>0.001?`<tr><td colspan="2" style="color:var(--warn);font-size:13px">&#9888; ${hrs(p.otUnpaid)} jam OT melebihi had, tidak dibayar</td></tr>`:''}
       <tr><td><b>Gaji kasar</b></td><td class="n"><b>${rm(p.gross)}</b></td></tr></table></div>
