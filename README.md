@@ -11,6 +11,8 @@ Aplikasi gaji (`index.html`). Boleh digunakan **dalam talian** (Firebase + GitHu
 
 - **Dalam talian** (`online.js`) — log masuk pemilik (sistem penuh) & staff (ID + PIN): punch masuk/keluar ikut masa pelayan, mohon cuti, baki cuti, jam sendiri. Staff tidak nampak gaji. Peraturan keselamatan dalam `firestore.rules`.
 
+**Slip gaji PDF:** `pdf.js` — butang Hantar PDF dalam slip & Hantar semua slip (kongsi ke WhatsApp).
+
 **Pasang sebagai app (PWA):** `manifest.webmanifest`, `sw.js`, `pwa.js`, ikon dalam `icons/` (logo Alfaz House Dungun).
 
 **Sediakan dalam talian:** ikut [PANDUAN-ONLINE.md](PANDUAN-ONLINE.md), kemudian isi `firebase-config.js`.
