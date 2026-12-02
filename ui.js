@@ -166,6 +166,135 @@ wrap('saveLeave',o=>function(){ const n=db.leaves.length; const r=o.apply(this,a
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeForm(); sh.hidden=true; } });
 window.matchMedia(PHONE).addEventListener?.('change',()=>{ if(!isPhone()) closeForm(); });
 
+/* ---------- Rekod Jam padat di telefon ---------- */
+const css2=document.createElement('style');
+css2.textContent=`
+.tl-day{display:flex;justify-content:space-between;align-items:baseline;margin:14px 2px 6px;font-size:13px;color:var(--muted);font-weight:600}
+.tl-day:first-child{margin-top:0}
+.tl-list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tl-it{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tl-it:first-child{border-top:0}
+.tl-it:active{background:var(--bg)}
+.tl-nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tl-rm{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.tl-sub{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl-sub .tag{font-size:11px;padding:1px 7px}
+.tl-tot{display:flex;justify-content:space-between;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--pri-soft);font-size:14px;font-weight:600}
+.tl-act{display:grid;gap:8px}
+.tl-act button{width:100%;padding:12px;font-size:16px}`;
+document.head.appendChild(css2);
+const HM=h=>{const t=Math.round((+h||0)*60);return t<60?t+'m':Math.floor(t/60)+'j'+(t%60?' '+String(t%60).padStart(2,'0')+'m':'');};
+const HARI_P=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+function compactTime(){
+  const el=$('#timeList'); if(!el||!isPhone()) return;
+  const m=$('#timeMonth').value, fe=$('#timeFilterEmp').value;
+  const rows=db.times.filter(t=>t.date.startsWith(m)&&(!fe||t.emp===fe))
+    .sort((a,b)=>b.date.localeCompare(a.date)||(emp(a.emp)?.name||'').localeCompare(emp(b.emp)?.name||''));
+  if(!rows.length){ el.innerHTML='<div class="empty">Tiada rekod untuk bulan ini.</div>'; return; }
+  const by={}; rows.forEach(t=>(by[t.date]=by[t.date]||[]).push(t));
+  let TH=0,TO=0,TR=0;
+  const html=Object.keys(by).map(d=>{
+    let dh=0;
+    const items=by[d].map(t=>{
+      const p=timePay(t), amt=p.normalPay+p.otPay, open=t.punch&&!t.out; dh+=p.total; TH+=p.total; TO+=p.otPaid; TR+=amt;
+      const tags=[];
+      if(t.type!=='normal') tags.push(`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`);
+      if(p.otPaid>0) tags.push(`<span>OT ${HM(p.otPaid)}</span>`);
+      if(p.otUnpaid>0.001) tags.push(`<span class="tag warn">&#9888; OT lebih had</span>`);
+      const r=+db.settings.geoRadius||50;
+      [t.gIn,t.gOut].filter(g=>g!=null).forEach(g=>tags.push(`<span class="tag ${g>r?'warn':'ok'}">&#128205; ${fmtDist(g)}</span>`));
+      return `<div class="tl-it" data-id="${t.id}"><div class="tl-nm">${esc(emp(t.emp)?.name||'?')}</div><div class="tl-rm">${open?'':rm(amt)}</div>
+        <div class="tl-sub"><span>${esc(t.in)}–${open?'':esc(t.out)}</span>${open?'<span class="tag ok">sedang bekerja</span>':`<span>· ${HM(p.total)}</span>`}${tags.join('')}</div></div>`;
+    }).join('');
+    const dt=new Date(d+'T00:00');
+    return `<div class="tl-day"><span>${HARI_P[dt.getDay()]}, ${dt.getDate()} ${MONTHS[dt.getMonth()]}</span><span>${by[d].length} rekod · ${HM(dh)}</span></div><div class="tl-list">${items}</div>`;
+  }).join('');
+  el.innerHTML=html+`<div class="tl-tot"><span>Jumlah: ${HM(TH)} · OT ${HM(TO)}</span><span>${rm(TR)}</span></div>`;
+}
+// ketik rekod → pilihan Edit / Salin / Padam
+document.addEventListener('click',e=>{
+  const it=e.target.closest('#timeList .tl-it'); if(!it) return;
+  const t=db.times.find(x=>x.id===it.dataset.id); if(!t) return;
+  const p=timePay(t);
+  sh.innerHTML=`<div class="in"><div class="grab"></div><div style="padding:4px 10px 12px"><b>${esc(emp(t.emp)?.name||'?')}</b>
+    <div class="muted" style="font-size:14px">${t.date} · ${esc(t.in)}–${esc(t.out||'')} · ${HM(p.total)}${p.otPaid?' · OT '+HM(p.otPaid):''}</div></div>
+    <div class="tl-act"><button class="btn pri" data-x="edit">Edit</button><button class="btn" data-x="copy">Salin ke pekerja lain</button><button class="btn bad" data-x="del">Padam</button></div></div>`;
+  sh.hidden=false;
+  sh.querySelector('.tl-act').onclick=ev=>{const b=ev.target.closest('[data-x]'); if(!b) return; sh.hidden=true;
+    if(b.dataset.x==='edit') editTime(t.id); if(b.dataset.x==='copy') copyTime(t.id); if(b.dataset.x==='del') delTime(t.id);};
+});
+wrap('renderTime',o=>function(){ const r=o.apply(this,arguments); compactTime(); return r; });
+
+/* ---------- Menu tindakan (kongsi) ---------- */
+function actionSheet(title,sub,btns){
+  sh.innerHTML=`<div class="in"><div class="grab"></div><div style="padding:4px 10px 12px"><b>${esc(title)}</b>${sub?`<div class="muted" style="font-size:14px">${sub}</div>`:''}</div>
+    <div class="tl-act">${btns.map((b,i)=>`<button class="btn ${b[1]||''}" data-i="${i}">${b[0]}</button>`).join('')}</div></div>`;
+  sh.hidden=false;
+  sh.querySelector('.tl-act').onclick=ev=>{const x=ev.target.closest('[data-i]'); if(!x) return; sh.hidden=true; btns[+x.dataset.i][2]();};
+}
+const dmy=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
+
+/* ---------- Cuti padat ---------- */
+function leaveItems(list){
+  return `<div class="tl-list">${list.map(l=>{const [st,c]=LSTAT[l.status]||['?','pri'];
+    const wd=document.createElement('div'); wd.innerHTML=typeof leaveWarn==='function'?leaveWarn(l):''; const warn=wd.textContent.trim();
+    return `<div class="tl-it" data-lv="${l.id}"><div class="tl-nm">${esc(emp(l.emp)?.name||'?')}</div><div><span class="tag ${c}">${st}</span></div>
+      <div class="tl-sub"><span>${LTYPE[l.type]||''}${l.converted?' (asal: '+(LTYPE[l.converted]||'')+')':''}</span><span>· ${dmy(l.from)}${l.to!==l.from?'–'+dmy(l.to):''}</span><span>· ${l.days} hari</span>${l.reason?`<span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">· ${esc(l.reason)}</span>`:''}${warn?`<span class="tag warn">${esc(warn)}</span>`:''}</div></div>`;}).join('')}</div>`;
+}
+function compactLeave(){
+  if(!isPhone()) return;
+  const ll=$('#leaveList'); if(ll&&db.leaves.length) ll.innerHTML=leaveItems([...db.leaves].sort((a,b)=>(a.status==='P'?0:1)-(b.status==='P'?0:1)||b.from.localeCompare(a.from)));
+  const lb=$('#leaveBal'), y=String($('#leaveYear').value);
+  if(lb&&db.employees.length) lb.innerHTML=`<div class="tl-list">${db.employees.map(e=>{const u=leaveUsed(e.id,y);
+    return `<div class="tl-it" style="cursor:default"><div class="tl-nm">${esc(e.name)}</div><div></div>
+      <div class="tl-sub"><span>Tahunan <b>${e.al-u.AL}</b>/${e.al}</span><span>· Sakit <b>${e.sl-u.SL}</b>/${e.sl}</span>${u.UL?`<span>· Tanpa gaji ${u.UL}</span>`:''}${e.alFrom&&today()<e.alFrom?`<span class="tag warn">Tahunan mulai ${dmy(e.alFrom)}</span>`:''}</div></div>`;}).join('')}</div>`;
+}
+function compactDashLeave(){
+  if(!isPhone()) return; const el=$('#dashLeave'), pend=db.leaves.filter(l=>l.status==='P');
+  if(el&&pend.length) el.innerHTML=leaveItems(pend);
+}
+document.addEventListener('click',e=>{
+  const it=e.target.closest('[data-lv]'); if(!it) return;
+  const l=db.leaves.find(x=>x.id===it.dataset.lv); if(!l) return;
+  const al=l.type==='AL'||l.type==='EL', B=[];
+  if(l.status==='P'){
+    B.push(['Lulus','pri',()=>setLeave(l.id,'A')]);
+    if(al) B.push(['Lulus sebagai tanpa gaji','',()=>approveUnpaid(l.id)]);
+    B.push(['Tolak','bad',()=>setLeave(l.id,'R')]);
+  }
+  B.push(['Padam permohonan','',()=>delLeave(l.id)]);
+  actionSheet(emp(l.emp)?.name||'?',`${LTYPE[l.type]||''} · ${dmy(l.from)}${l.to!==l.from?'–'+dmy(l.to):''} · ${l.days} hari${l.reason?' · '+esc(l.reason):''}`,B);
+});
+wrap('renderLeave',o=>function(){ const r=o.apply(this,arguments); compactLeave(); return r; });
+wrap('renderDash',o=>function(){ const r=o.apply(this,arguments); compactDashLeave(); return r; });
+
+/* ---------- Gaji padat ---------- */
+function compactPay(){
+  const el=$('#payList'); if(!el||!isPhone()||!db.employees.length||typeof curPay!=='function') return;
+  const m=$('#payMonth').value, h=+$('#payHalf').value, P=curPay();
+  const item=p=>{const per=p.half==1?'1–15':p.half==2?'16–'+lastDay(m):'1–'+lastDay(m), tags=[];
+    if(p.paid){ tags.push(`<span class="tag ok">&#10004; Dibayar ${dmy(p.paid.date)}</span>`); if(Math.abs(p.net-p.paid.net)>0.004) tags.push(`<span class="tag warn">&#9888; Jumlah berubah</span>`); }
+    else tags.push('<span class="tag warn">Belum dibayar</span>');
+    if(p.unpaidDays) tags.push(`<span class="tag warn">${p.unpaidDays} hari tanpa gaji</span>`);
+    if(p.otUnpaid>0.001) tags.push('<span class="tag warn">&#9888; OT lebih had</span>');
+    return `<div class="tl-it" data-py="${p.e.id}" data-h="${p.half}"><div class="tl-nm">${esc(p.e.name)}</div><div class="tl-rm">${rm(p.net)}</div>
+      <div class="tl-sub"><span>${per}</span><span>· Kasar ${rm(p.gross)}</span>${p.totalDed?`<span>· Potongan ${rm(p.totalDed)}</span>`:''}${p.hOT?`<span>· OT ${HM(p.hOT)}</span>`:''}${tags.join('')}</div></div>`;};
+  const H=P.filter(p=>p.half), M=P.filter(p=>!p.half), net=P.reduce((a,p)=>a+p.net,0);
+  el.innerHTML=(H.length?`<div class="tl-day"><span>Setiap 15 hari — ${esc(periodLabel(m,h))}</span><span>${H.filter(p=>p.paid).length}/${H.length} dibayar</span></div><div class="tl-list">${H.map(item).join('')}</div>`:'')
+    +(M.length?`<div class="tl-day"><span>Sebulan sekali — ${esc(monthLabel(m))}</span><span>${M.filter(p=>p.paid).length}/${M.length} dibayar</span></div><div class="tl-list">${M.map(item).join('')}</div>`:'')
+    +`<div class="tl-tot"><span>Jumlah gaji bersih</span><span>${rm(net)}</span></div>`;
+}
+document.addEventListener('click',e=>{
+  const it=e.target.closest('[data-py]'); if(!it) return;
+  const id=it.dataset.py, h=+it.dataset.h, m=$('#payMonth').value, p=payroll(id,m,h);
+  actionSheet(p.e.name,`${esc(periodLabel(m,p.half))} · Bersih ${rm(p.net)}${p.paid?' · ✔ Dibayar '+dmy(p.paid.date):''}`,[
+    ['Lihat slip','pri',()=>slip(id,h)],
+    ['Laras (bonus / potongan / PCB)','',()=>adjust(id,h)],
+    p.paid?['Batal tanda dibayar','bad',()=>unmarkPaid(id,h)]:['✔ Tanda dibayar','ok',()=>markPaid(id,h)]]);
+});
+wrap('renderPay',o=>function(){ const r=o.apply(this,arguments); compactPay(); return r; });
+window.matchMedia(PHONE).addEventListener?.('change',()=>render());
+
 /* ---------- (B) Jadual jadi kad di telefon ---------- */
 function cardify(t){
   if(t.dataset.cards||t.closest('dialog')||t.closest('.slip')) return;
