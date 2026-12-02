@@ -40,6 +40,12 @@ const UNITS=['unit','kg','g','liter','botol','tin','beg','kotak','pek','tong','i
 let fs=null, items=new Map(), unsub=null, who='', boxes=new Set(), editing=null, showForm=false, showAllDone=false;
 const fmtT=ms=>{ if(!ms) return ''; const d=new Date(ms), n=new Date(); const same=d.toDateString()===n.toDateString();
   return same?d.toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit',hour12:false}):String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); };
+// Hari perniagaan bermula 10:30 malam (MYT): belian selepas 22:30 dikira untuk hari esok
+const bday=ms=>new Date((+ms||0)+(8+1.5)*3600e3).toISOString().slice(0,10);
+// Barang harian (🔁) kembali "perlu dibeli" setiap hari baru — tanpa perlu tulis ke pangkalan data
+const isDone=x=>!!x.done&&(!x.daily||bday(x.doneAt)===bday(Date.now()));
+let curDay=bday(Date.now());
+setInterval(()=>{ const d=bday(Date.now()); if(d!==curDay){ curDay=d; renderAll(); } },60e3);
 const qtyTxt=x=>(x.qty?(+x.qty)+' ':'')+(x.unit&&x.unit!=='unit'?x.unit:(x.qty?'unit':''));
 
 function start(name){
@@ -54,21 +60,21 @@ function stop(){ if(unsub){ unsub(); unsub=null; } items.clear(); }
 
 function listHTML(){
   const all=[...items.values()];
-  const todo=all.filter(x=>!x.done);
-  const done=all.filter(x=>x.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  const todo=all.filter(x=>!isDone(x));
+  const done=all.filter(isDone).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   const doneShown=showAllDone?done:done.slice(0,10);
-  const it=x=>`<div class="sh-it ${x.done?'done':''}">
-      <button type="button" class="sh-ck" data-tg="${x.id}" aria-label="${x.done?'Tandakan belum dibeli':'Tandakan dah dibeli'}">${x.done?'✓':''}</button>
+  const it=x=>{const dn=isDone(x); return `<div class="sh-it ${dn?'done':''}">
+      <button type="button" class="sh-ck" data-tg="${x.id}" aria-label="${dn?'Tandakan belum dibeli':'Tandakan dah dibeli'}">${dn?'✓':''}</button>
       <div class="sh-nm">${E(x.name)}</div>
-      <div class="sh-tools"><span class="sh-q">${E(qtyTxt(x))}</span>${x.done?'':`<button type="button" data-ed="${x.id}" aria-label="Edit">✎</button>`}<button type="button" data-rm="${x.id}" aria-label="Padam">✕</button></div>
-      <div class="sh-sub">${x.urgent&&!x.done?'<span class="tag bad">⚡ Segera</span>':''}${x.note?`<span>“${E(x.note)}”</span>`:''}${x.done&&x.shop?`<span>🏪 ${E(x.shop)}</span>`:''}<span>${x.done?'dibeli '+E(x.doneBy||'')+' '+fmtT(x.doneAt):'· '+E(x.by||'')+', '+fmtT(x.at)}</span></div></div>`;
+      <div class="sh-tools"><span class="sh-q">${E(qtyTxt(x))}</span>${dn?'':`<button type="button" data-ed="${x.id}" aria-label="Edit">✎</button>`}<button type="button" data-rm="${x.id}" aria-label="Padam">✕</button></div>
+      <div class="sh-sub">${x.daily?'<span class="tag pri">🔁 Harian</span>':''}${x.urgent&&!dn?'<span class="tag bad">⚡ Segera</span>':''}${x.note?`<span>“${E(x.note)}”</span>`:''}${dn&&x.shop?`<span>🏪 ${E(x.shop)}</span>`:''}<span>${dn?'dibeli '+E(x.doneBy||'')+' '+fmtT(x.doneAt):x.daily?'':'· '+E(x.by||'')+', '+fmtT(x.at)}</span></div></div>`;};
   const G={}; todo.forEach(x=>{const k=(x.shop||'').trim(); (G[k]=G[k]||[]).push(x);});
   const keys=Object.keys(G).sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b,'ms'));
   const grp=k=>`<div class="sh-shop"><span>${k?'🏪 '+E(k):'Tiada kedai'}</span><span>${G[k].length}</span></div>
     <div class="sh-list">${G[k].sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(a.at||0)-(b.at||0)).map(it).join('')}</div>`;
-  return `<div class="sh-sec"><span>PERLU DIBELI (${todo.length})</span></div>
+  return `<div class="sh-sec"><span>PERLU DIBELI HARI INI (${todo.length})</span></div>
     ${todo.length?keys.map(grp).join(''):'<div class="sh-empty">Tiada barang perlu dibeli. 👍</div>'}
-    ${done.length?`<div class="sh-sec"><span>DAH DIBELI (${done.length})</span><button type="button" class="btn sm" data-clear="1">Kosongkan</button></div><div class="sh-list">${doneShown.map(it).join('')}</div>
+    ${done.length?`<div class="sh-sec"><span>DAH DIBELI HARI INI (${done.length})</span>${done.some(x=>!x.daily)?'<button type="button" class="btn sm" data-clear="1">Kosongkan</button>':''}</div><div class="sh-list">${doneShown.map(it).join('')}</div>
       ${done.length>10?`<button type="button" class="btn sm" data-more="1" style="margin-top:8px">${showAllDone?'Tunjuk 10 terkini':'Lihat semua ('+done.length+')'}</button>`:''}`:''}`;
 }
 const shopsDL=()=>`<datalist id="shShops">${[...new Set([...items.values()].map(x=>x.shop).filter(Boolean))].sort().map(k=>`<option value="${E(k)}">`).join('')}</datalist>`;
@@ -93,6 +99,7 @@ function pasteHTML(){
   return `<div class="sh-form sh-paste" style="display:block"><label>Tampal senarai barang</label>
     <textarea data-pt="1" placeholder="KY\nSalad\nTomato\n\nSpeedmart\nSunlight"></textarea>
     <div class="note" style="margin-top:4px">Pisahkan setiap kedai dengan satu baris kosong. Baris pertama setiap kumpulan = nama kedai.</div>
+    <label style="display:flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--text)"><input type="checkbox" data-pdaily="1" style="width:auto"> 🔁 Semua barang ini dibeli setiap hari</label>
     <div class="sh-prev" data-pv="1"></div>
     <div class="row"><button type="button" class="btn pri" data-padd="1" disabled>Tambah</button><button type="button" class="btn" data-pcancel="1">Batal</button></div></div>`;
 }
@@ -104,18 +111,19 @@ function formHTML(){
     <div><label>Unit</label><input name="unit" list="shUnits" maxlength="20" value="${E(x?.unit||'')}" placeholder="kg / beg / botol"></div>
     <div class="full"><label>Kedai</label><input name="shop" list="shShops" maxlength="40" value="${E(x?.shop||'')}" placeholder="cth: KY, Speedmart"></div>
     <div class="full"><label>Catatan</label><input name="note" maxlength="120" value="${E(x?.note||'')}" placeholder="cth: jenama, kedai"></div>
+    <label class="full" style="display:flex;align-items:center;gap:8px;margin:0;color:var(--text)"><input type="checkbox" name="daily" style="width:auto" ${x?.daily?'checked':''}> 🔁 Setiap hari (kembali ke senarai setiap hari baru, 10:30 malam)</label>
     <label class="full" style="display:flex;align-items:center;gap:8px;margin:0;color:var(--text)"><input type="checkbox" name="urgent" style="width:auto" ${x?.urgent?'checked':''}> ⚡ Segera</label>
     <div class="row"><button class="btn pri">${x?'Simpan':'Tambah'}</button><button type="button" class="btn" data-cancel="1">Batal</button></div>
   </form><datalist id="shUnits">${UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>${shopsDL()}`;
 }
 function boxHTML(){
-  const n=[...items.values()].filter(x=>!x.done).length;
+  const n=[...items.values()].filter(x=>!isDone(x)).length;
   return `<div class="sh-head"><h2>🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode?'':'<div class="row"><button type="button" class="btn pri" data-add="1">+ Tambah barang</button><button type="button" class="btn" data-paste="1">📋 Tampal senarai</button></div>'}</div>
     ${showForm?formHTML():''}${pasteMode?pasteHTML():''}<div class="sh-body">${listHTML()}</div>`;
 }
 // full=true: lukis semula semua (tutup borang). Jika tidak: kekalkan borang yang sedang diisi, kemas kini bilangan & senarai sahaja.
 function renderAll(full){
-  const n=[...items.values()].filter(x=>!x.done).length;
+  const n=[...items.values()].filter(x=>!isDone(x)).length;
   boxes.forEach(b=>{
     const keep=!full&&b.querySelector('[data-form],[data-pt]');
     if(keep){ const body=b.querySelector('.sh-body'); if(body) body.innerHTML=listHTML();
@@ -138,16 +146,16 @@ function attach(box){
       const L=parsePaste(box.querySelector('[data-pt]').value); if(!L.length) return;
       t.disabled=true; t.textContent='Menambah…';
       try{ const now=Date.now();
-        for(let i=0;i<L.length;i+=400){ const b=fs.batch(); L.slice(i,i+400).forEach((x,j)=>b.set(fs.collection('shop').doc(),{...x,note:'',urgent:false,done:false,by:who,at:now+i+j,doneBy:'',doneAt:0})); await b.commit(); }
+        for(let i=0;i<L.length;i+=400){ const b=fs.batch(); L.slice(i,i+400).forEach((x,j)=>b.set(fs.collection('shop').doc(),{...x,note:'',urgent:false,daily:!!box.querySelector('[data-pdaily]')?.checked,done:false,by:who,at:now+i+j,doneBy:'',doneAt:0})); await b.commit(); }
         pasteMode=false; renderAll(true);
       }catch(err){ t.disabled=false; t.textContent='Tambah'; alert('Gagal: '+(err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase.':err.message)); }
       return;
     }
     try{
       if(t.dataset.tg){ const x=items.get(t.dataset.tg); if(!x) return;
-        await fs.doc('shop/'+x.id).update(x.done?{done:false,doneBy:'',doneAt:0}:{done:true,doneBy:who,doneAt:Date.now()}); }
+        await fs.doc('shop/'+x.id).update(isDone(x)?{done:false,doneBy:'',doneAt:0}:{done:true,doneBy:who,doneAt:Date.now()}); }
       if(t.dataset.rm){ const x=items.get(t.dataset.rm); if(x&&confirm(`Padam "${x.name}" dari senarai?`)) await fs.doc('shop/'+x.id).delete(); }
-      if(t.dataset.clear){ const d=[...items.values()].filter(x=>x.done); if(d.length&&confirm(`Buang ${d.length} barang yang dah dibeli dari senarai?`)){ const b=fs.batch(); d.forEach(x=>b.delete(fs.doc('shop/'+x.id))); await b.commit(); } }
+      if(t.dataset.clear){ const d=[...items.values()].filter(x=>isDone(x)&&!x.daily); if(d.length&&confirm(`Buang ${d.length} barang (bukan harian) yang dah dibeli dari senarai? Barang harian kekal.`)){ const b=fs.batch(); d.forEach(x=>b.delete(fs.doc('shop/'+x.id))); await b.commit(); } }
     }catch(err){ alert('Gagal: '+(err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase.':err.message)); }
   });
   box.addEventListener('input',e=>{
@@ -161,7 +169,7 @@ function attach(box){
     if(!e.target.dataset.form) return; e.preventDefault();
     const f=Object.fromEntries(new FormData(e.target)), name=f.name.trim();
     if(!name) return;
-    const data={name,qty:f.qty===''?0:+f.qty,unit:(f.unit||'').trim(),shop:(f.shop||'').trim(),note:(f.note||'').trim(),urgent:!!f.urgent};
+    const data={name,qty:f.qty===''?0:+f.qty,unit:(f.unit||'').trim(),shop:(f.shop||'').trim(),note:(f.note||'').trim(),urgent:!!f.urgent,daily:!!f.daily};
     const btn=e.target.querySelector('.pri'); btn.disabled=true;
     try{
       if(editing) await fs.doc('shop/'+editing).update(data);
@@ -175,7 +183,7 @@ function attach(box){
 let ownerReady=false;
 function dashCard(){
   if(!ownerReady) return;
-  let c=$('#shopDash'); const todo=[...items.values()].filter(x=>!x.done), urg=todo.filter(x=>x.urgent).length;
+  let c=$('#shopDash'); const todo=[...items.values()].filter(x=>!isDone(x)), urg=todo.filter(x=>x.urgent).length;
   if(!todo.length){ if(c) c.remove(); return; }
   if(!c){ c=document.createElement('div'); c.id='shopDash'; c.className='card'; c.style.cursor='pointer';
     c.onclick=()=>{ const b=document.querySelector('#nav button[data-t="shop"]'); if(b){ b.click(); window.scrollTo(0,0); } };
