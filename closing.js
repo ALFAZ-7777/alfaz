@@ -211,10 +211,19 @@ window.addEventListener('alfaz:owner',()=>{
 /* Manager: kad dalam portal staff (selepas senarai barang) */
 window.addEventListener('alfaz:staff',e=>{
   const me=e.detail||{}, old=$('#closeBoxM');
-  if(!me.manager){ if(old){ boxes.delete(old); old.remove(); stop(); } return; }
+  if(!me.manager){ if(old){ boxes.delete(old); old.remove(); stop(); } $('#mgrNav')?.remove(); return; }
   if(old&&document.body.contains(old)) return;
   const host=$('#shopBoxM')||document.querySelector('#gate .card'); if(!host) return;
   const c=document.createElement('div'); c.className='card'; c.id='closeBoxM';
-  setTimeout(()=>{ (($('#shopBoxM'))||host).after(c); attach(c); start(me.name||'Manager'); });
+  setTimeout(()=>{ (($('#shopBoxM'))||host).after(c); attach(c); start(me.name||'Manager'); mgrNav(host); });
 });
+// Butang lompat di atas portal manager: terus ke Senarai barang / Closing tanpa scroll panjang
+function mgrNav(host){
+  let n=$('#mgrNav'); if(n&&document.body.contains(n)) return;
+  n=document.createElement('div'); n.id='mgrNav'; n.className='card';
+  n.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px';
+  n.innerHTML='<button type="button" class="btn" data-j="shopBoxM">🛒 Senarai barang</button><button type="button" class="btn pri" data-j="closeBoxM">📦 Closing kedai</button>';
+  n.onclick=e=>{ const b=e.target.closest('[data-j]'); const t=b&&document.getElementById(b.dataset.j); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); };
+  const sb=$('#shopBoxM'); sb?sb.before(n):($('#closeBoxM')||host).before(n);
+}
 })();
