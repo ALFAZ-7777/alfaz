@@ -276,6 +276,7 @@ function staffDocs(){
   db.employees.filter(e=>e.uid&&e.access!==false).forEach(e=>m.set(e.uid,{empId:e.id,name:e.name,login:e.login||'',al:+e.al||0,sl:+e.sl||0,hours:+e.hours||8,alFrom:e.alFrom||'',manager:e.role==='manager'}));
   return m;
 }
+window.allowOpenTime=true; // admin boleh simpan rekod tanpa masa keluar (staff punch keluar kemudian)
 function setSync(t,bad){ if(syncEl){syncEl.textContent=t;syncEl.style.color=bad?'var(--bad)':'';} }
 
 // Ganti simpanan pelayar: hantar hanya perubahan ke Firestore
@@ -285,7 +286,8 @@ save=function(){
   const st=J(stateObj()); if(st!==lastState){ lastState=st; const v=clean(stateObj()); ops.push(b=>b.set(fs.doc('state/main'),v)); }
   const syncCol=(col,list,last,merge)=>{
     const cur=new Map(list.map(r=>[r.id,r]));
-    cur.forEach((r,id)=>{const j=J(r); if(last.get(id)!==j){ last.set(id,j); const v=clean(r); ops.push(b=>merge?b.set(fs.doc(col+'/'+id),v,{merge:true}):b.set(fs.doc(col+'/'+id),v)); }});
+    cur.forEach((r,id)=>{const j=J(r); if(last.get(id)!==j){ last.set(id,j); const v=clean(r);
+      if(col==='times'&&v.open){ delete v.open; v.punch=true; v.inAt=firebase.firestore.Timestamp.fromDate(new Date(v.date+'T'+v.in+':00+08:00')); v.outAt=null; } ops.push(b=>merge?b.set(fs.doc(col+'/'+id),v,{merge:true}):b.set(fs.doc(col+'/'+id),v)); }});
     [...last.keys()].forEach(id=>{ if(!cur.has(id)){ last.delete(id); ops.push(b=>b.delete(fs.doc(col+'/'+id))); }});
   };
   syncCol('times',db.times,lastT,true);

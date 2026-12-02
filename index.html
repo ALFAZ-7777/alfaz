@@ -170,7 +170,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Tarikh</label><input name="date" type="date" required onchange="autoDayType(this.form)"></div>
       <div><label>Jenis hari</label><select name="type"><option value="normal">Hari biasa</option><option value="rest">Hari rehat</option><option value="ph">Cuti umum</option></select></div>
       <div><label>Masuk</label><input name="in" type="time" value="09:00" required></div>
-      <div><label>Keluar</label><input name="out" type="time" value="18:00" required></div>
+      <div><label>Keluar <span class="muted" style="font-weight:400">(kosong = masih bekerja)</span></label><input name="out" type="time" value="18:00"></div>
       <div><label>Rehat (minit)</label><input name="brk" type="number" min="0" value="60"></div>
       <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="resetTimeForm()">Batal</button></div>
     </form>
@@ -596,7 +596,12 @@ function autoDayType(f){
 }
 function saveTime(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
-  const rec={id:f.id||uid(),emp:f.emp,date:f.date,type:f.type,in:f.in,out:f.out,brk:+f.brk||0};
+  const rec={id:f.id||uid(),emp:f.emp,date:f.date,type:f.type,in:f.in,out:f.out||'',brk:+f.brk||0};
+  const old=db.times.find(t=>t.id===rec.id);
+  if(!rec.out){ // staff lupa punch masuk & masih bekerja: rekod terbuka, staff boleh punch keluar sendiri
+    if(!window.allowOpenTime) return alert('Sila isi masa keluar.');
+    rec.punch=true; if(!(old&&old.punch)) rec.open=true;
+  }
   const dup=db.times.find(t=>t.emp===rec.emp&&t.date===rec.date&&t.id!==rec.id);
   if(dup&&!confirm('Pekerja ini sudah ada rekod pada tarikh ini. Tambah juga?')) return;
   const i=db.times.findIndex(t=>t.id===rec.id); i>=0?db.times[i]=rec:db.times.push(rec);
