@@ -21,6 +21,15 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80;
     }
 
+    // Senarai kedai (untuk senarai barang): admin & manager sahaja.
+    match /kedai/{id} {
+      allow read, delete: if isOwner() || isManager();
+      allow create, update: if (isOwner() || isManager())
+        && request.resource.data.keys().hasOnly(['name', 'ord'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+        && request.resource.data.ord is number;
+    }
+
     // Kewangan (duit masuk & keluar): admin sahaja.
     match /cash/{id} { allow read, write: if isOwner(); }
 

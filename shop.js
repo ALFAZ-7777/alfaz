@@ -1,5 +1,6 @@
 /* Alfaz Sistem — Senarai barang perlu dibeli (admin & manager sahaja).
-   Data dalam Firestore: shop/{id} = {name, qty, unit, note, urgent, done, by, at, doneBy, doneAt} */
+   Data dalam Firestore: shop/{id} = {name, qty, unit, note, urgent, done, by, at, doneBy, doneAt}
+   kedai/{id} = {name, ord} — senarai kedai (kekal walaupun tiada barang) */
 (function(){
 'use strict';
 if(!window.firebase||!window.FIREBASE_CONFIG) return;
@@ -36,10 +37,17 @@ css.textContent=`
 .sh-qa{display:flex;gap:6px;margin:6px 0 2px}
 .sh-qa input{flex:1;min-width:0;padding:8px 12px;font-size:14px}
 .sh-qa .btn{padding:8px 14px}
+.sh-shop .sh-ked{border:0;background:none;color:var(--muted);font-size:15px;padding:0 4px;cursor:pointer;margin-left:6px}
+.sh-shop>span:last-child{display:flex;align-items:center}
+.sh-none{font-size:13px;color:var(--muted);padding:8px 12px;border:1px dashed var(--line);border-radius:12px}
+.sh-kf{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.sh-kf>div{flex:1 1 180px}
+.sh-kf .row{flex-basis:100%}
 .sh-empty{color:var(--muted);text-align:center;padding:18px;font-size:14px}`;
 document.head.appendChild(css);
 
 const UNITS=['unit','kg','g','liter','botol','tin','beg','kotak','pek','tong','ikat','biji','dozen','papan'];
+let kedai=new Map(), unsubK=null, kForm=null, kSeen=false, iSeen=false; // kForm: 'new' atau id kedai
 let fs=null, items=new Map(), unsub=null, who='', boxes=new Set(), editing=null, showForm=false, showAllDone=false;
 const fmtT=ms=>{ if(!ms) return ''; const d=new Date(ms), n=new Date(); const same=d.toDateString()===n.toDateString();
   return same?d.toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit',hour12:false}):String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); };
@@ -53,13 +61,24 @@ const qtyTxt=x=>(x.qty?(+x.qty)+' ':'')+(x.unit&&x.unit!=='unit'?x.unit:(x.qty?'
 
 function start(name){
   who=name; fs=fs||firebase.firestore();
+  startK();
   if(unsub) return;
   unsub=fs.collection('shop').onSnapshot(s=>{
     s.docChanges().forEach(c=>c.type==='removed'?items.delete(c.doc.id):items.set(c.doc.id,{id:c.doc.id,...c.doc.data()}));
+    iSeen=true; clearTimeout(kTimer); kTimer=setTimeout(autoSaveShops,2500); // kedai baru (dari borang / tampal) disimpan sendiri; tunggu sebentar supaya tukar nama/padam selesai disegerakkan
     renderAll();
   },e=>{ boxes.forEach(b=>{const el=b.querySelector('.sh-body'); if(el) el.innerHTML=`<div class="err">Tidak dapat membaca senarai barang: ${E(e.code==='permission-denied'?'Tiada kebenaran — kemas kini peraturan Firebase (firestore.rules).':e.message)}</div>`;}); });
 }
-function stop(){ if(unsub){ unsub(); unsub=null; } items.clear(); }
+function startK(){
+  if(unsubK) return;
+  unsubK=fs.collection('kedai').onSnapshot(s=>{
+    s.docChanges().forEach(c=>c.type==='removed'?kedai.delete(c.doc.id):kedai.set(c.doc.id,{id:c.doc.id,...c.doc.data()}));
+    if(kForm&&kForm!=='new'&&!kedai.has(kForm)) kForm=null;
+    if(!kSeen){ kSeen=true; clearTimeout(kTimer); kTimer=setTimeout(autoSaveShops,2500); }
+    renderAll();
+  },e=>{ kSeen=false; console.warn('kedai:',e.code||e.message); });
+}
+function stop(){ if(unsub){ unsub(); unsub=null; } if(unsubK){ unsubK(); unsubK=null; } items.clear(); kedai.clear(); kSeen=iSeen=false; }
 
 function listHTML(){
   const all=[...items.values()];
@@ -72,16 +91,38 @@ function listHTML(){
       <div class="sh-tools"><span class="sh-q">${E(qtyTxt(x))}</span>${dn?'':`<button type="button" data-ed="${x.id}" aria-label="Edit">✎</button>`}<button type="button" data-rm="${x.id}" aria-label="Padam">✕</button></div>
       <div class="sh-sub">${x.daily?'<span class="tag pri">🔁 Harian</span>':''}${x.urgent&&!dn?'<span class="tag bad">⚡ Segera</span>':''}${x.note?`<span>“${E(x.note)}”</span>`:''}${dn&&x.shop?`<span>🏪 ${E(x.shop)}</span>`:''}<span>${dn?'dibeli '+E(x.doneBy||'')+' '+fmtT(x.doneAt):x.daily?'':'· '+E(x.by||'')+', '+fmtT(x.at)}</span></div></div>`;};
   const G={}; todo.forEach(x=>{const k=(x.shop||'').trim(); (G[k]=G[k]||[]).push(x);});
-  const keys=Object.keys(G).sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b,'ms'));
-  const grp=k=>`<div class="sh-shop"><span>${k?'🏪 '+E(k):'Tiada kedai'}</span><span>${G[k].length}</span></div>
-    <div class="sh-list">${G[k].sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(a.at||0)-(b.at||0)).map(it).join('')}</div>
-    ${k?`<form class="sh-qa" data-qa="${E(k)}"><input maxlength="100" placeholder="+ Tambah barang di ${E(k)}…" aria-label="Tambah barang di ${E(k)}" enterkeyhint="done"><button class="btn sm">Tambah</button></form>`:''}`;
+  const saved=kList(), sk=saved.map(k=>k.name);
+  saved.forEach(k=>{ if(!G[k.name]) G[k.name]=[]; });
+  const keys=[...sk,...Object.keys(G).filter(k=>!sk.includes(k)).sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b,'ms'))];
+  const grp=k=>{ const kd=saved.find(x=>x.name===k); return `<div class="sh-shop"><span>${k?'🏪 '+E(k):'Tiada kedai'}</span><span>${G[k].length}${kd?`<button type="button" class="sh-ked" data-ked="${kd.id}" aria-label="Edit kedai ${E(k)}">✎</button>`:''}</span></div>
+    ${G[k].length?`<div class="sh-list">${G[k].sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(a.at||0)-(b.at||0)).map(it).join('')}</div>`:`<div class="sh-none">${all.some(x=>(x.shop||'')===k)?'Semua dah dibeli 👍':'Tiada barang perlu dibeli'}</div>`}
+    ${k?`<form class="sh-qa" data-qa="${E(k)}"><input maxlength="100" placeholder="+ Tambah barang di ${E(k)}…" aria-label="Tambah barang di ${E(k)}" enterkeyhint="done"><button class="btn sm">Tambah</button></form>`:''}`; };
   return `<div class="sh-sec"><span>PERLU DIBELI HARI INI (${todo.length})</span></div>
-    ${todo.length?keys.map(grp).join(''):'<div class="sh-empty">Tiada barang perlu dibeli. 👍</div>'}
+    ${keys.length?keys.map(grp).join(''):'<div class="sh-empty">Tiada barang perlu dibeli. 👍</div>'}
     ${done.length?`<div class="sh-sec"><span>DAH DIBELI HARI INI (${done.length})</span>${done.some(x=>!x.daily)?'<button type="button" class="btn sm" data-clear="1">Kosongkan</button>':''}</div><div class="sh-list">${doneShown.map(it).join('')}</div>
       ${done.length>10?`<button type="button" class="btn sm" data-more="1" style="margin-top:8px">${showAllDone?'Tunjuk 10 terkini':'Lihat semua ('+done.length+')'}</button>`:''}`:''}`;
 }
-const shopsDL=()=>`<datalist id="shShops">${[...new Set([...items.values()].map(x=>x.shop).filter(Boolean))].sort().map(k=>`<option value="${E(k)}">`).join('')}</datalist>`;
+const kList=()=>[...kedai.values()].sort((a,b)=>(a.ord||0)-(b.ord||0)||String(a.name).localeCompare(b.name,'ms'));
+const kFind=n=>kList().find(k=>k.name.toLowerCase()===String(n).trim().toLowerCase());
+const kId=n=>'k_'+[...String(n).trim().toLowerCase()].map(c=>c.charCodeAt(0).toString(36)).join('').slice(0,120);
+const nextOrd=()=>kList().reduce((m,k)=>Math.max(m,+k.ord||0),0)+1;
+// Simpan kedai sedia ada (dari barang) ke senarai kedai — sekali selepas kedua-dua data dimuat
+const kPend=new Set(); let kTimer=0;
+async function autoSaveShops(){
+  if(!kSeen||!iSeen) return;
+  const names=[...new Set([...items.values()].map(x=>(x.shop||'').trim()).filter(Boolean))].filter(n=>!kFind(n)&&!kedai.has(kId(n))&&!kPend.has(kId(n))).sort((a,b)=>a.localeCompare(b,'ms'));
+  if(!names.length) return;
+  let o=nextOrd()+kPend.size; const b=fs.batch(); names.forEach(n=>{ kPend.add(kId(n)); b.set(fs.doc('kedai/'+kId(n)),{name:n.slice(0,40),ord:o++}); });
+  await b.commit().catch(()=>{}); names.forEach(n=>kPend.delete(kId(n)));
+}
+function kFormHTML(){
+  const k=kForm==='new'?null:kedai.get(kForm); if(kForm!=='new'&&!k) return '';
+  const L=kList(), i=k?L.findIndex(x=>x.id===k.id):-1, n=k?[...items.values()].filter(x=>(x.shop||'')===k.name).length:0;
+  return `<form class="sh-kf" data-kf="1"><div><label>${k?'Nama kedai':'Nama kedai baru'}</label><input name="kname" required maxlength="40" value="${E(k?.name||'')}" placeholder="cth: Mydin"></div>
+    <div class="row"><button class="btn pri">Simpan</button>${k?`<button type="button" class="btn" data-kup="1" ${i<=0?'disabled':''}>⬆ Naik</button><button type="button" class="btn" data-kdn="1" ${i>=L.length-1?'disabled':''}>⬇ Turun</button><button type="button" class="btn bad" data-kdel="1">Padam kedai</button>`:''}<button type="button" class="btn" data-kcancel="1">Batal</button></div>
+    ${k&&n?`<div class="note" style="flex-basis:100%">${n} barang dalam kedai ini. Tukar nama: barang ikut nama baru. Padam: barang dipindah ke "Tiada kedai".</div>`:''}</form>`;
+}
+const shopsDL=()=>`<datalist id="shShops">${[...new Set([...kList().map(k=>k.name),...[...items.values()].map(x=>x.shop)].filter(Boolean))].sort().map(k=>`<option value="${E(k)}">`).join('')}</datalist>`;
 /* Tampal senarai: blok dipisah baris kosong; baris pertama blok = kedai */
 function parseLine(line){
   let name=line, qty=0, unit='';
@@ -123,8 +164,8 @@ function formHTML(){
 }
 function boxHTML(){
   const n=[...items.values()].filter(x=>!isDone(x)).length;
-  return `<div class="sh-head"><h2>🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode?'':'<div class="row"><button type="button" class="btn pri" data-add="1">+ Tambah barang</button><button type="button" class="btn" data-paste="1">📋 Tampal senarai</button></div>'}</div>
-    ${showForm?formHTML():''}${pasteMode?pasteHTML():''}<div class="sh-body">${listHTML()}</div>`;
+  return `<div class="sh-head"><h2>🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode||kForm?'':'<div class="row"><button type="button" class="btn pri" data-add="1">+ Tambah barang</button><button type="button" class="btn" data-paste="1">📋 Tampal senarai</button><button type="button" class="btn" data-kadd="1">🏪 + Kedai</button></div>'}</div>
+    ${kForm?kFormHTML():''}${showForm?formHTML():''}${pasteMode?pasteHTML():''}<div class="sh-body">${listHTML()}</div>`;
 }
 // full=true: lukis semula semua (tutup borang). Jika tidak: kekalkan borang yang sedang diisi, kemas kini bilangan & senarai sahaja.
 function renderAll(full){
@@ -133,7 +174,7 @@ function renderAll(full){
     // simpan teks & fokus kotak "Tambah barang di kedai" semasa senarai dikemas kini
     const qa={}; let foc=null;
     b.querySelectorAll('[data-qa]').forEach(f=>{ const i=f.querySelector('input'); if(i.value) qa[f.dataset.qa]=i.value; if(document.activeElement===i) foc=f.dataset.qa; });
-    const keep=!full&&b.querySelector('[data-form],[data-pt]');
+    const keep=!full&&b.querySelector('[data-form],[data-pt],[data-kf]');
     if(keep){ const body=b.querySelector('.sh-body'); if(body) body.innerHTML=listHTML();
       const h=b.querySelector('.sh-head h2'); if(h) h.innerHTML=`🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}`; }
     else b.innerHTML=boxHTML();
@@ -141,15 +182,25 @@ function renderAll(full){
   });
   dashCard();
 }
+const errTxt=err=>err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase (firestore.rules).':err.message;
 function attach(box){
   boxes.add(box); box.innerHTML=boxHTML();
   box.addEventListener('click',async e=>{
     const t=e.target.closest('button'); if(!t) return;
-    if(t.dataset.add){ showForm=true; editing=null; box.innerHTML=boxHTML(); box.querySelector('input[name=name]').focus(); return; }
+    if(t.dataset.kadd){ kForm='new'; showForm=false; pasteMode=false; box.innerHTML=boxHTML(); box.querySelector('[data-kf] input').focus(); return; }
+    if(t.dataset.ked){ kForm=t.dataset.ked; showForm=false; pasteMode=false; box.innerHTML=boxHTML(); box.querySelector('[data-kf]').scrollIntoView({block:'center',behavior:'smooth'}); return; }
+    if(t.dataset.kcancel){ kForm=null; renderAll(true); return; }
+    if(t.dataset.kup||t.dataset.kdn){ const L=kList(), i=L.findIndex(x=>x.id===kForm), j=i+(t.dataset.kup?-1:1); if(i<0||!L[j]) return;
+      [L[i],L[j]]=[L[j],L[i]]; const b=fs.batch(); L.forEach((k,n)=>{ if(k.ord!==n+1) b.update(fs.doc('kedai/'+k.id),{ord:n+1}); });
+      try{ await b.commit(); }catch(err){ alert('Gagal: '+errTxt(err)); } return; }
+    if(t.dataset.kdel){ const k=kedai.get(kForm); if(!k) return; const its=[...items.values()].filter(x=>(x.shop||'')===k.name);
+      if(!confirm(`Padam kedai "${k.name}"?`+(its.length?`\n${its.length} barang akan dipindah ke "Tiada kedai".`:''))) return;
+      try{ const b=fs.batch(); b.delete(fs.doc('kedai/'+k.id)); its.forEach(x=>b.update(fs.doc('shop/'+x.id),{shop:''})); await b.commit(); kForm=null; renderAll(true); }catch(err){ alert('Gagal: '+errTxt(err)); } return; }
+    if(t.dataset.add){ kForm=null; showForm=true; editing=null; box.innerHTML=boxHTML(); box.querySelector('input[name=name]').focus(); return; }
     if(t.dataset.cancel){ showForm=false; editing=null; renderAll(true); return; }
-    if(t.dataset.ed){ showForm=true; editing=t.dataset.ed; box.innerHTML=boxHTML(); box.querySelector('input[name=name]').focus(); return; }
+    if(t.dataset.ed){ kForm=null; showForm=true; editing=t.dataset.ed; box.innerHTML=boxHTML(); box.querySelector('input[name=name]').focus(); return; }
     if(t.dataset.more){ showAllDone=!showAllDone; renderAll(); return; }
-    if(t.dataset.paste){ pasteMode=true; showForm=false; box.innerHTML=boxHTML(); box.querySelector('[data-pt]').focus(); return; }
+    if(t.dataset.paste){ kForm=null; pasteMode=true; showForm=false; box.innerHTML=boxHTML(); box.querySelector('[data-pt]').focus(); return; }
     if(t.dataset.pcancel){ pasteMode=false; renderAll(true); return; }
     if(t.dataset.padd){
       const L=parsePaste(box.querySelector('[data-pt]').value); if(!L.length) return;
@@ -175,6 +226,21 @@ function attach(box){
     btn.disabled=!L.length; btn.textContent=L.length?`Tambah ${L.length} barang`:'Tambah';
   });
   box.addEventListener('submit',async e=>{
+    if(e.target.dataset.kf){ e.preventDefault();
+      const nm=e.target.elements.kname.value.trim().slice(0,40); if(!nm) return;
+      const k=kForm==='new'?null:kedai.get(kForm), dup=kFind(nm), btn=e.target.querySelector('.pri');
+      try{
+        if(!k){ if(dup) return alert(`Kedai "${dup.name}" sudah ada.`); btn.disabled=true; await fs.collection('kedai').add({name:nm,ord:nextOrd()}); }
+        else if(nm!==k.name){
+          if(dup&&dup.id!==k.id&&!confirm(`Kedai "${dup.name}" sudah ada. Gabungkan barang "${k.name}" ke dalam "${dup.name}"?`)) return;
+          btn.disabled=true; const to=dup&&dup.id!==k.id?dup.name:nm;
+          const its=[...items.values()].filter(x=>(x.shop||'')===k.name); const b=fs.batch();
+          if(dup&&dup.id!==k.id) b.delete(fs.doc('kedai/'+k.id)); else b.update(fs.doc('kedai/'+k.id),{name:nm});
+          its.forEach(x=>b.update(fs.doc('shop/'+x.id),{shop:to})); await b.commit();
+        }
+        kForm=null; renderAll(true);
+      }catch(err){ btn.disabled=false; alert('Gagal: '+errTxt(err)); }
+      return; }
     if(e.target.dataset.qa!==undefined){ e.preventDefault();
       const f=e.target, i=f.querySelector('input'), v=i.value.trim(); if(!v) return;
       const x=parseLine(v); if(!x.name) return;
