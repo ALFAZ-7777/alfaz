@@ -17,7 +17,7 @@ service cloud.firestore {
     match /shop/{id} {
       allow read, delete: if isOwner() || isManager();
       allow create, update: if (isOwner() || isManager())
-        && request.resource.data.keys().hasOnly(['name', 'qty', 'unit', 'note', 'urgent', 'done', 'by', 'at', 'doneBy', 'doneAt'])
+        && request.resource.data.keys().hasOnly(['name', 'qty', 'unit', 'shop', 'note', 'urgent', 'done', 'by', 'at', 'doneBy', 'doneAt'])
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80;
     }
 

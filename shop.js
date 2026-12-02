@@ -29,6 +29,10 @@ css.textContent=`
 .sh-form label{margin-bottom:2px}
 .sh-form .row{grid-column:1/-1}
 @media (max-width:560px){.sh-form{grid-template-columns:1fr 1fr}.sh-form .nm{grid-column:1/-1}}
+.sh-shop{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--text);margin:12px 4px 6px}
+.sh-shop span:last-child{color:var(--muted);font-weight:400}
+.sh-paste textarea{width:100%;min-height:200px;font:14px/1.5 system-ui,sans-serif}
+.sh-prev{font-size:13px;color:var(--muted);margin:8px 0}
 .sh-empty{color:var(--muted);text-align:center;padding:18px;font-size:14px}`;
 document.head.appendChild(css);
 
@@ -50,18 +54,47 @@ function stop(){ if(unsub){ unsub(); unsub=null; } items.clear(); }
 
 function listHTML(){
   const all=[...items.values()];
-  const todo=all.filter(x=>!x.done).sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(b.at||0)-(a.at||0));
+  const todo=all.filter(x=>!x.done);
   const done=all.filter(x=>x.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   const doneShown=showAllDone?done:done.slice(0,10);
   const it=x=>`<div class="sh-it ${x.done?'done':''}">
       <button type="button" class="sh-ck" data-tg="${x.id}" aria-label="${x.done?'Tandakan belum dibeli':'Tandakan dah dibeli'}">${x.done?'✓':''}</button>
       <div class="sh-nm">${E(x.name)}</div>
       <div class="sh-tools"><span class="sh-q">${E(qtyTxt(x))}</span>${x.done?'':`<button type="button" data-ed="${x.id}" aria-label="Edit">✎</button>`}<button type="button" data-rm="${x.id}" aria-label="Padam">✕</button></div>
-      <div class="sh-sub">${x.urgent&&!x.done?'<span class="tag bad">⚡ Segera</span>':''}${x.note?`<span>“${E(x.note)}”</span>`:''}<span>${x.done?'dibeli '+E(x.doneBy||'')+' '+fmtT(x.doneAt):'· '+E(x.by||'')+', '+fmtT(x.at)}</span></div></div>`;
+      <div class="sh-sub">${x.urgent&&!x.done?'<span class="tag bad">⚡ Segera</span>':''}${x.note?`<span>“${E(x.note)}”</span>`:''}${x.done&&x.shop?`<span>🏪 ${E(x.shop)}</span>`:''}<span>${x.done?'dibeli '+E(x.doneBy||'')+' '+fmtT(x.doneAt):'· '+E(x.by||'')+', '+fmtT(x.at)}</span></div></div>`;
+  const G={}; todo.forEach(x=>{const k=(x.shop||'').trim(); (G[k]=G[k]||[]).push(x);});
+  const keys=Object.keys(G).sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b,'ms'));
+  const grp=k=>`<div class="sh-shop"><span>${k?'🏪 '+E(k):'Tiada kedai'}</span><span>${G[k].length}</span></div>
+    <div class="sh-list">${G[k].sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(a.at||0)-(b.at||0)).map(it).join('')}</div>`;
   return `<div class="sh-sec"><span>PERLU DIBELI (${todo.length})</span></div>
-    ${todo.length?`<div class="sh-list">${todo.map(it).join('')}</div>`:'<div class="sh-empty">Tiada barang perlu dibeli. 👍</div>'}
+    ${todo.length?keys.map(grp).join(''):'<div class="sh-empty">Tiada barang perlu dibeli. 👍</div>'}
     ${done.length?`<div class="sh-sec"><span>DAH DIBELI (${done.length})</span><button type="button" class="btn sm" data-clear="1">Kosongkan</button></div><div class="sh-list">${doneShown.map(it).join('')}</div>
       ${done.length>10?`<button type="button" class="btn sm" data-more="1" style="margin-top:8px">${showAllDone?'Tunjuk 10 terkini':'Lihat semua ('+done.length+')'}</button>`:''}`:''}`;
+}
+const shopsDL=()=>`<datalist id="shShops">${[...new Set([...items.values()].map(x=>x.shop).filter(Boolean))].sort().map(k=>`<option value="${E(k)}">`).join('')}</datalist>`;
+/* Tampal senarai: blok dipisah baris kosong; baris pertama blok = kedai */
+function parsePaste(t){
+  const blocks=String(t).replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(l=>l.replace(/^[\s\-•*·▪◦]+|^\d+[.)]\s+/,'').trim()).filter(Boolean)).filter(b=>b.length);
+  const out=[];
+  blocks.forEach(b=>{
+    let shop='', rest=b;
+    if(b.length>1||/:$/.test(b[0])){ shop=b[0].replace(/:$/,'').trim(); rest=b.slice(1); }
+    rest.forEach(line=>{
+      let name=line, qty=0, unit='';
+      const m=line.match(/^(.*?)\s+[x×]?\s*(\d+(?:[.,]\d+)?)\s*([a-zA-Z]{1,10})?$/);
+      if(m&&m[1].trim()){ name=m[1].trim(); qty=+m[2].replace(',','.'); unit=(m[3]||'').toLowerCase(); }
+      out.push({name:name.slice(0,80),qty,unit,shop:shop.slice(0,40)});
+    });
+  });
+  return out;
+}
+let pasteMode=false;
+function pasteHTML(){
+  return `<div class="sh-form sh-paste" style="display:block"><label>Tampal senarai barang</label>
+    <textarea data-pt="1" placeholder="KY\nSalad\nTomato\n\nSpeedmart\nSunlight"></textarea>
+    <div class="note" style="margin-top:4px">Pisahkan setiap kedai dengan satu baris kosong. Baris pertama setiap kumpulan = nama kedai.</div>
+    <div class="sh-prev" data-pv="1"></div>
+    <div class="row"><button type="button" class="btn pri" data-padd="1" disabled>Tambah</button><button type="button" class="btn" data-pcancel="1">Batal</button></div></div>`;
 }
 function formHTML(){
   const x=editing?items.get(editing):null;
@@ -69,18 +102,19 @@ function formHTML(){
     <div class="nm"><label>Nama barang</label><input name="name" required maxlength="80" value="${E(x?.name||'')}" placeholder="cth: Ayam"></div>
     <div><label>Kuantiti</label><input name="qty" type="number" min="0" step="any" inputmode="decimal" value="${E(x?.qty??'')}"></div>
     <div><label>Unit</label><input name="unit" list="shUnits" maxlength="20" value="${E(x?.unit||'')}" placeholder="kg / beg / botol"></div>
+    <div class="full"><label>Kedai</label><input name="shop" list="shShops" maxlength="40" value="${E(x?.shop||'')}" placeholder="cth: KY, Speedmart"></div>
     <div class="full"><label>Catatan</label><input name="note" maxlength="120" value="${E(x?.note||'')}" placeholder="cth: jenama, kedai"></div>
     <label class="full" style="display:flex;align-items:center;gap:8px;margin:0;color:var(--text)"><input type="checkbox" name="urgent" style="width:auto" ${x?.urgent?'checked':''}> ⚡ Segera</label>
     <div class="row"><button class="btn pri">${x?'Simpan':'Tambah'}</button><button type="button" class="btn" data-cancel="1">Batal</button></div>
-  </form><datalist id="shUnits">${UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>`;
+  </form><datalist id="shUnits">${UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>${shopsDL()}`;
 }
 function boxHTML(){
   const n=[...items.values()].filter(x=>!x.done).length;
-  return `<div class="sh-head"><h2>🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm?'':'<button type="button" class="btn pri" data-add="1">+ Tambah barang</button>'}</div>
-    ${showForm?formHTML():''}<div class="sh-body">${listHTML()}</div>`;
+  return `<div class="sh-head"><h2>🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode?'':'<div class="row"><button type="button" class="btn pri" data-add="1">+ Tambah barang</button><button type="button" class="btn" data-paste="1">📋 Tampal senarai</button></div>'}</div>
+    ${showForm?formHTML():''}${pasteMode?pasteHTML():''}<div class="sh-body">${listHTML()}</div>`;
 }
 function renderAll(){
-  boxes.forEach(b=>{ const keep=b.querySelector('[data-form]'); if(keep&&b.contains(document.activeElement)){ const body=b.querySelector('.sh-body'); if(body) body.innerHTML=listHTML(); } else b.innerHTML=boxHTML(); });
+  boxes.forEach(b=>{ const keep=b.querySelector('[data-form],[data-pt]'); if(keep&&b.contains(document.activeElement)||pasteMode&&keep){ const body=b.querySelector('.sh-body'); if(body) body.innerHTML=listHTML(); } else b.innerHTML=boxHTML(); });
   dashCard();
 }
 function attach(box){
@@ -91,6 +125,17 @@ function attach(box){
     if(t.dataset.cancel){ showForm=false; editing=null; renderAll(); return; }
     if(t.dataset.ed){ showForm=true; editing=t.dataset.ed; box.innerHTML=boxHTML(); box.querySelector('input[name=name]').focus(); return; }
     if(t.dataset.more){ showAllDone=!showAllDone; renderAll(); return; }
+    if(t.dataset.paste){ pasteMode=true; showForm=false; box.innerHTML=boxHTML(); box.querySelector('[data-pt]').focus(); return; }
+    if(t.dataset.pcancel){ pasteMode=false; box.innerHTML=boxHTML(); return; }
+    if(t.dataset.padd){
+      const L=parsePaste(box.querySelector('[data-pt]').value); if(!L.length) return;
+      t.disabled=true; t.textContent='Menambah…';
+      try{ const now=Date.now();
+        for(let i=0;i<L.length;i+=400){ const b=fs.batch(); L.slice(i,i+400).forEach((x,j)=>b.set(fs.collection('shop').doc(),{...x,note:'',urgent:false,done:false,by:who,at:now+i+j,doneBy:'',doneAt:0})); await b.commit(); }
+        pasteMode=false; box.innerHTML=boxHTML();
+      }catch(err){ t.disabled=false; t.textContent='Tambah'; alert('Gagal: '+(err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase.':err.message)); }
+      return;
+    }
     try{
       if(t.dataset.tg){ const x=items.get(t.dataset.tg); if(!x) return;
         await fs.doc('shop/'+x.id).update(x.done?{done:false,doneBy:'',doneAt:0}:{done:true,doneBy:who,doneAt:Date.now()}); }
@@ -98,11 +143,18 @@ function attach(box){
       if(t.dataset.clear){ const d=[...items.values()].filter(x=>x.done); if(d.length&&confirm(`Buang ${d.length} barang yang dah dibeli dari senarai?`)){ const b=fs.batch(); d.forEach(x=>b.delete(fs.doc('shop/'+x.id))); await b.commit(); } }
     }catch(err){ alert('Gagal: '+(err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase.':err.message)); }
   });
+  box.addEventListener('input',e=>{
+    if(!e.target.dataset.pt) return;
+    const L=parsePaste(e.target.value), pv=box.querySelector('[data-pv]'), btn=box.querySelector('[data-padd]');
+    const G={}; L.forEach(x=>G[x.shop||'Tiada kedai']=(G[x.shop||'Tiada kedai']||0)+1);
+    pv.innerHTML=L.length?`Akan ditambah: <b>${L.length} barang</b> dari ${Object.keys(G).length} kedai<br>${Object.entries(G).map(([k,n])=>E(k)+' ('+n+')').join(' · ')}`:'';
+    btn.disabled=!L.length; btn.textContent=L.length?`Tambah ${L.length} barang`:'Tambah';
+  });
   box.addEventListener('submit',async e=>{
     if(!e.target.dataset.form) return; e.preventDefault();
     const f=Object.fromEntries(new FormData(e.target)), name=f.name.trim();
     if(!name) return;
-    const data={name,qty:f.qty===''?0:+f.qty,unit:(f.unit||'').trim(),note:(f.note||'').trim(),urgent:!!f.urgent};
+    const data={name,qty:f.qty===''?0:+f.qty,unit:(f.unit||'').trim(),shop:(f.shop||'').trim(),note:(f.note||'').trim(),urgent:!!f.urgent};
     const btn=e.target.querySelector('.pri'); btn.disabled=true;
     try{
       if(editing) await fs.doc('shop/'+editing).update(data);
