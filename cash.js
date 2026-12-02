@@ -64,7 +64,8 @@ function formHTML(){
     <div><label>Cara bayar</label><select name="method">${Object.entries(METH).map(([k,v])=>`<option value="${k}" ${r?.method===k?'selected':''}>${v}</option>`).join('')}</select></div>
     <div class="full"><label>Catatan</label><input name="note" maxlength="120" value="${E(r?.note||'')}" placeholder="${t==='in'?'cth: jualan tunai':'cth: KY — sayur'}"></div>
     <input type="hidden" name="type" value="${t}">
-    <div class="full row"><button class="btn pri">Simpan</button><button type="button" class="btn" data-cacancel="1">Batal</button></div>
+    <div class="full" data-caok style="color:var(--ok);font-size:14px;font-weight:600"></div>
+    <div class="full row"><button class="btn pri">Simpan</button><button type="button" class="btn" data-cacancel="1">${r?'Batal':'Tutup'}</button></div>
   </form>`;
 }
 function render(){
@@ -74,7 +75,7 @@ function render(){
   const byCat=t=>{const g={}; R.filter(r=>r.type===t).forEach(r=>g[r.cat]=(g[r.cat]||0)+r.amt); return Object.entries(g).sort((a,b)=>b[1]-a[1]);};
   const co=byCat('out'), ci=byCat('in'), mx=Math.max(1,...co.map(x=>x[1]),...ci.map(x=>x[1]));
   const days={}; R.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
-  const keepForm=form&&box.querySelector('[data-caf]')&&box.contains(document.activeElement);
+  const keepForm=form&&box.querySelector('[data-caf]');
   const body=`<div class="ca-hero"><div><div class="lbl">Baki ${E(monthLabel(month))}</div><div class="big">${RM(tin-tout)}</div></div>
       <div class="two"><div><b>${RM(tin)}</b><span>⬆ Masuk</span></div><div><b>${RM(tout)}</b><span>⬇ Keluar</span></div></div></div>
     ${co.length||ci.length?`<div class="ca-cats">${co.map(([c,v])=>`<div class="ca-cat"><span>${E(c)}</span><div class="bar"><i style="width:${v/mx*100}%"></i></div><b>${RM(v)}</b></div>`).join('')}
@@ -100,7 +101,7 @@ async function saveRow(f){
   }
   const data={date:f.date,type:f.type,cat,amt:Math.round(+f.amt*100)/100,method:f.method,note:(f.note||'').trim()};
   if(form.id) await fs.doc('cash/'+form.id).update(data); else await fs.collection('cash').add({...data,at:Date.now()});
-  return true;
+  return data;
 }
 function wire(box){
   box.addEventListener('click',async e=>{
@@ -124,7 +125,17 @@ function wire(box){
   box.addEventListener('submit',async e=>{
     if(!e.target.dataset.caf) return; e.preventDefault();
     const f=Object.fromEntries(new FormData(e.target)), btn=e.target.querySelector('.pri'); btn.disabled=true;
-    try{ if(await saveRow(f)){ form=null; render(); } else btn.disabled=false; }
+    try{
+      const d=await saveRow(f);
+      if(!d){ btn.disabled=false; return; }
+      if(form.id){ form=null; render(); return; }
+      // rekod baru: kekalkan borang untuk rekod seterusnya (tarikh, kategori & cara bayar dikekalkan)
+      const el=e.target; el.querySelector('[name=amt]').value=''; el.querySelector('[name=note]').value='';
+      if(f.cat==='__new'){ const sel=el.querySelector('[name=cat]'); const o=document.createElement('option'); o.textContent=d.cat; sel.insertBefore(o,sel.lastElementChild); sel.value=d.cat;
+        const w=el.querySelector('[data-newcat]'); w.hidden=true; w.querySelector('input').value=''; w.querySelector('input').required=false; }
+      el.querySelector('[data-caok]').textContent=`✔ Disimpan: ${d.cat} ${RM(d.amt)}`;
+      btn.disabled=false; el.querySelector('[name=amt]').focus();
+    }
     catch(err){ btn.disabled=false; alert('Gagal simpan: '+(err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase.':err.message)); }
   });
 }
