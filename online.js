@@ -626,7 +626,7 @@ function renderStaff(){
     <div class="stat"><div class="k">Cuti sakit</div><div class="v">${me.sl-u.SL} <span class="muted" style="font-size:14px;font-weight:400">/ ${me.sl} hari</span></div></div></div>`;
   const ls=L.sort((a,b)=>b.from.localeCompare(a.from));
   $('#stLeaves').innerHTML=ls.length?`<table><thead><tr><th>Tarikh</th><th>Jenis</th><th class="n">Hari</th><th>Status</th><th></th></tr></thead><tbody>${ls.map(l=>{const [s,c]=LSTAT[l.status]||['?','pri'];
-    return `<tr><td>${ddmm(l.from)}${l.to!==l.from?' – '+ddmm(l.to):''}</td><td>${LTYPE[l.type]||''}${l.converted?`<div style="font-size:12px;color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}</td><td class="n">${l.days}</td><td><span class="tag ${c}">${s}</span></td><td>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:''}</td></tr>`;}).join('')}</tbody></table>`
+    return `<tr><td>${ddmm(l.from)}${l.to!==l.from?' – '+ddmm(l.to):''}</td><td>${LTYPE[l.type]||''}${l.converted?`<div style="font-size:12px;color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}</td><td class="n">${l.days}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div style="font-size:12px;color:var(--muted);white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}</td><td>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:''}</td></tr>`;}).join('')}</tbody></table>`
     :'<div class="empty">Tiada permohonan.</div>';
   // jam tempoh semasa
   const mo=today.slice(0,7), h=+today.slice(8)<=15?1:2, [f,t]=periodRange(mo,h);

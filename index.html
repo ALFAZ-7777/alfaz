@@ -640,7 +640,21 @@ function saveLeave(ev){
   db.leaves.push({id:uid(),emp:f.emp,type:f.type,from:f.from,to,half,days,reason:f.reason,status:'P',applied:today()});
   save(); ev.target.reset(); render(); alert(`Permohonan ${days} hari dihantar.`);
 }
-function setLeave(id,st){const l=db.leaves.find(x=>x.id===id); l.status=st; save(); render();}
+// Catatan admin semasa lulus / tolak cuti (pilihan). Pulangkan teks, atau null jika dibatalkan.
+function askRemark(title,cur){return new Promise(res=>{
+  const d=document.getElementById('dlg'), b=document.getElementById('dlgBody');
+  b.innerHTML=`<h2 style="margin-top:0">${esc(title)}</h2><label for="rmTxt">Catatan untuk staff (pilihan)</label>
+    <textarea id="rmTxt" maxlength="200" rows="3" style="width:100%;min-height:80px" placeholder="cth: Diluluskan, sila serah tugas kepada Siti">${esc(cur||'')}</textarea>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="rmOk">Sahkan</button><button class="btn" id="rmNo">Batal</button></div>`;
+  let done=false; const fin=v=>{ if(done) return; done=true; d.onclose=null; if(d.open) d.close(); res(v); };
+  d.onclose=()=>{ if(!d.open) fin(null); }; d.showModal(); document.getElementById('rmTxt').focus();
+  document.getElementById('rmOk').onclick=()=>fin(document.getElementById('rmTxt').value.trim());
+  document.getElementById('rmNo').onclick=()=>fin(null);
+});}
+const leaveSum=l=>`${emp(l.emp)?.name||'?'} · ${LTYPE[l.type]} · ${l.days} hari`;
+async function setLeave(id,st){const l=db.leaves.find(x=>x.id===id); if(!l) return;
+  const r=await askRemark((st==='A'?'Luluskan cuti: ':'Tolak cuti: ')+leaveSum(l),l.remark); if(r===null) return;
+  l.status=st; l.remark=r; save(); render();}
 function delLeave(id){if(!confirm('Padam permohonan ini?'))return; db.leaves=db.leaves.filter(l=>l.id!==id); save(); render();}
 // Layak cuti tahunan pada tarikh cuti?
 const alEligible=(e,from)=>!e||!e.alFrom||from>=e.alFrom;
@@ -651,10 +665,12 @@ function leaveWarn(l){
   const u=leaveUsed(l.emp,l.from.slice(0,4)); if(u.AL+l.days>e.al) return `<div style="font-size:12px;color:var(--warn);white-space:normal">&#9888; Baki cuti tahunan tidak cukup (baki ${e.al-u.AL} hari)</div>`;
   return '';
 }
-function approveUnpaid(id){const l=db.leaves.find(x=>x.id===id); if(!l) return; l.converted=l.type; l.type='UL'; l.status='A'; save(); render();}
+async function approveUnpaid(id){const l=db.leaves.find(x=>x.id===id); if(!l) return;
+  const r=await askRemark('Lulus sebagai tanpa gaji: '+leaveSum(l),l.remark); if(r===null) return;
+  l.converted=l.type; l.type='UL'; l.status='A'; l.remark=r; save(); render();}
 function leaveRow(l,actions=true){
   const [s,c]=LSTAT[l.status];
-  return `<tr><td>${esc(emp(l.emp)?.name||'?')}${leaveWarn(l)}</td><td>${LTYPE[l.type]}${l.converted?`<div class="muted" style="font-size:12px">asal: ${LTYPE[l.converted]||l.converted}</div>`:''}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}</td><td><span class="tag ${c}">${s}</span></td>
+  return `<tr><td>${esc(emp(l.emp)?.name||'?')}${leaveWarn(l)}</td><td>${LTYPE[l.type]}${l.converted?`<div class="muted" style="font-size:12px">asal: ${LTYPE[l.converted]||l.converted}</div>`:''}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div class="muted" style="font-size:12px;white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}</td>
   <td>${actions?(l.status==='P'?(()=>{const al=l.type==='AL'||l.type==='EL', warn=al&&!!leaveWarn(l);
       const up=`<button class="btn sm ${warn?'ok':''}" onclick="approveUnpaid('${l.id}')">Lulus sebagai tanpa gaji</button> `, ok=`<button class="btn sm ok" onclick="setLeave('${l.id}','A')">Lulus</button> `;
       return (al?(warn?up+ok:ok+up):ok)+`<button class="btn sm bad" onclick="setLeave('${l.id}','R')">Tolak</button> `;})():'')+`<button class="btn sm" onclick="delLeave('${l.id}')">Padam</button>`:''}</td></tr>`;
