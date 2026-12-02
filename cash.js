@@ -60,6 +60,7 @@ function formHTML(){
     <div><label>Tarikh</label><input type="date" name="date" required value="${E(r?.date||today())}"></div>
     <div><label>Amaun (RM)</label><input type="number" name="amt" required min="0.01" step="0.01" inputmode="decimal" value="${E(r?.amt??'')}"></div>
     <div><label>Kategori</label><select name="cat">${C.map(c=>`<option ${r?.cat===c?'selected':''}>${E(c)}</option>`).join('')}<option value="__new">+ Kategori baru…</option></select></div>
+    <div class="full" data-newcat hidden><label>Nama kategori baru</label><input name="newcat" maxlength="30" placeholder="cth: Pembungkusan"></div>
     <div><label>Cara bayar</label><select name="method">${Object.entries(METH).map(([k,v])=>`<option value="${k}" ${r?.method===k?'selected':''}>${v}</option>`).join('')}</select></div>
     <div class="full"><label>Catatan</label><input name="note" maxlength="120" value="${E(r?.note||'')}" placeholder="${t==='in'?'cth: jualan tunai':'cth: KY — sayur'}"></div>
     <input type="hidden" name="type" value="${t}">
@@ -94,7 +95,7 @@ function render(){
 async function saveRow(f){
   let cat=f.cat;
   if(cat==='__new'){
-    cat=(prompt('Nama kategori baru:')||'').trim().slice(0,30); if(!cat) return false;
+    cat=(f.newcat||'').trim().slice(0,30); if(!cat){ alert('Isi nama kategori baru.'); return false; }
     const k=f.type==='in'?'cashCatsIn':'cashCatsOut'; db.settings[k]=[...new Set([...(db.settings[k]||[]),cat])]; save();
   }
   const data={date:f.date,type:f.type,cat,amt:Math.round(+f.amt*100)/100,method:f.method,note:(f.note||'').trim()};
@@ -114,6 +115,11 @@ function wire(box){
         .map(x=>x.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
       download(`kewangan-${month}.csv`,'﻿'+csv,'text/csv');
     }
+  });
+  box.addEventListener('change',e=>{
+    if(e.target.name!=='cat') return;
+    const w=box.querySelector('[data-newcat]'); if(!w) return;
+    const on=e.target.value==='__new'; w.hidden=!on; const i=w.querySelector('input'); i.required=on; if(on) i.focus();
   });
   box.addEventListener('submit',async e=>{
     if(!e.target.dataset.caf) return; e.preventDefault();
