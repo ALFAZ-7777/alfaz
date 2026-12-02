@@ -116,6 +116,36 @@ function geoErrMsg(e){
 const _wh=workedHours;
 workedHours=t=>(!t.in||!t.out)?0:_wh(t);
 
+/* ---------- Bunyi & notifikasi ---------- */
+let actx=null;
+function audio(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); }catch(e){} return actx; }
+// buka kunci bunyi pada sentuhan pertama (syarat pelayar)
+['pointerdown','keydown','touchstart'].forEach(ev=>window.addEventListener(ev,()=>audio(),{once:true,passive:true}));
+function beep(kind){
+  const a=audio(); if(!a) return;
+  const N={in:[[660,0],[880,.16]],out:[[880,0],[587,.16]],err:[[220,0],[220,.2]],note:[[784,0],[1046,.14],[1318,.28]]}[kind]||[[700,0]];
+  N.forEach(([f,t])=>{ const o=a.createOscillator(), g=a.createGain(); o.type=kind==='err'?'square':'sine'; o.frequency.value=f;
+    const t0=a.currentTime+t; g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.35,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.15);
+    o.connect(g).connect(a.destination); o.start(t0); o.stop(t0+0.16); });
+  try{ navigator.vibrate&&navigator.vibrate(kind==='err'?[80,60,80,60,80]:kind==='out'?[120,80,120]:[150]); }catch(e){}
+}
+// gelembung notifikasi dalam app (atas skrin)
+const toastBox=document.createElement('div');
+toastBox.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:60;display:grid;gap:8px;width:min(420px,calc(100% - 24px));pointer-events:none';
+document.body.appendChild(toastBox);
+function notice(title,sub,color){
+  const t=document.createElement('div');
+  t.style.cssText=`pointer-events:auto;background:var(--card);color:var(--text);border:1px solid var(--line);border-left:5px solid ${color};border-radius:12px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:15px;cursor:pointer`;
+  t.innerHTML=`<b>${esc(title)}</b>${sub?`<div style="font-size:13px;color:var(--muted)">${esc(sub)}</div>`:''}`;
+  t.onclick=()=>t.remove(); toastBox.prepend(t); setTimeout(()=>t.remove(),8000);
+}
+async function sysNotify(title,body){
+  if(!('Notification' in window)||Notification.permission!=='granted') return;
+  const opt={body,icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:'punch-'+Date.now()};
+  try{ const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(r){ await r.showNotification(title,opt); return; } }catch(e){}
+  try{ new Notification(title,opt); }catch(e){}
+}
+
 let role=null;
 const errBox=e=>`<div class="err">${esc(msg(e))}</div>`;
 function msg(e){
@@ -282,11 +312,30 @@ function rebuildTimes(){
   db.times=[...rawT].map(([id,d])=>normTime(id,d));
   lastT.clear(); db.times.forEach(t=>lastT.set(t.id,J(t)));
 }
+function punchAlert(k,id,d){
+  const e=emp(d.emp), n=normTime(id,d), name=e?e.name:'Staff';
+  const g=k==='in'?n.gIn:n.gOut, dist=g!=null?' · 📍 '+fmtDist(g):'';
+  const title=`${k==='in'?'🟢':'🔴'} ${name} punch ${k==='in'?'MASUK':'KELUAR'} ${k==='in'?n.in:n.out}`;
+  const sub=(k==='out'&&n.in&&n.out?'Kerja '+n.in+'–'+n.out+' · '+hrs(workedHours(n))+' jam':'')+dist;
+  notice(title,sub.replace(/^ · /,''),k==='in'?'var(--ok)':'var(--bad)'); beep('note');
+  sysNotify(title,sub.replace(/^ · /,'')||'Alfaz Sistem');
+}
+/* Kad: hidupkan notifikasi telefon (perlu ditekan oleh admin) */
+function notifCard(){
+  if(!('Notification' in window)||Notification.permission!=='default') return;
+  try{ if(localStorage.getItem('alfaz.notifAsk')==='no') return; }catch(e){}
+  const c=document.createElement('div'); c.className='card'; c.id='notifCard';
+  c.innerHTML=`<div class="row" style="justify-content:space-between"><div style="flex:1;min-width:200px"><b>🔔 Notifikasi punch kad</b><div class="muted" style="font-size:14px">Dapatkan notifikasi & bunyi bila staff punch masuk / keluar.</div></div>
+    <div class="row"><button class="btn pri" id="nOn">Hidupkan</button><button class="btn" id="nNo">Nanti</button></div></div>`;
+  $('#t-dash').prepend(c);
+  $('#nOn').onclick=async()=>{ audio(); const r=await Notification.requestPermission().catch(()=>'denied'); c.remove(); if(r==='granted'){ notice('🔔 Notifikasi dihidupkan','Anda akan dimaklumkan bila staff punch.','var(--pri)'); beep('note'); } };
+  $('#nNo').onclick=()=>{ c.remove(); try{ localStorage.setItem('alfaz.notifAsk','no'); }catch(e){} };
+}
 function gotAll(k){
   got[k]=true;
   if(ready||!(got.s&&got.t&&got.l&&got.f)) return;
   ready=true; loaded(); hdr.hidden=false; mainEl.hidden=false; gate.hidden=true;
-  render(); save();
+  render(); save(); notifCard();
 }
 function startOwner(user){
   db=structuredClone(DEFAULT);
@@ -304,7 +353,16 @@ function startOwner(user){
     rebuildTimes(); gotAll('s'); liveRender();
   },fail);
   fs.collection('times').onSnapshot(s=>{
-    s.docChanges().forEach(c=>{ if(c.type==='removed') rawT.delete(c.doc.id); else rawT.set(c.doc.id,c.doc.data(SNAP)); });
+    const fresh=[];
+    s.docChanges().forEach(c=>{
+      const d=c.doc.data(SNAP), prev=rawT.get(c.doc.id);
+      if(ready&&!c.doc.metadata.hasPendingWrites&&d.punch){
+        if(c.type==='added'&&!d.outAt&&d.inAt&&Date.now()-d.inAt.toMillis()<15*60e3) fresh.push(['in',c.doc.id,d]);
+        else if(c.type==='modified'&&d.outAt&&prev&&!prev.outAt) fresh.push(['out',c.doc.id,d]);
+      }
+      if(c.type==='removed') rawT.delete(c.doc.id); else rawT.set(c.doc.id,d);
+    });
+    fresh.forEach(([k,id,d])=>punchAlert(k,id,d));
     rebuildTimes(); gotAll('t'); liveRender();
   },fail);
   fs.collection('leaves').onSnapshot(s=>{
@@ -511,19 +569,21 @@ async function checkGeo(){
   return {lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc,dist};
 }
 async function punchIn(){
-  if(busy||openPunch()) return; busy=true; renderStaff(); $('#stErr').innerHTML='';
+  if(busy||openPunch()) return; audio(); busy=true; renderStaff(); $('#stErr').innerHTML='';
   try{ const geo=await checkGeo(); const d={emp:me.empId,punch:true,inAt:TS(),outAt:null}; if(geo) d.inGeo=geo;
     // Jika peraturan Firestore lama (belum benarkan lokasi): lokasi sudah disemak, simpan punch tanpa jarak
     try{ await fs.collection('times').add(d); }
-    catch(e){ if(!(geo&&String(e.code).includes('permission-denied'))) throw e; delete d.inGeo; await fs.collection('times').add(d); } }
-  catch(e){ staffErr(e); } finally{ busy=false; renderStaff(); }
+    catch(e){ if(!(geo&&String(e.code).includes('permission-denied'))) throw e; delete d.inGeo; await fs.collection('times').add(d); }
+    beep('in'); }
+  catch(e){ beep('err'); staffErr(e); } finally{ busy=false; renderStaff(); }
 }
 async function punchOut(){
-  const op=openPunch(); if(busy||!op) return; busy=true; renderStaff(); $('#stErr').innerHTML='';
+  const op=openPunch(); if(busy||!op) return; audio(); busy=true; renderStaff(); $('#stErr').innerHTML='';
   try{ const geo=await checkGeo(); const u={outAt:TS()}; if(geo) u.outGeo=geo;
     try{ await fs.doc('times/'+op[0]).update(u); }
-    catch(e){ if(!(geo&&String(e.code).includes('permission-denied'))) throw e; delete u.outGeo; await fs.doc('times/'+op[0]).update(u); } }
-  catch(e){ staffErr(e); } finally{ busy=false; renderStaff(); }
+    catch(e){ if(!(geo&&String(e.code).includes('permission-denied'))) throw e; delete u.outGeo; await fs.doc('times/'+op[0]).update(u); }
+    beep('out'); }
+  catch(e){ beep('err'); staffErr(e); } finally{ busy=false; renderStaff(); }
 }
 async function applyLeave(ev){
   ev.preventDefault(); const m=$('#slMsg'); m.innerHTML='';
