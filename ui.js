@@ -48,7 +48,7 @@ css.textContent=`
   .card{padding:14px;border-radius:12px}
   /* (A) borang dalam tetingkap */
   .m-add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-bottom:12px;padding:12px;font-weight:600;font-size:16px}
-  .fsheet{display:none}
+  .fsheet{display:none;position:relative}
   .fsheet.open{display:block;position:fixed;left:0;right:0;bottom:0;z-index:46;margin:0;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
   .fsheet.open .fs-x{display:flex}
   .fs-x{position:absolute;top:10px;right:10px;width:36px;height:36px;align-items:center;justify-content:center;border:0;border-radius:50%;background:var(--bg);color:var(--text);font-size:18px;cursor:pointer}
@@ -145,7 +145,7 @@ function closeForm(){ if(openCard){ openCard.classList.remove('open'); openCard=
 back.onclick=closeForm;
 function setupForm(formSel,label){
   const f=$(formSel); if(!f) return null;
-  const card=f.closest('.card'); card.classList.add('fsheet'); card.style.position='relative';
+  const card=f.closest('.card'); card.classList.add('fsheet');
   const x=document.createElement('button'); x.type='button'; x.className='fs-x'; x.setAttribute('aria-label','Tutup'); x.textContent='✕'; x.onclick=closeForm;
   card.prepend(x);
   const add=document.createElement('button'); add.type='button'; add.className='btn pri m-add'; add.textContent='+ '+label;
@@ -297,6 +297,77 @@ document.addEventListener('click',e=>{
   actionSheet(x.name,sub.join(' · ').replace(' · <br>','<br>'),B);
 });
 wrap('renderEmp',o=>function(){ const r=o.apply(this,arguments); compactEmp(); return r; });
+
+/* ---------- Tetapan padat: senarai menu, borang dalam tetingkap ---------- */
+const css5=document.createElement('style');
+css5.textContent=`
+.set-menu{display:none}
+@media ${PHONE}{
+  .set-menu{display:block;margin-bottom:12px}
+  .set-menu .tl-it{grid-template-columns:1fr auto}
+  .set-menu .chev{color:var(--muted);font-size:20px;line-height:1}
+  #setForm[data-show] > [data-sg]{display:none}
+  #setForm .sg-h{display:none}
+  #setForm[data-show="0"] > [data-sg="0"],#setForm[data-show="1"] > [data-sg="1"],#setForm[data-show="2"] > [data-sg="2"],#setForm[data-show="3"] > [data-sg="3"]{display:block}
+  #setForm[data-show]:not([data-show="2"]) ~ p.note:first-of-type{display:none}
+  #setForm[data-show]:not([data-show="3"]) ~ p.note:last-of-type{display:none}
+  .ph-it{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--line)}
+  .ph-it:first-child{border-top:0}
+  .ph-it.past{opacity:.5}
+  .ph-it .d{font-variant-numeric:tabular-nums;min-width:92px;font-size:14px}
+  .ph-it .n{flex:1;min-width:0;font-size:14px}
+  .ph-it button{border:0;background:none;color:var(--bad);font-size:16px;padding:4px 8px;cursor:pointer}
+}`;
+document.head.appendChild(css5);
+const setForm=$('#setForm');
+let setCards=null;
+function setupSettings(){
+  if(setCards||!setForm) return;
+  let g=0;
+  [...setForm.children].forEach(ch=>{ if(ch.querySelector('h2')){ g++; ch.classList.add('sg-h'); } else if(!ch.classList.contains('row')) ch.dataset.sg=g; });
+  const c1=setForm.closest('.card'), geo=$('#geoForm')?.closest('.card'), ph=$('#phList')?.closest('.card'),
+        dat=[...document.querySelectorAll('#t-set .card')].find(c=>c.querySelector('[onclick*="wipeAll"]'));
+  setCards={c1,geo,ph,dat};
+  [c1,geo,ph,dat].filter(Boolean).forEach(c=>{ c.classList.add('fsheet');
+    const x=document.createElement('button'); x.type='button'; x.className='fs-x'; x.setAttribute('aria-label','Tutup'); x.textContent='✕'; x.onclick=closeForm; c.prepend(x); });
+  const menu=document.createElement('div'); menu.className='set-menu'; menu.innerHTML='<div class="tl-list" id="setMenu"></div>';
+  $('#t-set').prepend(menu);
+  menu.onclick=e=>{const it=e.target.closest('[data-sm]'); if(!it) return; openSet(it.dataset.sm);};
+}
+const SG_TITLE=['Syarikat & hari rehat','Gandaan bayaran','Had OT','Caruman (%)'];
+function openSet(k){
+  const {c1,geo,ph,dat}=setCards;
+  if(k.startsWith('sg')){ setForm.dataset.show=k.slice(2); c1.querySelector('h2').textContent=SG_TITLE[+k.slice(2)]; openForm(c1); }
+  else openForm({geo,ph,dat}[k]);
+}
+function setSummary(){
+  const el=$('#setMenu'); if(!el) return;
+  const st=db.settings, HR=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+  const lim=[]; if(+st.otMinMin) lim.push('min '+st.otMinMin+'m'); if(+st.otMaxDay) lim.push('maks '+st.otMaxDay+'j/hari'); if(+st.otMaxMonth) lim.push(st.otMaxMonth+'j/bulan'); if(+st.otRateMin||+st.otRateMax) lim.push('kadar RM'+(+st.otRateMin||0)+'–'+(+st.otRateMax||'∞'));
+  const td=today(), nx=db.holidays.filter(h=>h.date>=td).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  const R=[['sg0',SG_TITLE[0],`${st.company||'–'} · Rehat: ${+st.restDay<0?'Tiada':HR[+st.restDay]}${typeof window.appLogout==='function'?' · Rehat punch '+(+st.punchBrk||0)+'m':''}`],
+    ['sg1',SG_TITLE[1],`Biasa ${st.m_normal_n}/${st.m_normal_ot}x · Rehat ${st.m_rest_n}/${st.m_rest_ot}x · Cuti umum ${st.m_ph_n}/${st.m_ph_ot}x`],
+    ['sg2',SG_TITLE[2],lim.length?lim.join(' · '):'Tiada had'],
+    ['sg3',SG_TITLE[3],`KWSP ${st.epfE}/${st.epfR} · PERKESO ${st.socsoE}/${st.socsoR} · SIP ${st.eisE}/${st.eisR}`]];
+  if(setCards.geo) R.push(['geo','Lokasi kedai (GPS)',st.geoOn&&st.geoLat!=null?`Hidup · ${st.geoRadius||50} m · ${st.geoMode==='flag'?'tanda ⚠':'sekat'} di luar kawasan`:'Mati']);
+  R.push(['ph','Cuti umum',`${db.holidays.length} tarikh${nx?' · seterusnya '+dmy(nx.date)+' '+nx.name:''}`]);
+  if(setCards.dat) R.push(['dat','Data','Backup & padam data']);
+  el.innerHTML=R.map(([k,t,sum])=>`<div class="tl-it" data-sm="${k}"><div class="tl-nm">${esc(t)}</div><div class="chev">›</div><div class="tl-sub">${esc(sum)}</div></div>`).join('');
+}
+let phAll=false;
+function compactPH(){
+  const el=$('#phList'); if(!el||!isPhone()) return;
+  if(!db.holidays.length){ el.innerHTML='<div class="empty">Belum ada cuti umum.</div>'; return; }
+  const td=today(), HR=['Ahd','Isn','Sel','Rab','Kha','Jum','Sab'], L=[...db.holidays].sort((a,b)=>a.date.localeCompare(b.date));
+  const up=L.filter(h=>h.date>=td), list=phAll?L:up.slice(0,8);
+  el.innerHTML=`<div class="tl-list">${list.map(h=>`<div class="ph-it ${h.date<td?'past':''}"><span class="d">${HR[new Date(h.date+'T00:00').getDay()]} ${dmy(h.date)}/${h.date.slice(2,4)}</span><span class="n">${esc(h.name)}</span><button type="button" data-delph="${h.date}" aria-label="Padam">✕</button></div>`).join('')||'<div class="empty">Tiada cuti umum akan datang.</div>'}</div>
+    ${L.length>list.length||phAll?`<button type="button" class="btn sm" id="phMore" style="margin-top:8px">${phAll?'Tunjuk akan datang sahaja':'Lihat semua ('+L.length+')'}</button>`:''}`;
+  const mo=$('#phMore'); if(mo) mo.onclick=()=>{phAll=!phAll; compactPH();};
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-delph]'); if(b&&confirm('Padam cuti umum '+dmy(b.dataset.delph)+'?')) delHoliday(b.dataset.delph);});
+setupSettings();
+wrap('renderSet',o=>function(){ const r=o.apply(this,arguments); setSummary(); compactPH(); return r; });
+wrap('saveSettings',o=>function(){ const r=o.apply(this,arguments); if(setCards&&openCard===setCards.c1) closeForm(); setSummary(); return r; });
 
 /* ---------- Utama padat ---------- */
 const css3=document.createElement('style');
