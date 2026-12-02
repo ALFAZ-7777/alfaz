@@ -266,6 +266,38 @@ document.addEventListener('click',e=>{
   actionSheet(emp(l.emp)?.name||'?',`${LTYPE[l.type]||''} · ${dmy(l.from)}${l.to!==l.from?'–'+dmy(l.to):''} · ${l.days} hari${l.reason?' · '+esc(l.reason):''}`,B);
 });
 wrap('renderLeave',o=>function(){ const r=o.apply(this,arguments); compactLeave(); return r; });
+/* ---------- Pekerja padat (senarai pekerja + akaun staff digabung) ---------- */
+const css4=document.createElement('style');
+css4.textContent=`@media ${PHONE}{ .m-hide{display:none!important} }`;
+document.head.appendChild(css4);
+function compactEmp(){
+  const el=$('#empList'); if(!el||!isPhone()) return;
+  const acc=$('#accList'); if(acc) acc.closest('.card').classList.add('m-hide');
+  if(!db.employees.length){ el.innerHTML='<div class="empty">Belum ada pekerja. Tekan + Tambah pekerja.</div>'; return; }
+  const online=typeof window.accCreate==='function';
+  el.innerHTML=`<div class="tl-list">${[...db.employees].sort((a,b)=>a.name.localeCompare(b.name)).map(e=>{
+    const pay=isMonthly(e)?rm(e.basic)+'/bln':rm(e.rate)+'/jam', on=e.uid&&e.access!==false;
+    const st=!online?'':!e.uid?'<span class="tag" style="background:var(--bg);color:var(--muted);border:1px solid var(--line)">Tiada akaun</span>':on?`<span class="tag ok">ID: ${esc(e.login||'')}</span>`:'<span class="tag bad">Akses dibuang</span>';
+    return `<div class="tl-it" data-em="${e.id}"><div class="tl-nm">${esc(e.name)}</div><div class="tl-rm">${pay}</div>
+      <div class="tl-sub">${e.pos?`<span>${esc(e.pos)}</span>`:''}<span>${e.freq==='monthly'?'Bayar bulanan':'Bayar 15 hari'}</span>${e.phone?`<span>· ${esc(e.phone)}</span>`:''}${st}</div></div>`;}).join('')}</div>
+    <div class="tl-tot"><span>Jumlah pekerja</span><span>${db.employees.length}</span></div>`;
+}
+document.addEventListener('click',e=>{
+  const it=e.target.closest('[data-em]'); if(!it) return;
+  const x=emp(it.dataset.em); if(!x) return;
+  const online=typeof window.accCreate==='function', on=x.uid&&x.access!==false, B=[['Edit maklumat pekerja','pri',()=>editEmp(x.id)]];
+  if(online){
+    if(!x.uid) B.push(['Cipta akaun staff','',()=>accCreate(x.id)]);
+    else if(on){ B.push(['Tukar PIN','',()=>accPin(x.id)]); B.push(['Buang akses','bad',()=>accRevoke(x.id)]); }
+    else B.push(['Beri akses semula','ok',()=>accRestore(x.id)]);
+  }
+  B.push(['Padam pekerja','bad',()=>delEmp(x.id)]);
+  const sub=[isMonthly(x)?'Gaji pokok '+rm(x.basic)+'/bulan':'Kadar '+rm(x.rate)+'/jam', x.hours+' jam/hari', 'Cuti '+x.al+'/'+x.sl];
+  if(online&&x.uid) sub.push(`<br>ID: <b>${esc(x.login||'')}</b> · PIN: <b>${esc(x.pin||'')}</b>${on?'':' · akses dibuang'}`);
+  actionSheet(x.name,sub.join(' · ').replace(' · <br>','<br>'),B);
+});
+wrap('renderEmp',o=>function(){ const r=o.apply(this,arguments); compactEmp(); return r; });
+
 /* ---------- Utama padat ---------- */
 const css3=document.createElement('style');
 css3.textContent=`
