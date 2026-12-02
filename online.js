@@ -273,7 +273,7 @@ const pubObj=()=>({company:db.settings.company||'',restDay:+db.settings.restDay,
   geo:{on:!!db.settings.geoOn&&db.settings.geoLat!=null,lat:db.settings.geoLat,lng:db.settings.geoLng,radius:+db.settings.geoRadius||50,mode:db.settings.geoMode||'block'}});
 function staffDocs(){
   const m=new Map();
-  db.employees.filter(e=>e.uid&&e.access!==false).forEach(e=>m.set(e.uid,{empId:e.id,name:e.name,login:e.login||'',al:+e.al||0,sl:+e.sl||0,hours:+e.hours||8,alFrom:e.alFrom||''}));
+  db.employees.filter(e=>e.uid&&e.access!==false).forEach(e=>m.set(e.uid,{empId:e.id,name:e.name,login:e.login||'',al:+e.al||0,sl:+e.sl||0,hours:+e.hours||8,alFrom:e.alFrom||'',manager:e.role==='manager'}));
   return m;
 }
 function setSync(t,bad){ if(syncEl){syncEl.textContent=t;syncEl.style.color=bad?'var(--bad)':'';} }
@@ -336,6 +336,7 @@ function gotAll(k){
   if(ready||!(got.s&&got.t&&got.l&&got.f)) return;
   ready=true; loaded(); hdr.hidden=false; mainEl.hidden=false; gate.hidden=true;
   render(); save(); notifCard();
+  window.dispatchEvent(new CustomEvent('alfaz:owner'));
 }
 function startOwner(user){
   db=structuredClone(DEFAULT);
@@ -528,6 +529,7 @@ function startStaff(user){
       fs.collection('leaves').where('emp','==',me.empId).onSnapshot(q=>{ q.docChanges().forEach(c=>c.type==='removed'?myL.delete(c.doc.id):myL.set(c.doc.id,{...c.doc.data(),id:c.doc.id})); renderStaff(); },e=>staffErr(e));
     }
     renderStaff();
+    window.dispatchEvent(new CustomEvent('alfaz:staff',{detail:me}));
   },e=>loadFail(msg(e)));
 }
 const staffErr=e=>{const x=$('#stErr'); if(x) x.innerHTML=errBox(e);};

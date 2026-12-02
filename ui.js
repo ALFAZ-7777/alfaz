@@ -84,7 +84,8 @@ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.
 gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 save:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
 load:'<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
-out:'<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h11"/>'};
+out:'<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h11"/>',
+cart:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12l2-8H6.5"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
 const go=t=>{const b=nav.querySelector(`button[data-t="${t}"]`); if(b) b.click(); window.scrollTo(0,0);};
 const cur=()=>nav.querySelector('button.on')?.dataset.t;
@@ -96,7 +97,7 @@ bn.innerHTML=[['dash','Utama','home'],['time','Jam','clock'],['leave','Cuti','le
 document.body.appendChild(bn);
 function syncNav(){
   const c=cur();
-  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set'].includes(c))));
+  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set','shop'].includes(c))));
 }
 bn.onclick=e=>{const b=e.target.closest('button'); if(!b) return; if(b.dataset.b==='more') return openMenu(); go(b.dataset.b); syncNav();};
 nav.addEventListener('click',()=>setTimeout(syncNav));
@@ -112,6 +113,7 @@ function openMenu(){
   sh.innerHTML=`<div class="in" role="dialog" aria-label="Menu"><div class="grab"></div>
   <button type="button" data-g="cal">${svg('cal')}Kalender</button>
   <button type="button" data-g="emp">${svg('users')}Pekerja &amp; akaun staff</button>
+  ${nav.querySelector('[data-t="shop"]')?`<button type="button" data-g="shop">${svg('cart')}Senarai barang</button>`:''}
   <button type="button" data-g="set">${svg('gear')}Tetapan</button><hr>
   <button type="button" data-a="save">${svg('save')}Simpan backup</button>
   <button type="button" data-a="load">${svg('load')}Muat backup</button><hr>
@@ -279,7 +281,7 @@ function compactEmp(){
     const pay=isMonthly(e)?rm(e.basic)+'/bln':rm(e.rate)+'/jam', on=e.uid&&e.access!==false;
     const st=!online?'':!e.uid?'<span class="tag" style="background:var(--bg);color:var(--muted);border:1px solid var(--line)">Tiada akaun</span>':on?`<span class="tag ok">ID: ${esc(e.login||'')}</span>`:'<span class="tag bad">Akses dibuang</span>';
     return `<div class="tl-it" data-em="${e.id}"><div class="tl-nm">${esc(e.name)}</div><div class="tl-rm">${pay}</div>
-      <div class="tl-sub">${e.pos?`<span>${esc(e.pos)}</span>`:''}<span>${e.freq==='monthly'?'Bayar bulanan':'Bayar 15 hari'}</span>${e.phone?`<span>· ${esc(e.phone)}</span>`:''}${st}</div></div>`;}).join('')}</div>
+      <div class="tl-sub">${e.pos?`<span>${esc(e.pos)}</span>`:''}${e.role==='manager'?'<span class="tag pri">Manager</span>':''}<span>${e.freq==='monthly'?'Bayar bulanan':'Bayar 15 hari'}</span>${e.phone?`<span>· ${esc(e.phone)}</span>`:''}${st}</div></div>`;}).join('')}</div>
     <div class="tl-tot"><span>Jumlah pekerja</span><span>${db.employees.length}</span></div>`;
 }
 document.addEventListener('click',e=>{
