@@ -1,7 +1,7 @@
 /* Service worker Alfaz Sistem.
    Fail app: rangkaian dahulu (sentiasa versi terbaru), cache jika tiada internet.
    Skrip Firebase (versi tetap): cache dahulu. Data (Firestore/Auth) tidak disentuh. */
-const CACHE = 'alfaz-sistem-v16';
+const CACHE = 'alfaz-sistem-v17';
 const SHELL = ['./', 'index.html', 'online.js', 'firebase-config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png', 'icons/logo.png', 'pwa.js', 'ui.js', 'pdf.js'];
 
@@ -27,11 +27,13 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return;
   // Halaman (navigasi): terus ke rangkaian, cache hanya jika tiada internet
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => caches.match('index.html').then(r => r || caches.match('./'))));
+    // no-cache: sentiasa semak versi terbaru dengan pelayan (elak cache GitHub Pages 10 minit)
+    e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
+      .catch(() => caches.match('index.html').then(r => r || caches.match('./'))));
     return;
   }
   // Fail app: rangkaian dahulu
-  e.respondWith(fetch(req).then(res => {
+  e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return res;
   }).catch(() => caches.match(req).then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : undefined))));

@@ -1,7 +1,12 @@
 /* Alfaz Sistem: pasang sebagai app (PWA) */
 (function(){
 'use strict';
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+  // versi baru diaktifkan: muat semula sekali supaya paparan terkini digunakan
+  let reloaded=false; const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(had&&!reloaded){ reloaded=true; location.reload(); } });
+}
 
 const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(standalone) return;
