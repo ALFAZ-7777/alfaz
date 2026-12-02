@@ -441,7 +441,7 @@ $('#nav').addEventListener('click',ev=>{
 function saveEmp(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
   const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,alFrom:f.alFrom||'',bank:f.bank,freq:f.freq,role:f.role||'',statutory:f.statutory};
-  const i=db.employees.findIndex(e=>e.id===rec.id); i>=0?db.employees[i]=rec:db.employees.push(rec);
+  const i=db.employees.findIndex(e=>e.id===rec.id); i>=0?db.employees[i]={...db.employees[i],...rec}:db.employees.push(rec); // kekalkan akaun (uid, ID, PIN, telefon)
   save(); resetEmpForm(); render();
 }
 function editEmp(id){

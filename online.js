@@ -331,11 +331,22 @@ function notifCard(){
   $('#nOn').onclick=async()=>{ audio(); const r=await Notification.requestPermission().catch(()=>'denied'); c.remove(); if(r==='granted'){ notice('🔔 Notifikasi dihidupkan','Anda akan dimaklumkan bila staff punch.','var(--pri)'); beep('note'); } };
   $('#nNo').onclick=()=>{ c.remove(); try{ localStorage.setItem('alfaz.notifAsk','no'); }catch(e){} };
 }
+/* Pulihkan akaun staff yang tercabut dari rekod pekerja (cth. selepas Edit pekerja versi lama) */
+let staffRaw=new Map();
+function relink(){
+  let n=0;
+  staffRaw.forEach((d,uid)=>{
+    if(db.employees.some(e=>e.uid===uid)) return;
+    const e=db.employees.find(x=>x.id===d.empId&&!x.uid); if(!e) return;
+    Object.assign(e,{uid,login:e.login||d.login||'',access:true}); n++;
+  });
+  return n;
+}
 function gotAll(k){
   got[k]=true;
   if(ready||!(got.s&&got.t&&got.l&&got.f)) return;
   ready=true; loaded(); hdr.hidden=false; mainEl.hidden=false; gate.hidden=true;
-  render(); save(); notifCard();
+  relink(); render(); save(); notifCard();
   window.dispatchEvent(new CustomEvent('alfaz:owner'));
 }
 function startOwner(user){
@@ -372,7 +383,8 @@ function startOwner(user){
     gotAll('l'); liveRender();
   },fail);
   fs.collection('staff').onSnapshot(s=>{
-    lastStaff.clear(); s.docs.forEach(d=>lastStaff.set(d.id,J(d.data()))); gotAll('f');
+    lastStaff.clear(); staffRaw=new Map(s.docs.map(d=>[d.id,d.data()])); s.docs.forEach(d=>lastStaff.set(d.id,J(d.data())));
+    if(ready&&relink()){ save(); render(); } gotAll('f');
   },fail);
   fs.collection('requests').onSnapshot(s=>{
     reqs=s.docs.map(d=>({uid:d.id,...d.data(SNAP)})).sort((a,b)=>(a.at?.toMillis()||0)-(b.at?.toMillis()||0)); reqErr=''; renderReq();
@@ -483,13 +495,24 @@ function accDialog(title,body,onOk){
 window.accCreate=id=>{
   const e=emp(id), sug=(e.name.toLowerCase().split(/\s+/)[0]||'staff').replace(/[^a-z0-9]/g,'');
   accDialog(`Cipta akaun – ${esc(e.name)}`,`<div><label for="acId">ID log masuk (huruf kecil &amp; nombor)</label><input id="acId" value="${esc(sug)}" required pattern="[a-z0-9]{3,20}" autocapitalize="none"></div>
-    <div><label for="acPin">PIN (6 digit)</label><input id="acPin" inputmode="numeric" required pattern="\\d{6}" maxlength="6"></div>`,async()=>{
+    <div><label for="acPin">PIN (6 digit)</label><input id="acPin" inputmode="numeric" required pattern="\\d{6}" maxlength="6"></div>
+    <p class="muted" style="margin:0;font-size:13px">Staff sudah ada akaun? Masukkan ID &amp; PIN asalnya untuk sambung semula.</p>`,async()=>{
     const login=$('#acId').value.trim().toLowerCase(), pin=$('#acPin').value.trim();
     if(!/^[a-z0-9]{3,20}$/.test(login)) throw new Error('ID mesti 3–20 huruf kecil atau nombor.');
     if(!pinOk(pin)) throw new Error('PIN mesti 6 digit.');
     if(db.employees.some(x=>x.login===login&&x.id!==id)) throw new Error('ID ini sudah digunakan oleh pekerja lain.');
-    const a=await secAuth(); const cr=await a.createUserWithEmailAndPassword(loginEmail(login),pin); await a.signOut();
+    const a=await secAuth(); let cr, again=false;
+    try{ cr=await a.createUserWithEmailAndPassword(loginEmail(login),pin); }
+    catch(x){
+      if(x.code!=='auth/email-already-in-use') throw x;
+      // Akaun sudah wujud: sambung semula jika PIN betul
+      try{ cr=await a.signInWithEmailAndPassword(loginEmail(login),pin); again=true; }
+      catch(y){ throw new Error('ID "'+login+'" sudah wujud. Masukkan PIN asal staff ini untuk sambung semula akaunnya, atau guna ID lain.'); }
+    }
+    await a.signOut();
+    if(db.employees.some(x=>x.uid===cr.user.uid&&x.id!==id)) throw new Error('Akaun ini sudah disambung kepada pekerja lain.');
     Object.assign(e,{uid:cr.user.uid,login,pin,access:true}); save(); render();
+    if(again) return alert(`Akaun ${login} disambung semula kepada ${e.name}.`);
     alert(`Akaun dicipta.\n\nBeri kepada ${e.name}:\nPautan: ${location.origin+location.pathname}\nID: ${login}\nPIN: ${pin}`);
   });
 };
