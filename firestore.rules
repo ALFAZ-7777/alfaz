@@ -30,6 +30,21 @@ service cloud.firestore {
         && request.resource.data.ord is number;
     }
 
+    // Closing kedai: senarai bahan & baki harian. Admin & manager sahaja.
+    match /bahan/{id} {
+      allow read, delete: if isOwner() || isManager();
+      allow create, update: if (isOwner() || isManager())
+        && request.resource.data.keys().hasOnly(['name', 'unit', 'min', 'target', 'shop', 'ord'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60;
+    }
+    match /closing/{id} {
+      allow read: if isOwner() || isManager();
+      allow delete: if isOwner();
+      allow create, update: if (isOwner() || isManager())
+        && request.resource.data.keys().hasOnly(['date', 'by', 'at', 'counts'])
+        && request.resource.data.counts is map;
+    }
+
     // Kewangan (duit masuk & keluar): admin sahaja.
     match /cash/{id} { allow read, write: if isOwner(); }
 

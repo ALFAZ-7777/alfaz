@@ -1,0 +1,211 @@
+/* Alfaz Sistem — Closing kedai: kira baki bahan, tahu apa perlu ditambah (admin & manager sahaja).
+   Data dalam Firestore:
+   bahan/{id}   = {name, unit, min, target, shop, ord}
+   closing/{tarikh} = {date, by, at, counts:{idBahan: baki}} */
+(function(){
+'use strict';
+if(!window.firebase||!window.FIREBASE_CONFIG) return;
+const $=s=>document.querySelector(s);
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const css=document.createElement('style');
+css.textContent=`
+.cl-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.cl-head h2{margin:0}
+.cl-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.cl-bar input[type=date]{width:auto;flex:1;min-width:150px}
+.cl-list{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.cl-it{display:grid;grid-template-columns:minmax(0,1fr) 98px 92px;gap:2px 10px;align-items:center;padding:9px 10px 9px 12px;border-top:1px solid var(--line)}
+.cl-it:first-child{border-top:0}
+.cl-nm{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cl-sub{grid-column:1;font-size:12px;color:var(--muted)}
+.cl-in{display:flex;align-items:center;gap:4px;grid-row:span 2;grid-column:2}
+.cl-in input{width:58px;flex:none;padding:8px 6px;text-align:center;font-size:16px;font-variant-numeric:tabular-nums}
+.cl-in span{font-size:12px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cl-st{grid-row:span 2;font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap;text-align:center;grid-column:3;justify-self:end}
+.cl-st.ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.cl-st.add{background:color-mix(in srgb,#f59e0b 18%,transparent);color:#b45309}
+.cl-st.out{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.cl-st.na{color:var(--muted)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cl-st.add{color:#fbbf24}}
+:root[data-theme="dark"] .cl-st.add{color:#fbbf24}
+.cl-sum{margin:12px 2px 8px;font-size:14px}
+.cl-act{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cl-act .btn{padding:11px 6px;min-width:0;white-space:normal;line-height:1.2}
+.cl-meta{font-size:12px;color:var(--muted);margin-top:8px}
+.cl-empty{color:var(--muted);text-align:center;padding:18px;font-size:14px}
+.cl-ed{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--bg);display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 8px}
+.cl-ed .full{grid-column:1/-1}
+.cl-ed label{margin:0 0 2px;font-size:12px}
+.cl-ed input{padding:8px 10px}
+.cl-ed .row{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
+.cl-ed .row .btn{padding:6px 12px}
+.cl-note{font-size:12px;color:var(--muted);margin:-4px 2px 10px}`;
+document.head.appendChild(css);
+
+let fs=null, who='', bahan=new Map(), closings=new Map(), unsubB=null, unsubC=null, boxes=new Set(), mode='count', day='', draft={}, dirty=false, okB=false;
+// Hari closing: closing selepas tengah malam (sebelum 6 pagi) dikira untuk hari sebelumnya
+const cday=ms=>new Date((+ms||0)+(8-6)*3600e3).toISOString().slice(0,10);
+const ddmm=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
+const HARI=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+const dayName=d=>HARI[new Date(d+'T00:00').getDay()];
+const fmtT=ms=>ms?new Date(ms).toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
+const num=v=>v===''||v==null||isNaN(+v)?null:+v;
+const bList=()=>[...bahan.values()].sort((a,b)=>(a.ord||0)-(b.ord||0)||String(a.name).localeCompare(b.name,'ms'));
+const errTxt=err=>err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase (firestore.rules).':err.message;
+// Status: berapa perlu ditambah supaya cukup sampai sasaran
+function status(b,v){
+  if(v==null) return {k:'na',t:'–',need:0};
+  const min=+b.min||0, tg=Math.max(+b.target||0,min);
+  if(v<=0) return {k:'out',t:tg?`⛔ Habis · ${tg}`:'⛔ Habis',need:tg};
+  if(v<min) return {k:'add',t:`⚠ Tambah ${+(tg-v).toFixed(2)}`,need:+(tg-v).toFixed(2)};
+  return {k:'ok',t:'✓ Cukup',need:0};
+}
+const curCounts=()=>({...(closings.get(day)?.counts||{}),...draft});
+
+function countHTML(){
+  const L=bList(), c=curCounts(), saved=closings.get(day);
+  if(!L.length) return `<div class="cl-empty">Belum ada bahan untuk closing.<br><button type="button" class="btn pri" data-mode="edit" style="margin-top:10px">+ Tambah bahan</button></div>`;
+  const rows=L.map(b=>{ const v=num(c[b.id]), s=status(b,v);
+    return `<div class="cl-it"><div class="cl-nm">${E(b.name)}</div>
+      <div class="cl-in"><input type="number" inputmode="decimal" min="0" step="any" data-cnt="${b.id}" value="${v==null?'':v}" aria-label="Baki ${E(b.name)}"><span>${E(b.unit||'')}</span></div>
+      <div class="cl-st ${s.k}" data-st="${b.id}">${E(s.t)}</div>
+      <div class="cl-sub">min ${+b.min||0}${b.target?` · sasaran ${+b.target}`:''}${b.shop?` · ${E(b.shop)}`:''}</div></div>`; }).join('');
+  return `<div class="cl-list">${rows}</div><div class="cl-sum" data-sum="1">${sumHTML()}</div>
+    <div class="cl-act"><button type="button" class="btn pri" data-save="1">Simpan closing</button><button type="button" class="btn" data-send="1">🛒 Ke senarai barang</button></div>
+    <div class="cl-meta" data-meta="1">${metaHTML()}</div>`;
+}
+function metaHTML(){ const saved=closings.get(day);
+  return saved?`Disimpan oleh ${E(saved.by||'')} · ${ddmm(cday(saved.at))} ${fmtT(saved.at)}${dirty?' · <b>ada perubahan belum disimpan</b>':''}`:(dirty?'<b>Belum disimpan</b>':'Belum ada closing untuk tarikh ini.'); }
+function sumHTML(){
+  const L=bList(), c=curCounts(); let n=0, out=0, blank=0;
+  L.forEach(b=>{ const v=num(c[b.id]); if(v==null){ blank++; return; } const s=status(b,v); if(s.k!=='ok'){ n++; if(s.k==='out') out++; } });
+  return (n?`<b>${n} bahan perlu ditambah</b>${out?` (${out} habis)`:''}`:(blank===L.length?'Isi baki setiap bahan.':'<b>✓ Semua bahan cukup</b>'))+(blank&&blank<L.length?` · ${blank} belum diisi`:'');
+}
+function editHTML(){
+  const L=bList(), shops=[...new Set([...(window.alfazShops?window.alfazShops():[]),...L.map(b=>b.shop).filter(Boolean)])].sort();
+  const row=(b,i)=>`<form class="cl-ed" data-bf="${b?b.id:'new'}">
+    <div class="full"><label>Nama bahan</label><input name="name" required maxlength="60" value="${E(b?.name||'')}" placeholder="cth: Sos cili"></div>
+    <div><label>Unit</label><input name="unit" maxlength="20" list="clUnits" value="${E(b?.unit||'')}" placeholder="kg / botol"></div>
+    <div><label>Minimum</label><input name="min" type="number" inputmode="decimal" min="0" step="any" value="${b?.min??''}" placeholder="0"></div>
+    <div><label>Sasaran</label><input name="target" type="number" inputmode="decimal" min="0" step="any" value="${b?.target??''}" placeholder="0"></div>
+    <div class="full"><label>Kedai (untuk senarai barang)</label><input name="shop" maxlength="40" list="clShops" value="${E(b?.shop||'')}" placeholder="cth: KY"></div>
+    <div class="row">${b?`<button type="button" class="btn" data-bup="${b.id}" ${i===0?'disabled':''} aria-label="Naik">⬆</button><button type="button" class="btn bad" data-bdel="${b.id}">Padam</button>`:''}<button class="btn pri">${b?'Simpan':'+ Tambah'}</button></div></form>`;
+  return `<div class="cl-note">Minimum: kurang dari ini perlu ditambah. Sasaran: jumlah yang patut ada (sistem kira berapa perlu dibeli).</div>
+    ${row(null,-1)}${L.map(row).join('')}
+    <datalist id="clUnits">${['kg','g','botol','tin','pek','beg','kotak','liter','biji','papan','tong','unit'].map(u=>`<option value="${u}">`).join('')}</datalist>
+    <datalist id="clShops">${shops.map(s=>`<option value="${E(s)}">`).join('')}</datalist>
+    <button type="button" class="btn" data-mode="count" style="width:100%;margin-top:4px">✓ Siap — kembali ke closing</button>`;
+}
+function boxHTML(){
+  return `<div class="cl-head"><h2>📦 Closing kedai</h2>${mode==='count'&&bahan.size?'<button type="button" class="btn sm" data-mode="edit">⚙ Urus bahan</button>':''}</div>
+    ${mode==='count'?`<div class="cl-bar"><input type="date" data-day="1" value="${day}" max="${cday(Date.now())}" aria-label="Tarikh closing"><span class="muted" style="font-size:14px">${dayName(day)}</span></div>`:''}
+    <div class="cl-body">${!okB?'<div class="cl-empty">Memuatkan…</div>':mode==='edit'?editHTML():countHTML()}</div>`;
+}
+// Lukis semula tanpa memadam nombor yang sedang ditaip
+function renderAll(full){
+  boxes.forEach(b=>{
+    const a=document.activeElement, focus=a&&b.contains(a)&&a.dataset.cnt;
+    if(!full&&mode==='edit'&&b.querySelector('.cl-ed input:focus')) return; // sedang isi borang bahan
+    b.innerHTML=boxHTML();
+    if(focus){ const i=b.querySelector(`[data-cnt="${focus}"]`); if(i){ i.focus(); const v=i.value; i.value=''; i.value=v; } }
+  });
+}
+function refreshRow(b,id){
+  const x=bahan.get(id); if(!x) return;
+  const s=status(x,num(curCounts()[id])), st=b.querySelector(`[data-st="${id}"]`);
+  if(st){ st.className='cl-st '+s.k; st.textContent=s.t; }
+  const sm=b.querySelector('[data-sum]'); if(sm) sm.innerHTML=sumHTML();
+  const mt=b.querySelector('[data-meta]'); if(mt) mt.innerHTML=metaHTML();
+}
+async function saveClosing(){
+  const counts={}; Object.entries(curCounts()).forEach(([k,v])=>{ const n=num(v); if(n!=null&&bahan.has(k)) counts[k]=n; });
+  if(!Object.keys(counts).length){ alert('Isi baki sekurang-kurangnya satu bahan.'); return false; }
+  await fs.doc('closing/'+day).set({date:day,by:who,at:Date.now(),counts});
+  draft={}; dirty=false; return true;
+}
+// Masukkan bahan yang kurang ke Senarai barang (Perlu dibeli), guna barang sedia ada jika nama & kedai sama
+async function sendToShop(){
+  const c=curCounts(), L=bList().map(b=>({b,s:status(b,num(c[b.id]))})).filter(x=>x.s.k==='add'||x.s.k==='out');
+  if(!L.length){ alert('Tiada bahan perlu ditambah.'); return; }
+  if(!confirm(`Masukkan ${L.length} bahan ke Senarai barang (Perlu dibeli)?\n\n`+L.map(x=>`• ${x.b.name}${x.s.need?' '+x.s.need+' '+(x.b.unit||''):''}`).join('\n'))) return;
+  const snap=await fs.collection('shop').get(), ex=snap.docs.map(d=>({id:d.id,...d.data()})), now=Date.now(), b=fs.batch();
+  const low=s=>String(s||'').trim().toLowerCase();
+  L.forEach(({b:x,s},i)=>{
+    const qty=s.need||0, unit=x.unit||'', f=ex.find(y=>!y.daily&&low(y.name)===low(x.name)&&low(y.shop)===low(x.shop));
+    const p={need:true,needBy:who,needAt:now+i,done:false,doneBy:'',doneAt:0,qty,unit};
+    if(f) b.update(fs.doc('shop/'+f.id),p);
+    else b.set(fs.collection('shop').doc(),{name:x.name,shop:x.shop||'',note:'',urgent:false,daily:false,by:who,at:now+i,...p});
+  });
+  await b.commit();
+  alert(`${L.length} bahan dimasukkan ke Senarai barang.`);
+}
+function attach(box){
+  boxes.add(box); box.innerHTML=boxHTML();
+  box.addEventListener('input',e=>{
+    const id=e.target.dataset.cnt; if(!id) return;
+    draft[id]=e.target.value; dirty=true; refreshRow(box,id);
+  });
+  box.addEventListener('change',e=>{
+    if(!e.target.dataset.day) return;
+    const v=e.target.value||cday(Date.now());
+    if(dirty&&!confirm('Ada baki yang belum disimpan. Tukar tarikh dan buang perubahan?')){ e.target.value=day; return; }
+    day=v; draft={}; dirty=false; renderAll(true);
+  });
+  box.addEventListener('keydown',e=>{ // Enter: terus ke bahan seterusnya
+    if(e.key!=='Enter'||!e.target.dataset.cnt) return; e.preventDefault();
+    const all=[...box.querySelectorAll('[data-cnt]')], i=all.indexOf(e.target); if(all[i+1]) all[i+1].focus(); else e.target.blur();
+  });
+  box.addEventListener('click',async e=>{
+    const t=e.target.closest('button'); if(!t) return;
+    if(t.dataset.mode){ mode=t.dataset.mode; renderAll(true); if(mode==='edit') box.querySelector('[data-bf="new"] input')?.focus(); return; }
+    try{
+      if(t.dataset.save){ t.disabled=true; t.textContent='Menyimpan…'; if(await saveClosing()) renderAll(true); else { t.disabled=false; t.textContent='Simpan closing'; } return; }
+      if(t.dataset.send){ t.disabled=true; if(dirty) await saveClosing(); await sendToShop(); renderAll(true); return; }
+      if(t.dataset.bdel){ const x=bahan.get(t.dataset.bdel); if(x&&confirm(`Padam bahan "${x.name}" dari senarai closing?`)) await fs.doc('bahan/'+x.id).delete(); return; }
+      if(t.dataset.bup){ const L=bList(), i=L.findIndex(x=>x.id===t.dataset.bup); if(i<1) return; [L[i-1],L[i]]=[L[i],L[i-1]];
+        const b=fs.batch(); L.forEach((x,n)=>{ if(x.ord!==n+1) b.update(fs.doc('bahan/'+x.id),{ord:n+1}); }); await b.commit(); return; }
+    }catch(err){ t.disabled=false; alert('Gagal: '+errTxt(err)); }
+  });
+  box.addEventListener('submit',async e=>{
+    const f=e.target; if(!f.dataset.bf) return; e.preventDefault();
+    const g=n=>f.elements[n].value.trim(), name=g('name'); if(!name) return;
+    const id=f.dataset.bf, dup=bList().find(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase());
+    if(dup){ alert(`Bahan "${dup.name}" sudah ada.`); return; }
+    const data={name,unit:g('unit'),min:num(g('min'))||0,target:num(g('target'))||0,shop:g('shop')};
+    const btn=f.querySelector('.pri'); btn.disabled=true;
+    try{
+      if(id==='new'){ await fs.collection('bahan').add({...data,ord:bList().reduce((m,x)=>Math.max(m,+x.ord||0),0)+1}); f.reset(); f.elements.name.focus(); btn.disabled=false; }
+      else { await fs.doc('bahan/'+id).update(data); btn.textContent='✓ Disimpan'; setTimeout(()=>{ btn.disabled=false; btn.textContent='Simpan'; },1200); }
+    }catch(err){ btn.disabled=false; alert('Gagal simpan: '+errTxt(err)); }
+  });
+}
+function start(name){
+  who=name; fs=fs||firebase.firestore(); if(!day) day=cday(Date.now());
+  if(unsubB) return;
+  const fail=err=>boxes.forEach(b=>{ const el=b.querySelector('.cl-body'); if(el) el.innerHTML=`<div class="err">Tidak dapat membaca closing: ${E(errTxt(err))}</div>`; });
+  unsubB=fs.collection('bahan').onSnapshot(s=>{ s.docChanges().forEach(c=>c.type==='removed'?bahan.delete(c.doc.id):bahan.set(c.doc.id,{id:c.doc.id,...c.doc.data()})); okB=true; renderAll(); },fail);
+  unsubC=fs.collection('closing').orderBy('date','desc').limit(60).onSnapshot(s=>{ s.docChanges().forEach(c=>c.type==='removed'?closings.delete(c.doc.id):closings.set(c.doc.id,c.doc.data())); renderAll(); },fail);
+}
+function stop(){ if(unsubB){ unsubB(); unsubB=null; } if(unsubC){ unsubC(); unsubC=null; } bahan.clear(); closings.clear(); okB=false; }
+
+/* Admin: tab Closing */
+let ownerReady=false;
+window.addEventListener('alfaz:owner',()=>{
+  if(ownerReady) return; ownerReady=true;
+  const nav=$('#nav'); if(nav&&!nav.querySelector('[data-t="closing"]')){ const b=document.createElement('button'); b.dataset.t='closing'; b.textContent='Closing'; nav.querySelector('[data-t="set"]').before(b); }
+  const sec=document.createElement('section'); sec.id='t-closing'; sec.className='hide'; sec.innerHTML='<div class="card" id="closeBoxO"></div>';
+  $('main').appendChild(sec); attach($('#closeBoxO'));
+  start('Admin');
+  if(location.hash==='#closing'){ const b=$('#nav [data-t="closing"]'); b&&b.click(); }
+});
+/* Manager: kad dalam portal staff (selepas senarai barang) */
+window.addEventListener('alfaz:staff',e=>{
+  const me=e.detail||{}, old=$('#closeBoxM');
+  if(!me.manager){ if(old){ boxes.delete(old); old.remove(); stop(); } return; }
+  if(old&&document.body.contains(old)) return;
+  const host=$('#shopBoxM')||document.querySelector('#gate .card'); if(!host) return;
+  const c=document.createElement('div'); c.className='card'; c.id='closeBoxM';
+  setTimeout(()=>{ (($('#shopBoxM'))||host).after(c); attach(c); start(me.name||'Manager'); });
+});
+})();

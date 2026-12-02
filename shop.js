@@ -151,6 +151,7 @@ function listHTML(){
       ${done.length>10?`<button type="button" class="btn sm" data-more="1" style="margin-top:8px">${showAllDone?'Tunjuk 10 terkini':'Lihat semua ('+done.length+')'}</button>`:''}`:''}
     ${ck.length?`<div class="sh-sec" style="margin-top:22px"><span>SENARAI BARANG KEDAI</span></div><div class="sh-hint">Tekan nama barang untuk naik ke Perlu dibeli.</div>${ck.map(cat).join('')}`:''}`;
 }
+window.alfazShops=()=>kList().map(k=>k.name);
 const kList=()=>[...kedai.values()].sort((a,b)=>(a.ord||0)-(b.ord||0)||String(a.name).localeCompare(b.name,'ms'));
 const kFind=n=>kList().find(k=>k.name.toLowerCase()===String(n).trim().toLowerCase());
 const kId=n=>'k_'+[...String(n).trim().toLowerCase()].map(c=>c.charCodeAt(0).toString(36)).join('').slice(0,120);
