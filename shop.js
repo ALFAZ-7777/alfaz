@@ -113,8 +113,15 @@ function boxHTML(){
   return `<div class="sh-head"><h2>🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode?'':'<div class="row"><button type="button" class="btn pri" data-add="1">+ Tambah barang</button><button type="button" class="btn" data-paste="1">📋 Tampal senarai</button></div>'}</div>
     ${showForm?formHTML():''}${pasteMode?pasteHTML():''}<div class="sh-body">${listHTML()}</div>`;
 }
-function renderAll(){
-  boxes.forEach(b=>{ const keep=b.querySelector('[data-form],[data-pt]'); if(keep&&b.contains(document.activeElement)||pasteMode&&keep){ const body=b.querySelector('.sh-body'); if(body) body.innerHTML=listHTML(); } else b.innerHTML=boxHTML(); });
+// full=true: lukis semula semua (tutup borang). Jika tidak: kekalkan borang yang sedang diisi, kemas kini bilangan & senarai sahaja.
+function renderAll(full){
+  const n=[...items.values()].filter(x=>!x.done).length;
+  boxes.forEach(b=>{
+    const keep=!full&&b.querySelector('[data-form],[data-pt]');
+    if(keep){ const body=b.querySelector('.sh-body'); if(body) body.innerHTML=listHTML();
+      const h=b.querySelector('.sh-head h2'); if(h) h.innerHTML=`🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}`; }
+    else b.innerHTML=boxHTML();
+  });
   dashCard();
 }
 function attach(box){
@@ -122,17 +129,17 @@ function attach(box){
   box.addEventListener('click',async e=>{
     const t=e.target.closest('button'); if(!t) return;
     if(t.dataset.add){ showForm=true; editing=null; box.innerHTML=boxHTML(); box.querySelector('input[name=name]').focus(); return; }
-    if(t.dataset.cancel){ showForm=false; editing=null; renderAll(); return; }
+    if(t.dataset.cancel){ showForm=false; editing=null; renderAll(true); return; }
     if(t.dataset.ed){ showForm=true; editing=t.dataset.ed; box.innerHTML=boxHTML(); box.querySelector('input[name=name]').focus(); return; }
     if(t.dataset.more){ showAllDone=!showAllDone; renderAll(); return; }
     if(t.dataset.paste){ pasteMode=true; showForm=false; box.innerHTML=boxHTML(); box.querySelector('[data-pt]').focus(); return; }
-    if(t.dataset.pcancel){ pasteMode=false; box.innerHTML=boxHTML(); return; }
+    if(t.dataset.pcancel){ pasteMode=false; renderAll(true); return; }
     if(t.dataset.padd){
       const L=parsePaste(box.querySelector('[data-pt]').value); if(!L.length) return;
       t.disabled=true; t.textContent='Menambah…';
       try{ const now=Date.now();
         for(let i=0;i<L.length;i+=400){ const b=fs.batch(); L.slice(i,i+400).forEach((x,j)=>b.set(fs.collection('shop').doc(),{...x,note:'',urgent:false,done:false,by:who,at:now+i+j,doneBy:'',doneAt:0})); await b.commit(); }
-        pasteMode=false; box.innerHTML=boxHTML();
+        pasteMode=false; renderAll(true);
       }catch(err){ t.disabled=false; t.textContent='Tambah'; alert('Gagal: '+(err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase.':err.message)); }
       return;
     }
@@ -159,7 +166,7 @@ function attach(box){
     try{
       if(editing) await fs.doc('shop/'+editing).update(data);
       else await fs.collection('shop').add({...data,done:false,by:who,at:Date.now(),doneBy:'',doneAt:0});
-      showForm=!!0; editing=null; renderAll();
+      showForm=false; editing=null; renderAll(true);
     }catch(err){ btn.disabled=false; alert('Gagal simpan: '+(err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase.':err.message)); }
   });
 }
