@@ -16,13 +16,14 @@ css.textContent=`
 .sh-it{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
 .sh-it:first-child{border-top:0}
 .sh-ck{width:30px;height:30px;border-radius:8px;border:2px solid var(--line);background:none;display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;cursor:pointer;grid-row:span 2}
+.sh-it.one .sh-ck,.sh-it.one .sh-tools{grid-row:auto}
 .sh-it.done .sh-ck{background:var(--ok);border-color:var(--ok)}
 .sh-it.done .sh-nm{text-decoration:line-through;color:var(--muted)}
 .sh-nm{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .sh-q{font-weight:600;color:var(--pri);white-space:nowrap;font-variant-numeric:tabular-nums}
 .sh-sub{grid-column:2/4;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center}
 .sh-sub .tag{font-size:11px;padding:1px 7px}
-.sh-tools{grid-column:3;grid-row:1/3;display:flex;gap:2px}
+.sh-tools{grid-column:3;grid-row:1/3;align-self:center;display:flex;gap:2px}
 .sh-tools button{border:0;background:none;color:var(--muted);font-size:16px;padding:6px;cursor:pointer;border-radius:8px}
 .sh-tools button:hover{background:var(--bg)}
 .sh-form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
@@ -43,6 +44,22 @@ css.textContent=`
 .sh-kf{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .sh-kf>div{flex:1 1 180px}
 .sh-kf .row{flex-basis:100%}
+.sh-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.sh-btns .btn{padding:10px 6px;font-size:14px;white-space:nowrap}
+.sh-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);margin-bottom:12px}
+.sh-card .sh-list{border:0;border-radius:0}
+.sh-card .sh-shop{margin:0;padding:9px 8px 9px 12px;background:var(--bg);border-bottom:1px solid var(--line);align-items:center;font-size:14px}
+.sh-card .sh-shop>span:first-child{display:flex;align-items:center;gap:8px;min-width:0}
+.sh-cnt{background:var(--card);border:1px solid var(--line);border-radius:999px;font-size:12px;padding:0 8px;color:var(--muted);font-weight:600}
+.sh-card .sh-none{border:0;border-radius:0;padding:10px 12px;font-size:13px}
+.sh-card .sh-qa{margin:0;border-top:1px solid var(--line);padding:6px 8px;gap:6px}
+.sh-card .sh-qa input{border:0;background:none;padding:8px 4px;font-size:14px;box-shadow:none}
+.sh-card .sh-qa input:focus{outline:none}
+.sh-card .sh-qa:focus-within{background:var(--bg)}
+.sh-card .sh-qa .btn{width:36px;height:36px;padding:0;border-radius:10px;font-size:20px;line-height:1}
+.sh-card .sh-it{padding:8px 8px 8px 12px}
+.sh-card .sh-ck{width:26px;height:26px;font-size:16px}
+.sh-card .sh-tools button{padding:4px 6px;font-size:15px}
 .sh-empty{color:var(--muted);text-align:center;padding:18px;font-size:14px}`;
 document.head.appendChild(css);
 
@@ -85,18 +102,22 @@ function listHTML(){
   const todo=all.filter(x=>!isDone(x));
   const done=all.filter(isDone).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   const doneShown=showAllDone?done:done.slice(0,10);
-  const it=x=>{const dn=isDone(x); return `<div class="sh-it ${dn?'done':''}">
+  const it=x=>{const dn=isDone(x);
+    // baris kecil hanya bila ada maklumat berguna (siapa tambah hanya jika orang lain)
+    const sub=(x.daily?'<span class="tag pri">🔁 Harian</span>':'')+(x.urgent&&!dn?'<span class="tag bad">⚡ Segera</span>':'')+(x.note?`<span>“${E(x.note)}”</span>`:'')+(dn&&x.shop?`<span>🏪 ${E(x.shop)}</span>`:'')
+      +(dn?`<span>dibeli ${E(x.doneBy||'')} ${fmtT(x.doneAt)}</span>`:(!x.daily&&x.by&&x.by!==who?`<span>oleh ${E(x.by)}, ${fmtT(x.at)}</span>`:''));
+    return `<div class="sh-it ${dn?'done':''}${sub?'':' one'}">
       <button type="button" class="sh-ck" data-tg="${x.id}" aria-label="${dn?'Tandakan belum dibeli':'Tandakan dah dibeli'}">${dn?'✓':''}</button>
       <div class="sh-nm">${E(x.name)}</div>
       <div class="sh-tools"><span class="sh-q">${E(qtyTxt(x))}</span>${dn?'':`<button type="button" data-ed="${x.id}" aria-label="Edit">✎</button>`}<button type="button" data-rm="${x.id}" aria-label="Padam">✕</button></div>
-      <div class="sh-sub">${x.daily?'<span class="tag pri">🔁 Harian</span>':''}${x.urgent&&!dn?'<span class="tag bad">⚡ Segera</span>':''}${x.note?`<span>“${E(x.note)}”</span>`:''}${dn&&x.shop?`<span>🏪 ${E(x.shop)}</span>`:''}<span>${dn?'dibeli '+E(x.doneBy||'')+' '+fmtT(x.doneAt):x.daily?'':'· '+E(x.by||'')+', '+fmtT(x.at)}</span></div></div>`;};
+      ${sub?`<div class="sh-sub">${sub}</div>`:''}</div>`;};
   const G={}; todo.forEach(x=>{const k=(x.shop||'').trim(); (G[k]=G[k]||[]).push(x);});
   const saved=kList(), sk=saved.map(k=>k.name);
   saved.forEach(k=>{ if(!G[k.name]) G[k.name]=[]; });
   const keys=[...sk,...Object.keys(G).filter(k=>!sk.includes(k)).sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b,'ms'))];
-  const grp=k=>{ const kd=saved.find(x=>x.name===k); return `<div class="sh-shop"><span>${k?'🏪 '+E(k):'Tiada kedai'}</span><span>${G[k].length}${kd?`<button type="button" class="sh-ked" data-ked="${kd.id}" aria-label="Edit kedai ${E(k)}">✎</button>`:''}</span></div>
+  const grp=k=>{ const kd=saved.find(x=>x.name===k); return `<div class="sh-card"><div class="sh-shop"><span>${k?'🏪 '+E(k):'📦 Tiada kedai'}${G[k].length?`<span class="sh-cnt">${G[k].length}</span>`:''}</span><span>${kd?`<button type="button" class="sh-ked" data-ked="${kd.id}" aria-label="Edit kedai ${E(k)}">✎</button>`:''}</span></div>
     ${G[k].length?`<div class="sh-list">${G[k].sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(a.at||0)-(b.at||0)).map(it).join('')}</div>`:`<div class="sh-none">${all.some(x=>(x.shop||'')===k)?'Semua dah dibeli 👍':'Tiada barang perlu dibeli'}</div>`}
-    ${k?`<form class="sh-qa" data-qa="${E(k)}"><input maxlength="100" placeholder="+ Tambah barang di ${E(k)}…" aria-label="Tambah barang di ${E(k)}" enterkeyhint="done"><button class="btn sm">Tambah</button></form>`:''}`; };
+    ${k?`<form class="sh-qa" data-qa="${E(k)}"><input maxlength="100" placeholder="Tambah barang…" aria-label="Tambah barang di ${E(k)}" enterkeyhint="done"><button class="btn sm pri" aria-label="Tambah">+</button></form>`:''}</div>`; };
   return `<div class="sh-sec"><span>PERLU DIBELI HARI INI (${todo.length})</span></div>
     ${keys.length?keys.map(grp).join(''):'<div class="sh-empty">Tiada barang perlu dibeli. 👍</div>'}
     ${done.length?`<div class="sh-sec"><span>DAH DIBELI HARI INI (${done.length})</span>${done.some(x=>!x.daily)?'<button type="button" class="btn sm" data-clear="1">Kosongkan</button>':''}</div><div class="sh-list">${doneShown.map(it).join('')}</div>
@@ -164,7 +185,7 @@ function formHTML(){
 }
 function boxHTML(){
   const n=[...items.values()].filter(x=>!isDone(x)).length;
-  return `<div class="sh-head"><h2>🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode||kForm?'':'<div class="row"><button type="button" class="btn pri" data-add="1">+ Tambah barang</button><button type="button" class="btn" data-paste="1">📋 Tampal senarai</button><button type="button" class="btn" data-kadd="1">🏪 + Kedai</button></div>'}</div>
+  return `<div class="sh-head"><h2>🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode||kForm?'':'<div class="sh-btns"><button type="button" class="btn pri" data-add="1">+ Barang</button><button type="button" class="btn" data-paste="1">📋 Tampal</button><button type="button" class="btn" data-kadd="1">🏪 + Kedai</button></div>'}</div>
     ${kForm?kFormHTML():''}${showForm?formHTML():''}${pasteMode?pasteHTML():''}<div class="sh-body">${listHTML()}</div>`;
 }
 // full=true: lukis semula semua (tutup borang). Jika tidak: kekalkan borang yang sedang diisi, kemas kini bilangan & senarai sahaja.
