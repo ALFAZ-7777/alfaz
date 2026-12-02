@@ -33,6 +33,9 @@ css.textContent=`
 .sh-shop span:last-child{color:var(--muted);font-weight:400}
 .sh-paste textarea{width:100%;min-height:200px;font:14px/1.5 system-ui,sans-serif}
 .sh-prev{font-size:13px;color:var(--muted);margin:8px 0}
+.sh-qa{display:flex;gap:6px;margin:6px 0 2px}
+.sh-qa input{flex:1;min-width:0;padding:8px 12px;font-size:14px}
+.sh-qa .btn{padding:8px 14px}
 .sh-empty{color:var(--muted);text-align:center;padding:18px;font-size:14px}`;
 document.head.appendChild(css);
 
@@ -71,7 +74,8 @@ function listHTML(){
   const G={}; todo.forEach(x=>{const k=(x.shop||'').trim(); (G[k]=G[k]||[]).push(x);});
   const keys=Object.keys(G).sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b,'ms'));
   const grp=k=>`<div class="sh-shop"><span>${k?'🏪 '+E(k):'Tiada kedai'}</span><span>${G[k].length}</span></div>
-    <div class="sh-list">${G[k].sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(a.at||0)-(b.at||0)).map(it).join('')}</div>`;
+    <div class="sh-list">${G[k].sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(a.at||0)-(b.at||0)).map(it).join('')}</div>
+    ${k?`<form class="sh-qa" data-qa="${E(k)}"><input maxlength="100" placeholder="+ Tambah barang di ${E(k)}…" aria-label="Tambah barang di ${E(k)}" enterkeyhint="done"><button class="btn sm">Tambah</button></form>`:''}`;
   return `<div class="sh-sec"><span>PERLU DIBELI HARI INI (${todo.length})</span></div>
     ${todo.length?keys.map(grp).join(''):'<div class="sh-empty">Tiada barang perlu dibeli. 👍</div>'}
     ${done.length?`<div class="sh-sec"><span>DAH DIBELI HARI INI (${done.length})</span>${done.some(x=>!x.daily)?'<button type="button" class="btn sm" data-clear="1">Kosongkan</button>':''}</div><div class="sh-list">${doneShown.map(it).join('')}</div>
@@ -79,18 +83,19 @@ function listHTML(){
 }
 const shopsDL=()=>`<datalist id="shShops">${[...new Set([...items.values()].map(x=>x.shop).filter(Boolean))].sort().map(k=>`<option value="${E(k)}">`).join('')}</datalist>`;
 /* Tampal senarai: blok dipisah baris kosong; baris pertama blok = kedai */
+function parseLine(line){
+  let name=line, qty=0, unit='';
+  const m=line.match(/^(.*?)\s+[x×]?\s*(\d+(?:[.,]\d+)?)\s*([a-zA-Z]{1,10})?$/);
+  if(m&&m[1].trim()){ name=m[1].trim(); qty=+m[2].replace(',','.'); unit=(m[3]||'').toLowerCase(); }
+  return {name:name.slice(0,80),qty,unit};
+}
 function parsePaste(t){
   const blocks=String(t).replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(l=>l.replace(/^[\s\-•*·▪◦]+|^\d+[.)]\s+/,'').trim()).filter(Boolean)).filter(b=>b.length);
   const out=[];
   blocks.forEach(b=>{
     let shop='', rest=b;
     if(b.length>1||/:$/.test(b[0])){ shop=b[0].replace(/:$/,'').trim(); rest=b.slice(1); }
-    rest.forEach(line=>{
-      let name=line, qty=0, unit='';
-      const m=line.match(/^(.*?)\s+[x×]?\s*(\d+(?:[.,]\d+)?)\s*([a-zA-Z]{1,10})?$/);
-      if(m&&m[1].trim()){ name=m[1].trim(); qty=+m[2].replace(',','.'); unit=(m[3]||'').toLowerCase(); }
-      out.push({name:name.slice(0,80),qty,unit,shop:shop.slice(0,40)});
-    });
+    rest.forEach(line=>out.push({...parseLine(line),shop:shop.slice(0,40)}));
   });
   return out;
 }
@@ -125,10 +130,14 @@ function boxHTML(){
 function renderAll(full){
   const n=[...items.values()].filter(x=>!isDone(x)).length;
   boxes.forEach(b=>{
+    // simpan teks & fokus kotak "Tambah barang di kedai" semasa senarai dikemas kini
+    const qa={}; let foc=null;
+    b.querySelectorAll('[data-qa]').forEach(f=>{ const i=f.querySelector('input'); if(i.value) qa[f.dataset.qa]=i.value; if(document.activeElement===i) foc=f.dataset.qa; });
     const keep=!full&&b.querySelector('[data-form],[data-pt]');
     if(keep){ const body=b.querySelector('.sh-body'); if(body) body.innerHTML=listHTML();
       const h=b.querySelector('.sh-head h2'); if(h) h.innerHTML=`🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}`; }
     else b.innerHTML=boxHTML();
+    b.querySelectorAll('[data-qa]').forEach(f=>{ const i=f.querySelector('input'), k=f.dataset.qa; if(qa[k]) i.value=qa[k]; if(foc===k) i.focus(); });
   });
   dashCard();
 }
@@ -166,6 +175,13 @@ function attach(box){
     btn.disabled=!L.length; btn.textContent=L.length?`Tambah ${L.length} barang`:'Tambah';
   });
   box.addEventListener('submit',async e=>{
+    if(e.target.dataset.qa!==undefined){ e.preventDefault();
+      const f=e.target, i=f.querySelector('input'), v=i.value.trim(); if(!v) return;
+      const x=parseLine(v); if(!x.name) return;
+      i.value=''; i.focus();
+      try{ await fs.collection('shop').add({...x,shop:f.dataset.qa,note:'',urgent:false,daily:false,done:false,by:who,at:Date.now(),doneBy:'',doneAt:0}); }
+      catch(err){ i.value=v; alert('Gagal: '+(err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase.':err.message)); }
+      return; }
     if(!e.target.dataset.form) return; e.preventDefault();
     const f=Object.fromEntries(new FormData(e.target)), name=f.name.trim();
     if(!name) return;
