@@ -76,7 +76,7 @@ css.textContent=`
 .sh-empty{color:var(--muted);text-align:center;padding:18px;font-size:14px}`;
 document.head.appendChild(css);
 
-const UNITS=['unit','kg','g','liter','botol','tin','beg','kotak','pek','tong','ikat','biji','dozen','papan'];
+const UNITS=['unit','kg','g','pek','bekas','liter','botol','tin','beg','kotak','tray','tong','ikat','biji','dozen','papan'];
 let kedai=new Map(), unsubK=null, kForm=null, kSeen=false, iSeen=false; // kForm: 'new' atau id kedai
 let fs=null, items=new Map(), unsub=null, who='', boxes=new Set(), editing=null, showForm=false, showAllDone=false;
 const fmtT=ms=>{ if(!ms) return ''; const d=new Date(ms), n=new Date(); const same=d.toDateString()===n.toDateString();

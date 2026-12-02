@@ -82,18 +82,21 @@ function sumHTML(){
   L.forEach(b=>{ const v=num(c[b.id]); if(v==null){ blank++; return; } const s=status(b,v); if(s.k!=='ok'){ n++; if(s.k==='out') out++; } });
   return (n?`<b>${n} bahan perlu ditambah</b>${out?` (${out} habis)`:''}`:(blank===L.length?'Isi baki setiap bahan.':'<b>✓ Semua bahan cukup</b>'))+(blank&&blank<L.length?` · ${blank} belum diisi`:'');
 }
+const UNITS=['kg','g','pek','bekas','botol','tin','beg','kotak','tray','liter','biji','papan','tong','ikat','unit'];
+// Unit: pilih dari senarai (boleh tukar bila-bila, cth. kg → pek, botol → bekas) atau taip sendiri
+const unitOpts=cur=>{ const L=[...UNITS]; if(cur&&!L.includes(cur)) L.unshift(cur);
+  return `<option value="">– pilih –</option>${L.map(u=>`<option value="${E(u)}" ${u===cur?'selected':''}>${E(u)}</option>`).join('')}<option value="__lain">Lain-lain…</option>`; };
 function editHTML(){
   const L=bList(), shops=[...new Set([...(window.alfazShops?window.alfazShops():[]),...L.map(b=>b.shop).filter(Boolean)])].sort();
   const row=(b,i)=>`<form class="cl-ed" data-bf="${b?b.id:'new'}">
     <div class="full"><label>Nama bahan</label><input name="name" required maxlength="60" value="${E(b?.name||'')}" placeholder="cth: Sos cili"></div>
-    <div><label>Unit</label><input name="unit" maxlength="20" list="clUnits" value="${E(b?.unit||'')}" placeholder="kg / botol"></div>
+    <div><label>Unit</label><select name="unit" data-unit="1">${unitOpts(b?.unit)}</select></div>
     <div><label>Minimum</label><input name="min" type="number" inputmode="decimal" min="0" step="any" value="${b?.min??''}" placeholder="0"></div>
     <div><label>Sasaran</label><input name="target" type="number" inputmode="decimal" min="0" step="any" value="${b?.target??''}" placeholder="0"></div>
     <div class="full"><label>Kedai (untuk senarai barang)</label><input name="shop" maxlength="40" list="clShops" value="${E(b?.shop||'')}" placeholder="cth: KY"></div>
     <div class="row">${b?`<button type="button" class="btn" data-bup="${b.id}" ${i===0?'disabled':''} aria-label="Naik">⬆</button><button type="button" class="btn bad" data-bdel="${b.id}">Padam</button>`:''}<button class="btn pri">${b?'Simpan':'+ Tambah'}</button></div></form>`;
   return `<div class="cl-note">Minimum: kurang dari ini perlu ditambah. Sasaran: jumlah yang patut ada (sistem kira berapa perlu dibeli).</div>
     ${row(null,-1)}${L.map(row).join('')}
-    <datalist id="clUnits">${['kg','g','botol','tin','pek','beg','kotak','liter','biji','papan','tong','unit'].map(u=>`<option value="${u}">`).join('')}</datalist>
     <datalist id="clShops">${shops.map(s=>`<option value="${E(s)}">`).join('')}</datalist>
     <button type="button" class="btn" data-mode="count" style="width:100%;margin-top:4px">✓ Siap — kembali ke closing</button>`;
 }
@@ -151,6 +154,12 @@ function attach(box){
     const v=e.target.value||cday(Date.now());
     if(dirty&&!confirm('Ada baki yang belum disimpan. Tukar tarikh dan buang perubahan?')){ e.target.value=day; return; }
     day=v; draft={}; dirty=false; renderAll(true);
+  });
+  box.addEventListener('change',e=>{
+    const sel=e.target; if(!sel.dataset.unit||sel.value!=='__lain') return;
+    const v=(prompt('Unit baru (cth: bekas, tray, pek kecil):')||'').trim().slice(0,20);
+    if(!v){ sel.value=''; return; }
+    const o=document.createElement('option'); o.value=v; o.textContent=v; sel.insertBefore(o,sel.options[1]); sel.value=v;
   });
   box.addEventListener('keydown',e=>{ // Enter: terus ke bahan seterusnya
     if(e.key!=='Enter'||!e.target.dataset.cnt) return; e.preventDefault();
