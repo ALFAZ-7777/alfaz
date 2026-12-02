@@ -81,8 +81,8 @@ let kedai=new Map(), unsubK=null, kForm=null, kSeen=false, iSeen=false; // kForm
 let fs=null, items=new Map(), unsub=null, who='', boxes=new Set(), editing=null, showForm=false, showAllDone=false;
 const fmtT=ms=>{ if(!ms) return ''; const d=new Date(ms), n=new Date(); const same=d.toDateString()===n.toDateString();
   return same?d.toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit',hour12:false}):String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); };
-// Hari perniagaan bermula 10:30 pagi (MYT): belian sebelum 10:30 pagi dikira untuk hari sebelumnya
-const bday=ms=>new Date((+ms||0)+(8-10.5)*3600e3).toISOString().slice(0,10);
+// Senarai diperbaharui setiap hari pukul 4:00 petang (MYT): belian sebelum 4 petang dikira untuk hari sebelumnya
+const bday=ms=>new Date((+ms||0)+(8-16)*3600e3).toISOString().slice(0,10);
 // Barang harian (🔁) kembali "perlu dibeli" setiap hari baru — tanpa perlu tulis ke pangkalan data
 // Dah dibeli = ditanda pada hari perniagaan ini sahaja (esok kembali ke senarai kedai / harian naik semula)
 const isDone=x=>!!x.done&&bday(x.doneAt)===bday(Date.now());
@@ -207,7 +207,7 @@ function formHTML(){
     <div><label>Unit</label><input name="unit" list="shUnits" maxlength="20" value="${E(x?.unit||'')}" placeholder="kg / beg / botol"></div>
     <div class="full"><label>Kedai</label><input name="shop" list="shShops" maxlength="40" value="${E(x?.shop||'')}" placeholder="cth: KY, Speedmart"></div>
     <div class="full"><label>Catatan</label><input name="note" maxlength="120" value="${E(x?.note||'')}" placeholder="cth: jenama, kedai"></div>
-    <label class="full" style="display:flex;align-items:center;gap:8px;margin:0;color:var(--text)"><input type="checkbox" name="daily" style="width:auto" ${x?.daily?'checked':''}> 🔁 Setiap hari (kembali ke senarai setiap hari pukul 10:30 pagi)</label>
+    <label class="full" style="display:flex;align-items:center;gap:8px;margin:0;color:var(--text)"><input type="checkbox" name="daily" style="width:auto" ${x?.daily?'checked':''}> 🔁 Setiap hari (kembali ke senarai setiap hari pukul 4 petang)</label>
     <label class="full" style="display:flex;align-items:center;gap:8px;margin:0;color:var(--text)"><input type="checkbox" name="urgent" style="width:auto" ${x?.urgent?'checked':''}> ⚡ Segera</label>
     <div class="row"><button class="btn pri">${x?'Simpan':'Tambah'}</button><button type="button" class="btn" data-cancel="1">Batal</button>${x?'<button type="button" class="btn bad" data-fdel="1" style="margin-left:auto">Padam barang</button>':''}</div>
   </form><datalist id="shUnits">${UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>${shopsDL()}`;
