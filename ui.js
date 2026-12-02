@@ -97,7 +97,7 @@ bn.innerHTML=[['dash','Utama','home'],['time','Jam','clock'],['leave','Cuti','le
 document.body.appendChild(bn);
 function syncNav(){
   const c=cur();
-  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set','shop'].includes(c))));
+  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set','shop','cash'].includes(c))));
 }
 bn.onclick=e=>{const b=e.target.closest('button'); if(!b) return; if(b.dataset.b==='more') return openMenu(); go(b.dataset.b); syncNav();};
 nav.addEventListener('click',()=>setTimeout(syncNav));
@@ -114,6 +114,7 @@ function openMenu(){
   <button type="button" data-g="cal">${svg('cal')}Kalender</button>
   <button type="button" data-g="emp">${svg('users')}Pekerja &amp; akaun staff</button>
   ${nav.querySelector('[data-t="shop"]')?`<button type="button" data-g="shop">${svg('cart')}Senarai barang</button>`:''}
+  ${nav.querySelector('[data-t="cash"]')?`<button type="button" data-g="cash">${svg('money')}Kewangan</button>`:''}
   <button type="button" data-g="set">${svg('gear')}Tetapan</button><hr>
   <button type="button" data-a="save">${svg('save')}Simpan backup</button>
   <button type="button" data-a="load">${svg('load')}Muat backup</button><hr>

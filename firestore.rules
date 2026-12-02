@@ -21,6 +21,9 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80;
     }
 
+    // Kewangan (duit masuk & keluar): admin sahaja.
+    match /cash/{id} { allow read, write: if isOwner(); }
+
     match /config/owner {
       allow read: if true;
       allow create: if signedIn() && !exists(ownerDoc())
