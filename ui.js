@@ -266,7 +266,54 @@ document.addEventListener('click',e=>{
   actionSheet(emp(l.emp)?.name||'?',`${LTYPE[l.type]||''} · ${dmy(l.from)}${l.to!==l.from?'–'+dmy(l.to):''} · ${l.days} hari${l.reason?' · '+esc(l.reason):''}`,B);
 });
 wrap('renderLeave',o=>function(){ const r=o.apply(this,arguments); compactLeave(); return r; });
-wrap('renderDash',o=>function(){ const r=o.apply(this,arguments); compactDashLeave(); return r; });
+/* ---------- Utama padat ---------- */
+const css3=document.createElement('style');
+css3.textContent=`
+@media ${PHONE}{
+  #t-dash .grid#dashStats{display:block}
+  .db-hero{background:var(--brand,#0a5430);color:#fff;border-radius:14px;padding:16px;display:grid;gap:10px}
+  .db-hero .lbl{font-size:13px;opacity:.8}
+  .db-hero .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+  .db-hero .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-top:1px solid rgba(255,255,255,.2);padding-top:10px}
+  .db-hero .row3 b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+  .db-hero .row3 span{font-size:12px;opacity:.8}
+  .db-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .db-chip{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;cursor:pointer}
+  .db-chip b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+  .db-chip span{font-size:11px;color:var(--muted)}
+  .db-chip.warn b{color:var(--warn)}
+  .db-pay{display:grid;gap:12px}
+  .db-pay .top{display:flex;justify-content:space-between;font-size:14px;margin-bottom:5px}
+  .db-bar{height:8px;border-radius:99px;background:var(--bg);overflow:hidden}
+  .db-bar i{display:block;height:100%;background:var(--ok);border-radius:99px}
+  #t-dash .card h2{font-size:15px;margin-bottom:10px}
+}`;
+document.head.appendChild(css3);
+function compactDash(){
+  if(!isPhone()) return;
+  const m=$('#dashMonth').value, P=db.employees.map(e=>payroll(e.id,m)), sum=k=>P.reduce((a,p)=>a+p[k],0), td=today();
+  const tt=db.times.filter(t=>t.date===td), working=tt.filter(t=>t.punch&&!t.out).length;
+  const onLeave=db.leaves.filter(l=>l.status==='A'&&l.from<=td&&l.to>=td).length;
+  const pend=db.leaves.filter(l=>l.status==='P').length;
+  const ds=$('#dashStats');
+  if(ds) ds.innerHTML=`<div class="db-hero"><div><div class="lbl">Gaji bersih · ${esc(monthLabel(m))}</div><div class="big">${rm(sum('net'))}</div></div>
+    <div class="row3"><div><b>${rm(sum('gross'))}</b><span>Kasar</span></div><div><b>${HM(sum('hN')+sum('hOT'))}</b><span>Jumlah jam</span></div><div><b>${rm(sum('otPay'))}</b><span>OT · ${HM(sum('hOT'))}</span></div></div></div>
+    <div class="db-chips">
+      <div class="db-chip" data-go="emp"><b>${db.employees.length}</b><span>Pekerja</span></div>
+      <div class="db-chip" data-go="time"><b>${working}</b><span>Sedang kerja</span></div>
+      <div class="db-chip ${pend?'warn':''}" data-go="leave"><b>${pend}</b><span>Cuti menunggu</span></div>
+      <div class="db-chip" data-go="cal"><b>${onLeave}</b><span>Bercuti hari ini</span></div></div>`;
+  const dp=$('#dashPay');
+  if(dp&&db.employees.length&&typeof adjKey==='function'){
+    const H=db.employees.filter(e=>e.freq!=='monthly'), M=db.employees.filter(e=>e.freq==='monthly');
+    const row=(lbl,list,h)=>{const n=list.length, paid=list.filter(e=>db.paid[adjKey(e.id,m,h)]).length, pct=n?Math.round(paid/n*100):0;
+      return `<div data-go="pay"><div class="top"><span>${lbl}</span><b style="color:${paid===n?'var(--ok)':'var(--warn)'}">${paid}/${n} dibayar</b></div><div class="db-bar"><i style="width:${pct}%"></i></div></div>`;};
+    dp.innerHTML=`<div class="db-pay">${H.length?row('1–15 '+monthLabel(m).split(' ')[0],H,1)+row('16–'+lastDay(m)+' '+monthLabel(m).split(' ')[0],H,2):''}${M.length?row('Sebulan sekali',M,0):''}</div>`;
+  }
+  compactDashLeave();
+}
+document.addEventListener('click',e=>{const g=e.target.closest('#t-dash [data-go]'); if(g) go(g.dataset.go), syncNav();});
+wrap('renderDash',o=>function(){ const r=o.apply(this,arguments); compactDash(); return r; });
 
 /* ---------- Gaji padat ---------- */
 function compactPay(){
