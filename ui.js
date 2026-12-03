@@ -244,7 +244,7 @@ function leaveItems(list){
   return `<div class="tl-list">${list.map(l=>{const [st,c]=LSTAT[l.status]||['?','pri'];
     const wd=document.createElement('div'); wd.innerHTML=typeof leaveWarn==='function'?leaveWarn(l):''; const warn=wd.textContent.trim();
     return `<div class="tl-it" data-lv="${l.id}"><div class="tl-nm">${esc(emp(l.emp)?.name||'?')}</div><div><span class="tag ${c}">${st}</span></div>
-      <div class="tl-sub"><span>${LTYPE[l.type]||''}${l.converted?' (asal: '+(LTYPE[l.converted]||'')+')':''}</span><span>· ${dmy(l.from)}${l.to!==l.from?'–'+dmy(l.to):''}</span><span>· ${l.days} hari</span>${l.reason?`<span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">· ${esc(l.reason)}</span>`:''}${warn?`<span class="tag warn">${esc(warn)}</span>`:''}${l.remark?`<span style="flex-basis:100%">💬 ${esc(l.remark)}</span>`:''}</div></div>`;}).join('')}</div>`;
+      <div class="tl-sub"><span>${LTYPE[l.type]||''}${l.converted?' (asal: '+(LTYPE[l.converted]||'')+')':''}</span><span>· ${dmy(l.from)}${l.to!==l.from?'–'+dmy(l.to):''}</span><span>· ${l.days} hari</span>${l.reason?`<span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">· ${esc(l.reason)}</span>`:''}${warn?`<span class="tag warn">${esc(warn)}</span>`:''}${l.remark?`<span style="flex-basis:100%">💬 ${esc(l.remark)}</span>`:''}${l.decBy&&l.status!=='P'?`<span style="flex-basis:100%">${l.status==='A'?'Diluluskan':'Ditolak'} oleh ${esc(l.decBy)}</span>`:''}</div></div>`;}).join('')}</div>`;
 }
 function compactLeave(){
   if(!isPhone()) return;

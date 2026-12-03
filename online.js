@@ -265,12 +265,14 @@ window.appLogout=logout;
 /* =====================================================================
    PEMILIK: sistem penuh, data disegerakkan dengan Firestore
    ===================================================================== */
-let ready=false, got={}, lastState=null, lastPub=null;
+let ready=false, got={}, lastState=null, lastPub=null, lastMgr=null;
 const lastT=new Map(), lastL=new Map(), lastStaff=new Map(), rawT=new Map(), rawL=new Map();
 let syncEl;
 const stateObj=()=>({settings:db.settings,employees:db.employees,holidays:db.holidays,adj:db.adj,paid:db.paid});
 const pubObj=()=>({company:db.settings.company||'',restDay:+db.settings.restDay,holidays:db.holidays,punchBrk:+db.settings.punchBrk||0,
   geo:{on:!!db.settings.geoOn&&db.settings.geoLat!=null,lat:db.settings.geoLat,lng:db.settings.geoLng,radius:+db.settings.geoRadius||50,mode:db.settings.geoMode||'block'}});
+// Untuk manager urus cuti: nama & hak cuti sahaja (tiada gaji)
+const mgrObj=()=>({emps:Object.fromEntries(db.employees.map(e=>[e.id,{name:e.name,al:+e.al||0,sl:+e.sl||0,alFrom:e.alFrom||''}]))});
 function staffDocs(){
   const m=new Map();
   db.employees.filter(e=>e.uid&&e.access!==false).forEach(e=>m.set(e.uid,{empId:e.id,name:e.name,login:e.login||'',al:+e.al||0,sl:+e.sl||0,hours:+e.hours||8,alFrom:e.alFrom||'',manager:e.role==='manager'}));
@@ -296,6 +298,7 @@ save=function(){
   sd.forEach((v,uid)=>{const j=J(v); if(lastStaff.get(uid)!==j){ lastStaff.set(uid,j); ops.push(b=>b.set(fs.doc('staff/'+uid),v)); }});
   [...lastStaff.keys()].forEach(uid=>{ if(!sd.has(uid)){ lastStaff.delete(uid); ops.push(b=>b.delete(fs.doc('staff/'+uid))); }});
   const pj=J(pubObj()); if(pj!==lastPub){ lastPub=pj; const v=clean(pubObj()); ops.push(b=>b.set(fs.doc('pub/cal'),v)); }
+  const mj=J(mgrObj()); if(mj!==lastMgr){ lastMgr=mj; const v=clean(mgrObj()); ops.push(b=>b.set(fs.doc('mgr/staff'),v)); }
   if(!ops.length) return;
   setSync('Menyimpan…');
   const chunks=[]; for(let i=0;i<ops.length;i+=400) chunks.push(ops.slice(i,i+400));
@@ -651,7 +654,7 @@ function renderStaff(){
     <div class="stat"><div class="k">Cuti sakit</div><div class="v">${me.sl-u.SL} <span class="muted" style="font-size:14px;font-weight:400">/ ${me.sl} hari</span></div></div></div>`;
   const ls=L.sort((a,b)=>b.from.localeCompare(a.from));
   $('#stLeaves').innerHTML=ls.length?`<table><thead><tr><th>Tarikh</th><th>Jenis</th><th class="n">Hari</th><th>Status</th><th></th></tr></thead><tbody>${ls.map(l=>{const [s,c]=LSTAT[l.status]||['?','pri'];
-    return `<tr><td>${ddmm(l.from)}${l.to!==l.from?' – '+ddmm(l.to):''}</td><td>${LTYPE[l.type]||''}${l.converted?`<div style="font-size:12px;color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}</td><td class="n">${l.days}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div style="font-size:12px;color:var(--muted);white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}</td><td>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:''}</td></tr>`;}).join('')}</tbody></table>`
+    return `<tr><td>${ddmm(l.from)}${l.to!==l.from?' – '+ddmm(l.to):''}</td><td>${LTYPE[l.type]||''}${l.converted?`<div style="font-size:12px;color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}</td><td class="n">${l.days}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div style="font-size:12px;color:var(--muted);white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}${l.decBy&&l.status!=='P'?`<div style="font-size:12px;color:var(--muted)">oleh ${esc(l.decBy)}</div>`:''}</td><td>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:''}</td></tr>`;}).join('')}</tbody></table>`
     :'<div class="empty">Tiada permohonan.</div>';
   // jam tempoh semasa
   const mo=today.slice(0,7), h=+today.slice(8)<=15?1:2, [f,t]=periodRange(mo,h);

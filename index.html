@@ -150,7 +150,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Cuti sakit (hari/tahun)</label><input name="sl" type="number" min="0" value="14"></div>
       <div><label>Cuti tahunan dibenarkan mulai</label><input name="alFrom" type="date" title="Kosong = sudah layak"></div>
       <div><label>Bank &amp; no. akaun</label><input name="bank"></div>
-      <div><label>Peranan</label><select name="role"><option value="">Staff</option><option value="manager">Manager (senarai barang &amp; closing)</option></select></div>
+      <div><label>Peranan</label><select name="role"><option value="">Staff</option><option value="manager">Manager (barang, closing &amp; cuti)</option></select></div>
       <div><label>Kekerapan bayaran</label><select name="freq"><option value="half">Setiap 15 hari</option><option value="monthly">Sebulan sekali</option></select></div>
       <div><label>Caruman KWSP/PERKESO</label><select name="statutory"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
       <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="resetEmpForm()">Batal</button></div>
@@ -659,7 +659,7 @@ function askRemark(title,cur){return new Promise(res=>{
 const leaveSum=l=>`${emp(l.emp)?.name||'?'} · ${LTYPE[l.type]} · ${l.days} hari`;
 async function setLeave(id,st){const l=db.leaves.find(x=>x.id===id); if(!l) return;
   const r=await askRemark((st==='A'?'Luluskan cuti: ':'Tolak cuti: ')+leaveSum(l),l.remark); if(r===null) return;
-  l.status=st; l.remark=r; save(); render();}
+  l.status=st; l.remark=r; l.decBy='Admin'; l.decAt=Date.now(); save(); render();}
 function delLeave(id){if(!confirm('Padam permohonan ini?'))return; db.leaves=db.leaves.filter(l=>l.id!==id); save(); render();}
 // Layak cuti tahunan pada tarikh cuti?
 const alEligible=(e,from)=>!e||!e.alFrom||from>=e.alFrom;
@@ -672,10 +672,10 @@ function leaveWarn(l){
 }
 async function approveUnpaid(id){const l=db.leaves.find(x=>x.id===id); if(!l) return;
   const r=await askRemark('Lulus sebagai tanpa gaji: '+leaveSum(l),l.remark); if(r===null) return;
-  l.converted=l.type; l.type='UL'; l.status='A'; l.remark=r; save(); render();}
+  l.converted=l.type; l.type='UL'; l.status='A'; l.remark=r; l.decBy='Admin'; l.decAt=Date.now(); save(); render();}
 function leaveRow(l,actions=true){
   const [s,c]=LSTAT[l.status];
-  return `<tr><td>${esc(emp(l.emp)?.name||'?')}${leaveWarn(l)}</td><td>${LTYPE[l.type]}${l.converted?`<div class="muted" style="font-size:12px">asal: ${LTYPE[l.converted]||l.converted}</div>`:''}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div class="muted" style="font-size:12px;white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}</td>
+  return `<tr><td>${esc(emp(l.emp)?.name||'?')}${leaveWarn(l)}</td><td>${LTYPE[l.type]}${l.converted?`<div class="muted" style="font-size:12px">asal: ${LTYPE[l.converted]||l.converted}</div>`:''}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div class="muted" style="font-size:12px;white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}${l.decBy&&l.status!=='P'?`<div class="muted" style="font-size:12px">oleh ${esc(l.decBy)}</div>`:''}</td>
   <td>${actions?(l.status==='P'?(()=>{const al=l.type==='AL'||l.type==='EL', warn=al&&!!leaveWarn(l);
       const up=`<button class="btn sm ${warn?'ok':''}" onclick="approveUnpaid('${l.id}')">Lulus sebagai tanpa gaji</button> `, ok=`<button class="btn sm ok" onclick="setLeave('${l.id}','A')">Lulus</button> `;
       return (al?(warn?up+ok:ok+up):ok)+`<button class="btn sm bad" onclick="setLeave('${l.id}','R')">Tolak</button> `;})():'')+`<button class="btn sm" onclick="delLeave('${l.id}')">Padam</button>`:''}</td></tr>`;
@@ -997,6 +997,7 @@ setTimeout(function(){
 <script src="shop.js"></script>
 <script src="cash.js"></script>
 <script src="closing.js"></script>
+<script src="mleave.js"></script>
 <!-- /ONLINE -->
 </body>
 </html>

@@ -48,6 +48,12 @@ service cloud.firestore {
     // Kewangan (duit masuk & keluar): admin sahaja.
     match /cash/{id} { allow read, write: if isOwner(); }
 
+    // Nama & hak cuti staff untuk manager urus cuti (tiada maklumat gaji).
+    match /mgr/{doc} {
+      allow read: if isOwner() || isManager();
+      allow write: if isOwner();
+    }
+
     match /config/owner {
       allow read: if true;
       allow create: if signedIn() && !exists(ownerDoc())
@@ -106,6 +112,11 @@ service cloud.firestore {
     match /leaves/{id} {
       allow read, write: if isOwner();
       allow read: if isStaff() && resource.data.emp == myEmp();
+      allow read: if isManager();
+      allow update: if isManager() && resource.data.emp != myEmp() && resource.data.status == 'P'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'remark', 'type', 'converted', 'decBy', 'decAt'])
+        && request.resource.data.status in ['A', 'R']
+        && (request.resource.data.type == resource.data.type || request.resource.data.type == 'UL');
       allow create: if isStaff()
         && request.resource.data.keys().hasOnly(['emp', 'type', 'from', 'to', 'half', 'days', 'reason', 'status', 'applied', 'bySelf'])
         && request.resource.data.emp == myEmp()

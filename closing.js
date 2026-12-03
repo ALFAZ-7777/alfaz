@@ -222,7 +222,7 @@ function mgrNav(host){
   let n=$('#mgrNav'); if(n&&document.body.contains(n)) return;
   n=document.createElement('div'); n.id='mgrNav'; n.className='card';
   n.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px';
-  n.innerHTML='<button type="button" class="btn" data-j="shopBoxM">🛒 Senarai barang</button><button type="button" class="btn pri" data-j="closeBoxM">📦 Closing kedai</button>';
+  n.innerHTML='<button type="button" class="btn" data-j="shopBoxM" style="padding:10px 4px;min-width:0">🛒 Barang</button><button type="button" class="btn" data-j="closeBoxM" style="padding:10px 4px;min-width:0">📦 Closing</button>';
   n.onclick=e=>{ const b=e.target.closest('[data-j]'); const t=b&&document.getElementById(b.dataset.j); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); };
   const sb=$('#shopBoxM'); sb?sb.before(n):($('#closeBoxM')||host).before(n);
 }
