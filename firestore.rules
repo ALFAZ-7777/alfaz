@@ -114,8 +114,10 @@ service cloud.firestore {
       allow read: if isStaff() && resource.data.emp == myEmp();
       allow read: if isManager();
       allow update: if isManager() && resource.data.emp != myEmp() && resource.data.status == 'P'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'remark', 'type', 'converted', 'decBy', 'decAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'remark', 'type', 'converted', 'decBy', 'decAt', 'from', 'to', 'half', 'days', 'reqFrom', 'reqTo', 'reqDays', 'reqHalf'])
         && request.resource.data.status in ['A', 'R']
+        && request.resource.data.days is number && request.resource.data.days > 0 && request.resource.data.days <= resource.data.days
+        && request.resource.data.from >= resource.data.from && request.resource.data.to <= resource.data.to
         && (request.resource.data.type == resource.data.type || request.resource.data.type == 'UL');
       allow create: if isStaff()
         && request.resource.data.keys().hasOnly(['emp', 'type', 'from', 'to', 'half', 'days', 'reason', 'status', 'applied', 'bySelf'])

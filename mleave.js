@@ -41,6 +41,7 @@ function item(l,act){
     <div class="ml-sub"><span>${LT[l.type]||''}${l.converted?' (asal: '+(LT[l.converted]||'')+')':''}</span><span>· ${dm(l.from)}${l.to!==l.from?'–'+dm(l.to):''}</span><span>· ${l.days} hari</span>${l.reason?`<span>· “${E(l.reason)}”</span>`:''}</div>
     ${act&&e?`<div class="ml-sub"><span>Baki: Tahunan ${(+e.al||0)-u.AL}/${+e.al||0} · Sakit ${(+e.sl||0)-u.SL}/${+e.sl||0}</span></div>`:''}
     ${w?`<div class="ml-warn">${E(w)}</div>`:''}
+    ${window.partNote&&partNote(l)?`<div class="ml-warn">${E(partNote(l))}</div>`:''}
     ${l.remark?`<div class="ml-sub"><span>💬 ${E(l.remark)}</span></div>`:''}
     ${l.decBy&&l.status!=='P'?`<div class="ml-sub"><span>${l.status==='A'?'Diluluskan':'Ditolak'} oleh ${E(l.decBy)}</span></div>`:''}
     ${act?(own?'<div class="ml-sub" style="margin-top:6px"><span>Cuti anda sendiri — perlu diluluskan oleh admin.</span></div>'
@@ -60,19 +61,20 @@ function render(){
     ${done.length?`<div class="ml-list">${done.map(l=>item(l,false)).join('')}</div>`:'<div class="ml-empty">Tiada cuti bulan ini.</div>'}`;
 }
 // Tetingkap catatan (sama seperti admin)
-function askRemark(title){ return new Promise(res=>{
+function askRemark(title,appr){ return new Promise(res=>{
   const d=document.createElement('dialog'); d.style.cssText='max-width:420px;width:calc(100% - 32px);border:0;border-radius:16px;padding:18px;background:var(--card);color:var(--text)';
-  d.innerHTML=`<h3 style="margin-top:0">${E(title)}</h3><label for="mlTxt">Catatan untuk staff (pilihan)</label><textarea id="mlTxt" maxlength="200" rows="3" style="width:100%"></textarea>
+  d.innerHTML=`<h3 style="margin-top:0">${E(title)}</h3>${appr?apprHTML(appr):''}<label for="mlTxt">Catatan untuk staff (pilihan)</label><textarea id="mlTxt" maxlength="200" rows="3" style="width:100%"></textarea>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="mlOk">Sahkan</button><button class="btn" id="mlNo">Batal</button></div>`;
   document.body.appendChild(d); let done=false; const fin=v=>{ if(done) return; done=true; d.close(); d.remove(); res(v); };
-  d.addEventListener('close',()=>fin(null)); d.querySelector('#mlOk').onclick=()=>fin(d.querySelector('#mlTxt').value.trim()); d.querySelector('#mlNo').onclick=()=>fin(null);
-  d.showModal(); d.querySelector('#mlTxt').focus();
+  d.addEventListener('close',()=>fin(null)); d.querySelector('#mlOk').onclick=()=>{ const t=d.querySelector('#mlTxt').value.trim(); if(!appr) return fin(t); const a=apprRead(appr); if(a.err) return; fin({remark:t,...a}); }; d.querySelector('#mlNo').onclick=()=>fin(null);
+  d.showModal(); if(appr) apprWire(appr); else d.querySelector('#mlTxt').focus();
 });}
 async function decide(id,kind){
   const l=leaves.get(id); if(!l) return;
   const sum=`${nm(l.emp)} · ${LT[l.type]} · ${l.days} hari`;
-  const r=await askRemark((kind==='ok'?'Luluskan cuti: ':kind==='up'?'Lulus sebagai tanpa gaji: ':'Tolak cuti: ')+sum); if(r===null) return;
-  const p={status:kind==='no'?'R':'A',remark:r,decBy:me.name||'Manager',decAt:Date.now()};
+  const r=await askRemark((kind==='ok'?'Luluskan cuti: ':kind==='up'?'Lulus sebagai tanpa gaji: ':'Tolak cuti: ')+sum,kind==='no'?null:l); if(r===null) return;
+  const p={status:kind==='no'?'R':'A',remark:kind==='no'?r:r.remark,decBy:me.name||'Manager',decAt:Date.now()};
+  if(kind!=='no'){ const x={...l}; apprApply(x,r); ['from','to','half','days','reqFrom','reqTo','reqDays','reqHalf'].forEach(k=>{ if(x[k]!==undefined&&x[k]!==l[k]) p[k]=x[k]; }); }
   if(kind==='up'){ p.type='UL'; p.converted=l.type; }
   try{ await fs.doc('leaves/'+id).update(p); }catch(err){ alert('Gagal: '+errTxt(err)); }
 }

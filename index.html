@@ -646,20 +646,50 @@ function saveLeave(ev){
   save(); ev.target.reset(); render(); alert(`Permohonan ${days} hari dihantar.`);
 }
 // Catatan admin semasa lulus / tolak cuti (pilihan). Pulangkan teks, atau null jika dibatalkan.
-function askRemark(title,cur){return new Promise(res=>{
+/* Lulus sebahagian: pilih tarikh yang diluluskan (dalam julat yang dimohon) */
+const dmy2=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
+const leaveOrig=l=>({from:l.reqFrom||l.from,to:l.reqTo||l.to,days:l.reqDays??l.days,half:!!(l.reqHalf??(l.half&&l.half!=='0'))});
+function partNote(l){ if(l.reqDays==null) return ''; const o=leaveOrig(l);
+  if(o.days===l.days&&o.from===l.from&&o.to===l.to) return '';
+  return `Dimohon ${o.days} hari (${dmy2(o.from)}${o.to!==o.from?'–'+dmy2(o.to):''}), diluluskan ${l.days} hari`; }
+function apprHTML(l){ const o=leaveOrig(l), h=!!(l.half&&l.half!=='0');
+  return `<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px">
+    <div class="muted" style="font-size:13px;margin-bottom:6px">Dimohon: ${dmy2(o.from)}${o.to!==o.from?' – '+dmy2(o.to):''} (${o.days} hari)</div>
+    <label>Tarikh diluluskan</label><div class="row" style="gap:8px;flex-wrap:nowrap"><input type="date" id="apFrom" value="${l.from}" min="${o.from}" max="${o.to}" style="flex:1;min-width:0"><input type="date" id="apTo" value="${l.to}" min="${o.from}" max="${o.to}" style="flex:1;min-width:0"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--text)"><input type="checkbox" id="apHalf" style="width:auto" ${h?'checked':''}> Separuh hari</label>
+    <div id="apDays" style="font-weight:700;margin-top:6px"></div></div>`; }
+// Baca & semak tarikh dari tetingkap. Pulangkan null jika tidak sah.
+function apprRead(l){ const o=leaveOrig(l), g=id=>document.getElementById(id);
+  const half=g('apHalf').checked, from=g('apFrom').value, to=half?from:g('apTo').value;
+  if(!from||!to||from<o.from||to>o.to||to<from) return {err:`Tarikh mesti antara ${dmy2(o.from)} dan ${dmy2(o.to)}.`};
+  const days=leaveDays(from,to,half); if(!days) return {err:'Tiada hari bekerja dalam tarikh ini.'};
+  if(days>o.days) return {err:`Tidak boleh lebih dari ${o.days} hari yang dimohon.`};
+  return {from,to,half,days};
+}
+function apprWire(l){ const g=id=>document.getElementById(id), upd=()=>{ const r=apprRead(l); g('apTo').disabled=g('apHalf').checked; if(g('apHalf').checked) g('apTo').value=g('apFrom').value;
+    const o=leaveOrig(l); g('apDays').innerHTML=r.err?`<span style="color:var(--bad)">${esc(r.err)}</span>`:`= ${r.days} hari${r.days<o.days?` <span class="tag warn">sebahagian (${o.days} dimohon)</span>`:''}`; };
+  ['apFrom','apTo','apHalf'].forEach(id=>g(id).addEventListener('input',upd)); ['apFrom','apTo','apHalf'].forEach(id=>g(id).addEventListener('change',upd)); upd(); }
+// Simpan keputusan tarikh (rekod asal disimpan sekali sahaja)
+function apprApply(l,a){ const o=leaveOrig(l);
+  if(a.days!==o.days||a.from!==o.from||a.to!==o.to||a.half!==o.half){ if(l.reqDays==null){ l.reqFrom=o.from; l.reqTo=o.to; l.reqDays=o.days; l.reqHalf=o.half; } }
+  else { delete l.reqFrom; delete l.reqTo; delete l.reqDays; delete l.reqHalf; }
+  l.from=a.from; l.to=a.to; l.half=a.half; l.days=a.days; }
+function askRemark(title,cur,appr){return new Promise(res=>{
   const d=document.getElementById('dlg'), b=document.getElementById('dlgBody');
-  b.innerHTML=`<h2 style="margin-top:0">${esc(title)}</h2><label for="rmTxt">Catatan untuk staff (pilihan)</label>
+  b.innerHTML=`<h2 style="margin-top:0">${esc(title)}</h2>${appr?apprHTML(appr):''}<label for="rmTxt">Catatan untuk staff (pilihan)</label>
     <textarea id="rmTxt" maxlength="200" rows="3" style="width:100%;min-height:80px" placeholder="cth: Diluluskan, sila serah tugas kepada Siti">${esc(cur||'')}</textarea>
     <div class="row" style="margin-top:12px"><button class="btn pri" id="rmOk">Sahkan</button><button class="btn" id="rmNo">Batal</button></div>`;
   let done=false; const fin=v=>{ if(done) return; done=true; d.onclose=null; if(d.open) d.close(); res(v); };
-  d.onclose=()=>{ if(!d.open) fin(null); }; d.showModal(); document.getElementById('rmTxt').focus();
-  document.getElementById('rmOk').onclick=()=>fin(document.getElementById('rmTxt').value.trim());
+  d.onclose=()=>{ if(!d.open) fin(null); }; d.showModal(); if(appr) apprWire(appr); else document.getElementById('rmTxt').focus();
+  document.getElementById('rmOk').onclick=()=>{ const t=document.getElementById('rmTxt').value.trim();
+    if(!appr) return fin(t); const a=apprRead(appr); if(a.err) return; fin({remark:t,...a}); };
   document.getElementById('rmNo').onclick=()=>fin(null);
 });}
 const leaveSum=l=>`${emp(l.emp)?.name||'?'} · ${LTYPE[l.type]} · ${l.days} hari`;
 async function setLeave(id,st){const l=db.leaves.find(x=>x.id===id); if(!l) return;
-  const r=await askRemark((st==='A'?'Luluskan cuti: ':'Tolak cuti: ')+leaveSum(l),l.remark); if(r===null) return;
-  l.status=st; l.remark=r; l.decBy='Admin'; l.decAt=Date.now(); save(); render();}
+  const r=await askRemark((st==='A'?'Luluskan cuti: ':'Tolak cuti: ')+leaveSum(l),l.remark,st==='A'?l:null); if(r===null) return;
+  if(st==='A'){ apprApply(l,r); l.remark=r.remark; } else l.remark=r;
+  l.status=st; l.decBy='Admin'; l.decAt=Date.now(); save(); render();}
 function delLeave(id){if(!confirm('Padam permohonan ini?'))return; db.leaves=db.leaves.filter(l=>l.id!==id); save(); render();}
 // Layak cuti tahunan pada tarikh cuti?
 const alEligible=(e,from)=>!e||!e.alFrom||from>=e.alFrom;
@@ -671,11 +701,11 @@ function leaveWarn(l){
   return '';
 }
 async function approveUnpaid(id){const l=db.leaves.find(x=>x.id===id); if(!l) return;
-  const r=await askRemark('Lulus sebagai tanpa gaji: '+leaveSum(l),l.remark); if(r===null) return;
-  l.converted=l.type; l.type='UL'; l.status='A'; l.remark=r; l.decBy='Admin'; l.decAt=Date.now(); save(); render();}
+  const r=await askRemark('Lulus sebagai tanpa gaji: '+leaveSum(l),l.remark,l); if(r===null) return;
+  apprApply(l,r); l.converted=l.type; l.type='UL'; l.status='A'; l.remark=r.remark; l.decBy='Admin'; l.decAt=Date.now(); save(); render();}
 function leaveRow(l,actions=true){
   const [s,c]=LSTAT[l.status];
-  return `<tr><td>${esc(emp(l.emp)?.name||'?')}${leaveWarn(l)}</td><td>${LTYPE[l.type]}${l.converted?`<div class="muted" style="font-size:12px">asal: ${LTYPE[l.converted]||l.converted}</div>`:''}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div class="muted" style="font-size:12px;white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}${l.decBy&&l.status!=='P'?`<div class="muted" style="font-size:12px">oleh ${esc(l.decBy)}</div>`:''}</td>
+  return `<tr><td>${esc(emp(l.emp)?.name||'?')}${leaveWarn(l)}</td><td>${LTYPE[l.type]}${l.converted?`<div class="muted" style="font-size:12px">asal: ${LTYPE[l.converted]||l.converted}</div>`:''}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div class="muted" style="font-size:12px;white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}${l.decBy&&l.status!=='P'?`<div class="muted" style="font-size:12px">oleh ${esc(l.decBy)}</div>`:''}${partNote(l)?`<div style="font-size:12px;color:var(--warn);white-space:normal">${esc(partNote(l))}</div>`:''}</td>
   <td>${actions?(l.status==='P'?(()=>{const al=l.type==='AL'||l.type==='EL', warn=al&&!!leaveWarn(l);
       const up=`<button class="btn sm ${warn?'ok':''}" onclick="approveUnpaid('${l.id}')">Lulus sebagai tanpa gaji</button> `, ok=`<button class="btn sm ok" onclick="setLeave('${l.id}','A')">Lulus</button> `;
       return (al?(warn?up+ok:ok+up):ok)+`<button class="btn sm bad" onclick="setLeave('${l.id}','R')">Tolak</button> `;})():'')+`<button class="btn sm" onclick="delLeave('${l.id}')">Padam</button>`:''}</td></tr>`;
