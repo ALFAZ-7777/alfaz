@@ -11,6 +11,7 @@ const CAT_IN=['Jualan','Lain-lain'], CAT_OUT=['Bahan mentah','Gaji','Sewa','Util
 const METH={cash:'Tunai',bank:'Bank',qr:'QR / eWallet'};
 const HARI=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
 let fs=null, rows=new Map(), ready=false, month='', form=null; // form: {type, id?}
+window.alfazCashRows=()=>[...rows.values()];
 
 const css=document.createElement('style');
 css.textContent=`
@@ -84,7 +85,7 @@ function render(){
       return `<div class="ca-day"><span>${dmy(d)}</span><span>${di?'+'+RM(di):''}${di&&dout?' · ':''}${dout?'−'+RM(dout):''}</span></div><div class="ca-list">${L.map(r=>`<div class="ca-it ${r.type}">
         <div class="ca-ic">${r.type==='in'?'⬆':'⬇'}</div><div class="ca-nm">${E(r.cat)}</div><div class="ca-amt">${r.type==='in'?'+':'−'}${RM(r.amt)}</div>
         <div class="ca-tools">${r.auto?'':`<button type="button" data-caed="${r.id}" aria-label="Edit">✎</button><button type="button" data-carm="${r.id}" aria-label="Padam">✕</button>`}</div>
-        <div class="ca-sub"><span>${METH[r.method]||''}</span>${r.note?`<span>“${E(r.note)}”</span>`:''}${r.auto?'<span class="tag pri">Auto · dari tab Gaji</span>':''}</div></div>`).join('')}</div>`;}).join('')
+        <div class="ca-sub"><span>${METH[r.method]||''}</span>${r.note?`<span>“${E(r.note)}”</span>`:''}${r.auto?`<span class="tag pri">Auto · ${r.auto==='zakat'?'dari kiraan Zakat':'dari tab Gaji'}</span>`:''}</div></div>`).join('')}</div>`;}).join('')
       :'<div class="ca-empty">Tiada rekod untuk bulan ini. Tekan + Masuk atau − Keluar.</div>'}`;
   if(keepForm){ box.querySelector('.ca-body').innerHTML=body; return; }
   box.innerHTML=`<div class="ca-top"><h2>💰 Kewangan</h2><input type="month" id="caMonth" value="${month}" style="width:auto">
@@ -168,7 +169,7 @@ window.addEventListener('alfaz:owner',()=>{
   fs.collection('cash').onSnapshot(s=>{
     s.docChanges().forEach(c=>c.type==='removed'?rows.delete(c.doc.id):rows.set(c.doc.id,{id:c.doc.id,...c.doc.data()}));
     if(!ready){ ready=true; syncPay(); }
-    render();
+    render(); window.dispatchEvent(new Event('alfaz:cash'));
   },err=>{ const b=$('#cashBox'); if(b) b.innerHTML=`<h2>💰 Kewangan</h2><div class="err">Tidak dapat membaca rekod kewangan: ${E(err.code==='permission-denied'?'Tiada kebenaran — kemas kini peraturan Firebase (firestore.rules).':err.message)}</div>`; });
   const _save=window.save; window.save=function(){ const r=_save.apply(this,arguments); syncPay(); return r; };
   if(location.hash==='#cash'){ const b=$('#nav [data-t="cash"]'); b&&b.click(); }
