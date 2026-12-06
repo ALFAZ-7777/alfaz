@@ -44,8 +44,9 @@ css.textContent=`
 document.head.appendChild(css);
 
 let fs=null, who='', bahan=new Map(), closings=new Map(), unsubB=null, unsubC=null, boxes=new Set(), mode='count', day='', draft={}, dirty=false, okB=false;
-// Hari closing: closing selepas tengah malam (sebelum 6 pagi) dikira untuk hari sebelumnya
-const cday=ms=>new Date((+ms||0)+(8-6)*3600e3).toISOString().slice(0,10);
+// Hari closing bertukar pukul 9 malam (MYT): closing dari 9 malam hingga sebelum 9 malam esok dikira untuk tarikh mula (closing dibuat selepas 9 malam)
+const cday=ms=>new Date((+ms||0)+(8-21)*3600e3).toISOString().slice(0,10);
+let autoDay=''; // tarikh 'hari ini' yang dipilih automatik (bukan dipilih sendiri)
 const ddmm=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
 const HARI=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
 const dayName=d=>HARI[new Date(d+'T00:00').getDay()];
@@ -124,6 +125,7 @@ function refreshRow(b,id){
 async function saveClosing(){
   const counts={}; Object.entries(curCounts()).forEach(([k,v])=>{ const n=num(v); if(n!=null&&bahan.has(k)) counts[k]=n; });
   if(!Object.keys(counts).length){ alert('Isi baki sekurang-kurangnya satu bahan.'); return false; }
+  if(autoDay&&day===autoDay&&cday(Date.now())!==day){ day=autoDay=cday(Date.now()); } // borang dibuka sebelum 9 malam, disimpan selepasnya
   await fs.doc('closing/'+day).set({date:day,by:who,at:Date.now(),counts});
   draft={}; dirty=false; return true;
 }
@@ -153,7 +155,7 @@ function attach(box){
     if(!e.target.dataset.day) return;
     const v=e.target.value||cday(Date.now());
     if(dirty&&!confirm('Ada baki yang belum disimpan. Tukar tarikh dan buang perubahan?')){ e.target.value=day; return; }
-    day=v; draft={}; dirty=false; renderAll(true);
+    day=v; autoDay=v===cday(Date.now())?v:''; draft={}; dirty=false; renderAll(true);
   });
   box.addEventListener('change',e=>{
     const sel=e.target; if(!sel.dataset.unit||sel.value!=='__lain') return;
@@ -190,12 +192,14 @@ function attach(box){
   });
 }
 function start(name){
-  who=name; fs=fs||firebase.firestore(); if(!day) day=cday(Date.now());
+  who=name; fs=fs||firebase.firestore(); if(!day) day=autoDay=cday(Date.now());
   if(unsubB) return;
   const fail=err=>boxes.forEach(b=>{ const el=b.querySelector('.cl-body'); if(el) el.innerHTML=`<div class="err">Tidak dapat membaca closing: ${E(errTxt(err))}</div>`; });
   unsubB=fs.collection('bahan').onSnapshot(s=>{ s.docChanges().forEach(c=>c.type==='removed'?bahan.delete(c.doc.id):bahan.set(c.doc.id,{id:c.doc.id,...c.doc.data()})); okB=true; renderAll(); },fail);
   unsubC=fs.collection('closing').orderBy('date','desc').limit(60).onSnapshot(s=>{ s.docChanges().forEach(c=>c.type==='removed'?closings.delete(c.doc.id):closings.set(c.doc.id,c.doc.data())); renderAll(); },fail);
 }
+// Tukar ke hari closing baru secara automatik pukul 9 malam (jika tiada perubahan belum disimpan)
+setInterval(()=>{ const c=cday(Date.now()); if(autoDay&&day===autoDay&&c!==day&&!dirty){ day=autoDay=c; renderAll(true); } },30000);
 function stop(){ if(unsubB){ unsubB(); unsubB=null; } if(unsubC){ unsubC(); unsubC=null; } bahan.clear(); closings.clear(); okB=false; }
 
 /* Admin: tab Closing */
