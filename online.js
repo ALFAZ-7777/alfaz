@@ -91,12 +91,15 @@ function J(v){
 const clean=o=>JSON.parse(JSON.stringify(o));
 
 /* Rekod punch → rekod jam biasa */
+// Rekod punch yang rehatnya dikira automatik (tiada 'brk' disimpan). Simpanan admin tidak menulis brk untuk rekod ini
+// kecuali admin menukar nilai rehat — supaya rehat masih dikira automatik selepas staff punch keluar.
+const brkAuto=window.brkAuto=new Set();
 function normTime(id,d){
   const oa=+d.otAdd>0?{otAdd:+d.otAdd}:{};
   if(!d.punch) return {id,emp:d.emp,date:d.date,type:d.type,in:d.in,out:d.out,brk:d.brk==null?0:d.brk,...oa};
   const i=d.inAt?kl(d.inAt.toDate()):null, o=d.outAt?kl(d.outAt.toDate()):null;
   const date=d.date||(i?i.date:klToday());
-  let brk=d.brk;
+  let brk=d.brk; if(brk==null) brkAuto.add(id); else brkAuto.delete(id);
   if(brk==null){ brk=(d.inAt&&d.outAt&&(d.outAt.toMillis()-d.inAt.toMillis())/36e5>=5)?(+db.settings.punchBrk||0):0; }
   const gIn=d.inGeo?d.inGeo.dist:d.gIn, gOut=d.outGeo?d.outGeo.dist:d.gOut;
   return {id,emp:d.emp,date,type:d.type||dayTypeOf(date),in:d.in||(i?i.time:''),out:d.out||(o?o.time:''),brk,punch:true,gIn,gOut,...oa};
@@ -291,6 +294,7 @@ save=function(){
     const cur=new Map(list.map(r=>[r.id,r]));
     cur.forEach((r,id)=>{const j=J(r); if(last.get(id)!==j){ last.set(id,j); const v=clean(r);
       if(col==='times'&&v.open){ delete v.open; v.punch=true; v.inAt=firebase.firestore.Timestamp.fromDate(new Date(v.date+'T'+v.in+':00+08:00')); v.outAt=null; }
+      if(col==='times'&&brkAuto.has(id)) delete v.brk;
       if(col==='times'&&v.otAdd==null) v.otAdd=firebase.firestore.FieldValue.delete(); ops.push(b=>merge?b.set(fs.doc(col+'/'+id),v,{merge:true}):b.set(fs.doc(col+'/'+id),v)); }});
     [...last.keys()].forEach(id=>{ if(!cur.has(id)){ last.delete(id); ops.push(b=>b.delete(fs.doc(col+'/'+id))); }});
   };

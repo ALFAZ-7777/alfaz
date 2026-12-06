@@ -601,6 +601,7 @@ function saveTime(ev){
   const rec={id:f.id||uid(),emp:f.emp,date:f.date,type:f.type,in:f.in,out:f.out||'',brk:+f.brk||0};
   const oa=Math.round((+f.otAdd||0)*100)/100; if(oa>0) rec.otAdd=oa;
   const old=db.times.find(t=>t.id===rec.id);
+  if(window.brkAuto&&window.brkAuto.has(rec.id)&&old&&rec.brk!==+old.brk) window.brkAuto.delete(rec.id); // admin tukar rehat → simpan nilai tetap
   if(!rec.out){ // staff lupa punch masuk & masih bekerja: rekod terbuka, staff boleh punch keluar sendiri
     if(!window.allowOpenTime) return alert('Sila isi masa keluar.');
     rec.punch=true; if(!(old&&old.punch)) rec.open=true;
