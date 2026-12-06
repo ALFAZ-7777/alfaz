@@ -175,7 +175,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>OT tambahan (jam) <span class="muted" style="font-weight:400">(pilihan)</span></label><input name="otAdd" type="number" min="0" max="24" step="0.25" inputmode="decimal" placeholder="0"></div>
       <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="resetTimeForm()">Batal</button></div>
     </form>
-    <p class="note">Jam melebihi "jam normal sehari" pekerja dikira sebagai OT. "OT tambahan" ditambah di atas OT automatik (contoh: kerja luar / tugasan khas). Pekerja bulanan: jam biasa pada hari biasa sudah termasuk dalam gaji pokok (RM 0); kerja hari rehat dapat 1 hari gaji, kerja cuti umum dapat 2 hari gaji tambahan. Kalau keluar lepas tengah malam, sistem kira ke hari esok.</p>
+    <p class="note">Jam melebihi "jam normal sehari" pekerja dikira sebagai OT. "OT tambahan" ditambah di atas OT automatik dan dibayar penuh (tidak tertakluk had OT). Pekerja bulanan: jam biasa pada hari biasa sudah termasuk dalam gaji pokok (RM 0); kerja hari rehat dapat 1 hari gaji, kerja cuti umum dapat 2 hari gaji tambahan. Kalau keluar lepas tengah malam, sistem kira ke hari esok.</p>
   </div>
   <div class="card">
     <div class="row" style="margin-bottom:12px">
@@ -334,8 +334,8 @@ function otPaidHours(t){
   const list=db.times.filter(x=>x.emp===t.emp&&x.date.slice(0,7)===t.date.slice(0,7))
     .sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in)||a.id.localeCompare(b.id));
   for(const x of list){
-    let p=rawOT(x); if(p<minH) p=0; p+=otAdd(x); p=Math.min(p,maxD,left); left-=p;
-    if(x.id===t.id) return p;
+    let p=rawOT(x); if(p<minH) p=0; p=Math.min(p,maxD,left); left-=p;
+    if(x.id===t.id) return p+otAdd(x);   // OT tambahan admin dibayar penuh, tidak tertakluk had
   }
   return 0;
 }
