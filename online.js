@@ -92,13 +92,14 @@ const clean=o=>JSON.parse(JSON.stringify(o));
 
 /* Rekod punch → rekod jam biasa */
 function normTime(id,d){
-  if(!d.punch) return {id,emp:d.emp,date:d.date,type:d.type,in:d.in,out:d.out,brk:d.brk==null?0:d.brk};
+  const oa=+d.otAdd>0?{otAdd:+d.otAdd}:{};
+  if(!d.punch) return {id,emp:d.emp,date:d.date,type:d.type,in:d.in,out:d.out,brk:d.brk==null?0:d.brk,...oa};
   const i=d.inAt?kl(d.inAt.toDate()):null, o=d.outAt?kl(d.outAt.toDate()):null;
   const date=d.date||(i?i.date:klToday());
   let brk=d.brk;
   if(brk==null){ brk=(d.inAt&&d.outAt&&(d.outAt.toMillis()-d.inAt.toMillis())/36e5>=5)?(+db.settings.punchBrk||0):0; }
   const gIn=d.inGeo?d.inGeo.dist:d.gIn, gOut=d.outGeo?d.outGeo.dist:d.gOut;
-  return {id,emp:d.emp,date,type:d.type||dayTypeOf(date),in:d.in||(i?i.time:''),out:d.out||(o?o.time:''),brk,punch:true,gIn,gOut};
+  return {id,emp:d.emp,date,type:d.type||dayTypeOf(date),in:d.in||(i?i.time:''),out:d.out||(o?o.time:''),brk,punch:true,gIn,gOut,...oa};
 }
 /* GPS */
 function getPos(){return new Promise((res,rej)=>{ if(!navigator.geolocation) return rej({code:9});
@@ -289,7 +290,8 @@ save=function(){
   const syncCol=(col,list,last,merge)=>{
     const cur=new Map(list.map(r=>[r.id,r]));
     cur.forEach((r,id)=>{const j=J(r); if(last.get(id)!==j){ last.set(id,j); const v=clean(r);
-      if(col==='times'&&v.open){ delete v.open; v.punch=true; v.inAt=firebase.firestore.Timestamp.fromDate(new Date(v.date+'T'+v.in+':00+08:00')); v.outAt=null; } ops.push(b=>merge?b.set(fs.doc(col+'/'+id),v,{merge:true}):b.set(fs.doc(col+'/'+id),v)); }});
+      if(col==='times'&&v.open){ delete v.open; v.punch=true; v.inAt=firebase.firestore.Timestamp.fromDate(new Date(v.date+'T'+v.in+':00+08:00')); v.outAt=null; }
+      if(col==='times'&&v.otAdd==null) v.otAdd=firebase.firestore.FieldValue.delete(); ops.push(b=>merge?b.set(fs.doc(col+'/'+id),v,{merge:true}):b.set(fs.doc(col+'/'+id),v)); }});
     [...last.keys()].forEach(id=>{ if(!cur.has(id)){ last.delete(id); ops.push(b=>b.delete(fs.doc(col+'/'+id))); }});
   };
   syncCol('times',db.times,lastT,true);
@@ -661,8 +663,8 @@ function renderStaff(){
   $('#stPer').textContent=periodLabel(mo,h);
   const ts=[...myT].map(([id,d])=>normTime(id,d)).filter(x=>x.date>=f&&x.date<=t).sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in));
   let tot=0,ot=0;
-  const rows=ts.map(x=>{const w=workedHours(x), o=x.out?Math.max(0,w-me.hours):0; tot+=w; ot+=o;
-    return `<tr><td>${ddmm(x.date)}</td><td>${esc(x.in)} – ${x.out?esc(x.out):'<span class="tag ok">sedang bekerja</span>'}</td><td class="n">${hrs(w)}</td><td class="n">${o?hrs(o):'–'}</td></tr>`;}).join('');
+  const rows=ts.map(x=>{const w=workedHours(x), oa=+x.otAdd||0, o=(x.out?Math.max(0,w-me.hours):0)+oa; tot+=w; ot+=o;
+    return `<tr><td>${ddmm(x.date)}</td><td>${esc(x.in)} – ${x.out?esc(x.out):'<span class="tag ok">sedang bekerja</span>'}</td><td class="n">${hrs(w)}</td><td class="n">${o?hrs(o):'–'}${oa?`<div style="font-size:11px;color:var(--muted)">+${hrs(oa)} oleh admin</div>`:''}</td></tr>`;}).join('');
   $('#stTimes').innerHTML=ts.length?`<table><thead><tr><th>Tarikh</th><th>Masa</th><th class="n">Jam</th><th class="n">OT</th></tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td colspan="2">Jumlah</td><td class="n">${hrs(tot)}</td><td class="n">${hrs(ot)}</td></tr></tfoot></table><p class="note">Anggaran. Jam & OT muktamad seperti dalam slip gaji.</p>`
     :'<div class="empty">Tiada rekod dalam tempoh ini.</div>';

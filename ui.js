@@ -205,6 +205,7 @@ function compactTime(){
       const tags=[];
       if(t.type!=='normal') tags.push(`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`);
       if(p.otPaid>0) tags.push(`<span>OT ${HM(p.otPaid)}</span>`);
+      if(+t.otAdd>0) tags.push(`<span class="tag pri">+OT admin ${HM(+t.otAdd)}</span>`);
       if(p.otUnpaid>0.001) tags.push(`<span class="tag warn">&#9888; OT lebih had</span>`);
       const r=+db.settings.geoRadius||50;
       [t.gIn,t.gOut].filter(g=>g!=null).forEach(g=>tags.push(`<span class="tag ${g>r?'warn':'ok'}">&#128205; ${fmtDist(g)}</span>`));

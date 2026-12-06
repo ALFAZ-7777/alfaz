@@ -172,9 +172,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Masuk</label><input name="in" type="time" value="09:00" required></div>
       <div><label>Keluar <span class="muted" style="font-weight:400">(kosong = masih bekerja)</span></label><input name="out" type="time" value="18:00"></div>
       <div><label>Rehat (minit)</label><input name="brk" type="number" min="0" value="60"></div>
+      <div><label>OT tambahan (jam) <span class="muted" style="font-weight:400">(pilihan)</span></label><input name="otAdd" type="number" min="0" max="24" step="0.25" inputmode="decimal" placeholder="0"></div>
       <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="resetTimeForm()">Batal</button></div>
     </form>
-    <p class="note">Jam melebihi "jam normal sehari" pekerja dikira sebagai OT. Pekerja bulanan: jam biasa pada hari biasa sudah termasuk dalam gaji pokok (RM 0); kerja hari rehat dapat 1 hari gaji, kerja cuti umum dapat 2 hari gaji tambahan. Kalau keluar lepas tengah malam, sistem kira ke hari esok.</p>
+    <p class="note">Jam melebihi "jam normal sehari" pekerja dikira sebagai OT. "OT tambahan" ditambah di atas OT automatik (contoh: kerja luar / tugasan khas). Pekerja bulanan: jam biasa pada hari biasa sudah termasuk dalam gaji pokok (RM 0); kerja hari rehat dapat 1 hari gaji, kerja cuti umum dapat 2 hari gaji tambahan. Kalau keluar lepas tengah malam, sistem kira ke hari esok.</p>
   </div>
   <div class="card">
     <div class="row" style="margin-bottom:12px">
@@ -325,6 +326,7 @@ const isMonthly=e=>e.payType==='monthly';
 // Bulanan: kadar sejam = gaji pokok / 26 / jam normal sehari
 const hourlyRate=e=>isMonthly(e)?(+e.basic||0)/26/(+e.hours||8):(+e.rate||0);
 const rawOT=t=>{const e=emp(t.emp);return e?Math.max(0,workedHours(t)-e.hours):0;};
+const otAdd=t=>Math.max(0,+t.otAdd||0);   // OT tambahan diisi admin (di atas OT automatik)
 // Had jam OT: ikut tarikh dalam bulan — minimum & maksimum sehari, kemudian baki maksimum sebulan
 function otPaidHours(t){
   const s=db.settings, minH=(+s.otMinMin||0)/60, maxD=+s.otMaxDay||Infinity;
@@ -332,14 +334,14 @@ function otPaidHours(t){
   const list=db.times.filter(x=>x.emp===t.emp&&x.date.slice(0,7)===t.date.slice(0,7))
     .sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in)||a.id.localeCompare(b.id));
   for(const x of list){
-    let p=rawOT(x); if(p<minH) p=0; p=Math.min(p,maxD,left); left-=p;
+    let p=rawOT(x); if(p<minH) p=0; p+=otAdd(x); p=Math.min(p,maxD,left); left-=p;
     if(x.id===t.id) return p;
   }
   return 0;
 }
 function timePay(t){
   const e=emp(t.emp); if(!e) return {total:0,normal:0,ot:0,otPaid:0,otUnpaid:0,otRate:0,normalPay:0,otPay:0};
-  const s=db.settings, total=workedHours(t), normal=Math.min(total,+e.hours), ot=Math.max(0,total-e.hours), hr=hourlyRate(e);
+  const s=db.settings, total=workedHours(t), normal=Math.min(total,+e.hours), ot=Math.max(0,total-e.hours)+otAdd(t), hr=hourlyRate(e);
   const mn=+s['m_'+t.type+'_n'], mo=+s['m_'+t.type+'_ot'];
   // Bulanan: jam biasa sudah dibayar dalam gaji pokok, kecuali bayaran tambahan hari rehat / cuti umum
   const nm=isMonthly(e)?(t.type==='ph'?mn:Math.max(0,mn-1)):mn;
@@ -597,6 +599,7 @@ function autoDayType(f){
 function saveTime(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
   const rec={id:f.id||uid(),emp:f.emp,date:f.date,type:f.type,in:f.in,out:f.out||'',brk:+f.brk||0};
+  const oa=Math.round((+f.otAdd||0)*100)/100; if(oa>0) rec.otAdd=oa;
   const old=db.times.find(t=>t.id===rec.id);
   if(!rec.out){ // staff lupa punch masuk & masih bekerja: rekod terbuka, staff boleh punch keluar sendiri
     if(!window.allowOpenTime) return alert('Sila isi masa keluar.');
@@ -609,7 +612,7 @@ function saveTime(ev){
 }
 function editTime(id){
   const t=db.times.find(x=>x.id===id), f=$('#timeForm');
-  Object.entries(t).forEach(([k,v])=>{if(f.elements[k]) f.elements[k].value=v;}); f.scrollIntoView({behavior:'smooth'});
+  f.elements.otAdd.value=''; Object.entries(t).forEach(([k,v])=>{if(f.elements[k]) f.elements[k].value=v;}); f.scrollIntoView({behavior:'smooth'});
 }
 function delTime(id){if(!confirm('Padam rekod ini?'))return; db.times=db.times.filter(t=>t.id!==id); save(); renderTime();}
 function resetTimeForm(keep){
@@ -623,7 +626,7 @@ function renderTime(){
   const rows=db.times.filter(t=>t.date.startsWith(m)&&(!fe||t.emp===fe)).sort((a,b)=>a.date.localeCompare(b.date)||(emp(a.emp)?.name||'').localeCompare(emp(b.emp)?.name||''));
   let T={total:0,ot:0,normalPay:0,otPay:0};
   const body=rows.map(t=>{const p=timePay(t);T.total+=p.total;T.ot+=p.otPaid;T.normalPay+=p.normalPay;T.otPay+=p.otPay;
-    const otCell=p.otUnpaid>0.001?`<b>${hrs(p.otPaid)}</b> <span class="tag warn" title="${hrs(p.otUnpaid)} jam melebihi had OT, tidak dibayar">&#9888; (${hrs(p.ot)})</span>`:(p.ot?'<b>'+hrs(p.ot)+'</b>':'–');
+    const otCell=(p.otUnpaid>0.001?`<b>${hrs(p.otPaid)}</b> <span class="tag warn" title="${hrs(p.otUnpaid)} jam melebihi had OT, tidak dibayar">&#9888; (${hrs(p.ot)})</span>`:(p.ot?'<b>'+hrs(p.ot)+'</b>':'–'))+(otAdd(t)?` <span class="tag pri" title="OT tambahan oleh admin">+${hrs(otAdd(t))} admin</span>`:'');
     const tc=t.type==='normal'?'':`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`;
     return `<tr><td>${t.date}</td><td>${esc(emp(t.emp)?.name||'?')}</td><td>${tc}</td><td>${t.in} – ${t.out}${geoTag(t)}</td><td class="n">${hrs(p.total)}</td><td class="n">${otCell}</td><td class="n">${rm(p.normalPay)}</td><td class="n">${rm(p.otPay)}</td>
     <td><button class="btn sm" onclick="editTime('${t.id}')">Edit</button> <button class="btn sm" onclick="copyTime('${t.id}')">Salin</button> <button class="btn sm bad" onclick="delTime('${t.id}')">Padam</button></td></tr>`;}).join('');
