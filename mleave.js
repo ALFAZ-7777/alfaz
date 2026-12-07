@@ -41,6 +41,7 @@ function item(l,act){
     <div class="ml-sub"><span>${LT[l.type]||''}${l.converted?' (asal: '+(LT[l.converted]||'')+')':''}</span><span>· ${dm(l.from)}${l.to!==l.from?'–'+dm(l.to):''}</span><span>· ${l.days} hari</span>${l.reason?`<span>· “${E(l.reason)}”</span>`:''}</div>
     ${act&&e?`<div class="ml-sub"><span>Baki: Tahunan ${(+e.al||0)-u.AL}/${+e.al||0} · Sakit ${(+e.sl||0)-u.SL}/${+e.sl||0}</span></div>`:''}
     ${w?`<div class="ml-warn">${E(w)}</div>`:''}
+    ${l.mc&&window.mcBtn?`<div class="ml-btns" style="margin-top:6px">${mcBtn(l)}</div>`:(l.type==='SL'&&l.status==='P'?'<div class="ml-warn">⚠ Tiada MC dimuat naik</div>':'')}
     ${window.partNote&&partNote(l)?`<div class="ml-warn">${E(partNote(l))}</div>`:''}
     ${l.remark?`<div class="ml-sub"><span>💬 ${E(l.remark)}</span></div>`:''}
     ${l.decBy&&l.status!=='P'?`<div class="ml-sub"><span>${l.status==='A'?'Diluluskan':'Ditolak'} oleh ${E(l.decBy)}</span></div>`:''}

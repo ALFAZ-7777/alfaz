@@ -296,7 +296,7 @@ save=function(){
       if(col==='times'&&v.open){ delete v.open; v.punch=true; v.inAt=firebase.firestore.Timestamp.fromDate(new Date(v.date+'T'+v.in+':00+08:00')); v.outAt=null; }
       if(col==='times'&&brkAuto.has(id)) delete v.brk;
       if(col==='times'&&v.otAdd==null) v.otAdd=firebase.firestore.FieldValue.delete(); ops.push(b=>merge?b.set(fs.doc(col+'/'+id),v,{merge:true}):b.set(fs.doc(col+'/'+id),v)); }});
-    [...last.keys()].forEach(id=>{ if(!cur.has(id)){ last.delete(id); ops.push(b=>b.delete(fs.doc(col+'/'+id))); }});
+    [...last.keys()].forEach(id=>{ if(!cur.has(id)){ last.delete(id); ops.push(b=>b.delete(fs.doc(col+'/'+id))); if(col==='leaves') ops.push(b=>b.delete(fs.doc('mc/'+id))); }});
   };
   syncCol('times',db.times,lastT,true);
   syncCol('leaves',db.leaves,lastL,false);
@@ -582,6 +582,8 @@ function buildStaff(){
       <div><label for="slTo">Hingga</label><input id="slTo" type="date" required></div>
       <div><label for="slHalf">Separuh hari?</label><select id="slHalf"><option value="0">Tidak</option><option value="1">Ya (0.5 hari)</option></select></div>
       <div style="grid-column:1/-1"><label for="slReason">Sebab</label><input id="slReason"></div>
+      <div id="slMcBox" style="grid-column:1/-1" hidden><label for="slMc">Gambar MC <span style="color:var(--bad)">*</span> <span class="muted" style="font-weight:400">(wajib untuk cuti sakit)</span></label>
+        <input id="slMc" type="file" accept="image/*,application/pdf"><div id="slMcPrev" style="margin-top:6px"></div></div>
       <div id="slMsg" style="grid-column:1/-1"></div>
       <div><button class="btn pri">Hantar permohonan</button></div>
     </form></div>
@@ -590,6 +592,10 @@ function buildStaff(){
   $('#stLo').onclick=logout;
   $('#pIn').onclick=punchIn; $('#pOut').onclick=punchOut;
   $('#stLeave').onsubmit=applyLeave;
+  const mcShow=()=>{ $('#slMcBox').hidden=$('#slType').value!=='SL'; }; $('#slType').addEventListener('change',mcShow); mcShow();
+  $('#stLeave').addEventListener('reset',()=>setTimeout(()=>{ mcShow(); $('#slMcPrev').innerHTML=''; },0));
+  $('#slMc').addEventListener('change',()=>{ const f=$('#slMc').files[0], p=$('#slMcPrev'); if(!f){ p.innerHTML=''; return; }
+    p.innerHTML=f.type.startsWith('image/')?`<img src="${URL.createObjectURL(f)}" alt="MC" style="max-height:140px;max-width:100%;border-radius:8px;border:1px solid var(--line)">`:`<span class="muted">📄 ${esc(f.name)}</span>`; });
   const tick=()=>{const n=new Date(); $('#stClock').textContent=n.toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kuala_Lumpur'}); $('#stDate').textContent=n.toLocaleDateString('ms-MY',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kuala_Lumpur'});};
   tick(); clearInterval(clockTimer); clockTimer=setInterval(tick,15000);
 }
@@ -632,12 +638,18 @@ async function applyLeave(ev){
   if(!days){ m.innerHTML='<div class="err">Tiada hari bekerja dalam julat ini (hari rehat / cuti umum).</div>'; return; }
   const b=ev.target.querySelector('.pri'); b.disabled=true;
   try{
-    await fs.collection('leaves').add({emp:me.empId,type:tp,from,to,half,days,reason:$('#slReason').value.trim(),status:'P',applied:klToday(),bySelf:true});
+    const rec={emp:me.empId,type:tp,from,to,half,days,reason:$('#slReason').value.trim(),status:'P',applied:klToday(),bySelf:true};
+    if(tp==='SL'){
+      const f=$('#slMc').files[0]; if(!f){ m.innerHTML='<div class="err">Sila muat naik gambar MC untuk cuti sakit.</div>'; b.disabled=false; return; }
+      m.innerHTML='<div class="muted">Memuat naik MC…</div>';
+      const mc=await mcPrep(f), ref=fs.collection('leaves').doc(), bt=fs.batch();
+      bt.set(fs.doc('mc/'+ref.id),{emp:me.empId,...mc,at:Date.now()}); bt.set(ref,{...rec,mc:true}); await bt.commit();
+    } else await fs.collection('leaves').add(rec);
     ev.target.reset(); m.innerHTML=`<div class="okmsg">Permohonan ${days} hari dihantar. Tunggu kelulusan majikan.</div>`;
   }catch(e){ m.innerHTML=errBox(e); }
   b.disabled=false;
 }
-window.staffCancel=async id=>{ if(!confirm('Batalkan permohonan ini?')) return; try{ await fs.doc('leaves/'+id).delete(); }catch(e){ staffErr(e); } };
+window.staffCancel=async id=>{ if(!confirm('Batalkan permohonan ini?')) return; try{ const l=myL.get(id), bt=fs.batch(); if(l&&l.mc) bt.delete(fs.doc('mc/'+id)); bt.delete(fs.doc('leaves/'+id)); await bt.commit(); }catch(e){ staffErr(e); } };
 function renderStaff(){
   if(!me||!$('#stName')) return;
   $('#stName').textContent='Hai, '+me.name; $('#stCo').textContent=db.settings.company||'';
@@ -660,7 +672,7 @@ function renderStaff(){
     <div class="stat"><div class="k">Cuti sakit</div><div class="v">${me.sl-u.SL} <span class="muted" style="font-size:14px;font-weight:400">/ ${me.sl} hari</span></div></div></div>`;
   const ls=L.sort((a,b)=>b.from.localeCompare(a.from));
   $('#stLeaves').innerHTML=ls.length?`<table><thead><tr><th>Tarikh</th><th>Jenis</th><th class="n">Hari</th><th>Status</th><th></th></tr></thead><tbody>${ls.map(l=>{const [s,c]=LSTAT[l.status]||['?','pri'];
-    return `<tr><td>${ddmm(l.from)}${l.to!==l.from?' – '+ddmm(l.to):''}</td><td>${LTYPE[l.type]||''}${l.converted?`<div style="font-size:12px;color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}</td><td class="n">${l.days}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div style="font-size:12px;color:var(--muted);white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}${l.decBy&&l.status!=='P'?`<div style="font-size:12px;color:var(--muted)">oleh ${esc(l.decBy)}</div>`:''}${partNote(l)?`<div style="font-size:12px;color:var(--warn);white-space:normal">${esc(partNote(l))}</div>`:''}</td><td>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:''}</td></tr>`;}).join('')}</tbody></table>`
+    return `<tr><td>${ddmm(l.from)}${l.to!==l.from?' – '+ddmm(l.to):''}</td><td>${LTYPE[l.type]||''}${l.converted?`<div style="font-size:12px;color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}</td><td class="n">${l.days}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div style="font-size:12px;color:var(--muted);white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}${l.decBy&&l.status!=='P'?`<div style="font-size:12px;color:var(--muted)">oleh ${esc(l.decBy)}</div>`:''}${partNote(l)?`<div style="font-size:12px;color:var(--warn);white-space:normal">${esc(partNote(l))}</div>`:''}${l.mc?`<div style="margin-top:4px">${mcBtn(l)}</div>`:''}</td><td>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:''}</td></tr>`;}).join('')}</tbody></table>`
     :'<div class="empty">Tiada permohonan.</div>';
   // jam tempoh semasa
   const mo=today.slice(0,7), h=+today.slice(8)<=15?1:2, [f,t]=periodRange(mo,h);

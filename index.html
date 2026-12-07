@@ -201,6 +201,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Hingga</label><input name="to" type="date" required></div>
       <div><label>Separuh hari?</label><select name="half"><option value="0">Tidak</option><option value="1">Ya (0.5 hari)</option></select></div>
       <div style="grid-column:1/-1"><label>Sebab</label><input name="reason"></div>
+      <div style="grid-column:1/-1" class="online-only" hidden><label>Gambar MC <span class="muted" style="font-weight:400">(cuti sakit — pilihan untuk admin)</span></label><input name="mcFile" type="file" accept="image/*,application/pdf"></div>
       <div class="row"><button class="btn pri">Hantar</button></div>
     </form>
     <p class="note">Hari rehat mingguan &amp; cuti umum (dalam Tetapan) tidak dikira sebagai hari cuti.</p>
@@ -646,8 +647,11 @@ function saveLeave(ev){
   if(k==='AL'&&e.alFrom&&f.from<e.alFrom&&!confirm(`${e.name} belum layak cuti tahunan (dibenarkan mulai ${ddmm(e.alFrom)}). Teruskan juga?`)) return;
   if(k==='AL'&&u.AL+days>e.al&&!confirm(`Baki cuti tahunan tidak cukup (baki ${e.al-u.AL} hari). Teruskan juga?`)) return;
   if(k==='SL'&&u.SL+days>e.sl&&!confirm(`Baki cuti sakit tidak cukup (baki ${e.sl-u.SL} hari). Teruskan juga?`)) return;
-  db.leaves.push({id:uid(),emp:f.emp,type:f.type,from:f.from,to,half,days,reason:f.reason,status:'P',applied:today()});
-  save(); ev.target.reset(); render(); alert(`Permohonan ${days} hari dihantar.`);
+  const rec={id:uid(),emp:f.emp,type:f.type,from:f.from,to,half,days,reason:f.reason,status:'P',applied:today()};
+  db.leaves.push(rec); save(); ev.target.reset(); render();
+  const file=f.mcFile&&f.mcFile.size?f.mcFile:null;
+  if(file&&window.mcSave) mcSave(rec.id,rec.emp,file).then(()=>{ const x=db.leaves.find(l=>l.id===rec.id); if(x){ x.mc=true; save(); render(); } }).catch(e=>alert('Cuti disimpan, tetapi MC gagal dimuat naik: '+(e.message||e)));
+  alert(`Permohonan ${days} hari dihantar.`);
 }
 // Catatan admin semasa lulus / tolak cuti (pilihan). Pulangkan teks, atau null jika dibatalkan.
 /* Lulus sebahagian: pilih tarikh yang diluluskan (dalam julat yang dimohon) */
@@ -709,7 +713,7 @@ async function approveUnpaid(id){const l=db.leaves.find(x=>x.id===id); if(!l) re
   apprApply(l,r); l.converted=l.type; l.type='UL'; l.status='A'; l.remark=r.remark; l.decBy='Admin'; l.decAt=Date.now(); save(); render();}
 function leaveRow(l,actions=true){
   const [s,c]=LSTAT[l.status];
-  return `<tr><td>${esc(emp(l.emp)?.name||'?')}${leaveWarn(l)}</td><td>${LTYPE[l.type]}${l.converted?`<div class="muted" style="font-size:12px">asal: ${LTYPE[l.converted]||l.converted}</div>`:''}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div class="muted" style="font-size:12px;white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}${l.decBy&&l.status!=='P'?`<div class="muted" style="font-size:12px">oleh ${esc(l.decBy)}</div>`:''}${partNote(l)?`<div style="font-size:12px;color:var(--warn);white-space:normal">${esc(partNote(l))}</div>`:''}</td>
+  return `<tr><td>${esc(emp(l.emp)?.name||'?')}${leaveWarn(l)}</td><td>${LTYPE[l.type]}${l.converted?`<div class="muted" style="font-size:12px">asal: ${LTYPE[l.converted]||l.converted}</div>`:''}</td><td>${l.from}${l.to!==l.from?' → '+l.to:''}</td><td class="n">${l.days}</td><td style="white-space:normal">${esc(l.reason)}${window.mcBtn?`<div style="margin-top:4px">${mcBtn(l,true)}</div>`:''}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div class="muted" style="font-size:12px;white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}${l.decBy&&l.status!=='P'?`<div class="muted" style="font-size:12px">oleh ${esc(l.decBy)}</div>`:''}${partNote(l)?`<div style="font-size:12px;color:var(--warn);white-space:normal">${esc(partNote(l))}</div>`:''}</td>
   <td>${actions?(l.status==='P'?(()=>{const al=l.type==='AL'||l.type==='EL', warn=al&&!!leaveWarn(l);
       const up=`<button class="btn sm ${warn?'ok':''}" onclick="approveUnpaid('${l.id}')">Lulus sebagai tanpa gaji</button> `, ok=`<button class="btn sm ok" onclick="setLeave('${l.id}','A')">Lulus</button> `;
       return (al?(warn?up+ok:ok+up):ok)+`<button class="btn sm bad" onclick="setLeave('${l.id}','R')">Tolak</button> `;})():'')+`<button class="btn sm" onclick="delLeave('${l.id}')">Padam</button>`:''}</td></tr>`;
@@ -1025,6 +1029,7 @@ setTimeout(function(){
 <script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="online.js"></script>
+<script src="mc.js"></script>
 <script src="pwa.js"></script>
 <script src="ui.js"></script>
 <script src="pdf.js"></script>

@@ -49,6 +49,19 @@ service cloud.firestore {
     match /cash/{id} { allow read, write: if isOwner(); }
 
     // Nama & hak cuti staff untuk manager urus cuti (tiada maklumat gaji).
+    // Sijil cuti sakit (MC): staff sendiri, admin & manager sahaja.
+    match /mc/{id} {
+      allow read, write: if isOwner();
+      allow read: if isManager() || (isStaff() && resource.data.emp == myEmp());
+      allow create: if isStaff() && request.resource.data.emp == myEmp()
+        && request.resource.data.keys().hasOnly(['emp', 'data', 'type', 'at'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000
+        && request.resource.data.type in ['image/jpeg', 'application/pdf'];
+      allow delete: if isStaff() && resource.data.emp == myEmp()
+        && exists(/databases/$(database)/documents/leaves/$(id))
+        && get(/databases/$(database)/documents/leaves/$(id)).data.status == 'P';
+    }
+
     match /mgr/{doc} {
       allow read: if isOwner() || isManager();
       allow write: if isOwner();
@@ -120,7 +133,8 @@ service cloud.firestore {
         && request.resource.data.from >= resource.data.from && request.resource.data.to <= resource.data.to
         && (request.resource.data.type == resource.data.type || request.resource.data.type == 'UL');
       allow create: if isStaff()
-        && request.resource.data.keys().hasOnly(['emp', 'type', 'from', 'to', 'half', 'days', 'reason', 'status', 'applied', 'bySelf'])
+        && request.resource.data.keys().hasOnly(['emp', 'type', 'from', 'to', 'half', 'days', 'reason', 'status', 'applied', 'bySelf', 'mc'])
+        && (request.resource.data.type != 'SL' || (request.resource.data.get('mc', false) == true && existsAfter(/databases/$(database)/documents/mc/$(id))))
         && request.resource.data.emp == myEmp()
         && request.resource.data.status == 'P'
         && request.resource.data.type in ['AL', 'SL', 'EL', 'UL']
