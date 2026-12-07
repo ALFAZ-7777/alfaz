@@ -208,7 +208,7 @@ function compactTime(){
       if(t.type!=='normal') tags.push(`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`);
       if(p.otPaid>0) tags.push(`<span>OT ${HM(p.otPaid)}</span>`);
       if(+t.otAdd>0) tags.push(`<span class="tag pri">+OT admin ${HM(+t.otAdd)}</span>`);
-      if(p.otUnpaid>0.001) tags.push(`<span class="tag warn">&#9888; OT lebih had</span>`);
+      if(p.otUnpaid>0.001) tags.push(`<span class="tag ot">&#9888; OT lebih had</span>`);
       const r=+db.settings.geoRadius||50;
       [t.gIn,t.gOut].filter(g=>g!=null).forEach(g=>tags.push(`<span class="tag ${g>r?'warn':'ok'}">&#128205; ${fmtDist(g)}</span>`));
       return `<div class="tl-it" data-id="${t.id}"><div class="tl-nm">${esc(emp(t.emp)?.name||'?')}</div><div class="tl-rm">${open?'':rm(amt)}</div>
@@ -433,8 +433,8 @@ function compactPay(){
   const item=p=>{const per=p.half==1?'1–15':p.half==2?'16–'+lastDay(m):'1–'+lastDay(m), tags=[];
     if(p.paid){ tags.push(`<span class="tag ok">&#10004; Dibayar ${dmy(p.paid.date)}</span>`); if(Math.abs(p.net-p.paid.net)>0.004) tags.push(`<span class="tag warn">&#9888; Jumlah berubah</span>`); }
     else tags.push('<span class="tag warn">Belum dibayar</span>');
-    if(p.unpaidDays) tags.push(`<span class="tag warn">${p.unpaidDays} hari tanpa gaji</span>`);
-    if(p.otUnpaid>0.001) tags.push('<span class="tag warn">&#9888; OT lebih had</span>');
+    if(p.unpaidDays) tags.push(`<span class="tag bad">${p.unpaidDays} hari tanpa gaji</span>`);
+    if(p.otUnpaid>0.001) tags.push('<span class="tag ot">&#9888; OT lebih had</span>');
     return `<div class="tl-it" data-py="${p.e.id}" data-h="${p.half}"><div class="tl-nm">${esc(p.e.name)}</div><div class="tl-rm">${rm(p.net)}</div>
       <div class="tl-sub"><span>${per}</span><span>· Kasar ${rm(p.gross)}</span>${p.totalDed?`<span>· Potongan ${rm(p.totalDed)}</span>`:''}${p.hOT?`<span>· OT ${HM(p.hOT)}</span>`:''}${tags.join('')}</div></div>`;};
   const H=P.filter(p=>p.half), M=P.filter(p=>!p.half), net=P.reduce((a,p)=>a+p.net,0);
