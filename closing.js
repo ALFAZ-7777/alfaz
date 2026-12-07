@@ -44,7 +44,7 @@ css.textContent=`
 .cl-note{font-size:12px;color:var(--muted);margin:-4px 2px 10px}`;
 document.head.appendChild(css);
 
-let fs=null, who='', bahan=new Map(), closings=new Map(), unsubB=null, unsubC=null, boxes=new Set(), mode='count', day='', draft={}, dirty=false, okB=false, canEdit=true;
+let fs=null, who='', bahan=new Map(), closings=new Map(), unsubB=null, unsubC=null, boxes=new Set(), mode='count', day='', draft={}, dirty=false, okB=false, canEdit=true, canSend=true;
 // Hari closing bertukar pukul 9 malam (MYT): closing dari 9 malam hingga sebelum 9 malam esok dikira untuk tarikh mula (closing dibuat selepas 9 malam)
 const cday=ms=>new Date((+ms||0)+(8-21)*3600e3).toISOString().slice(0,10);
 let autoDay=''; // tarikh 'hari ini' yang dipilih automatik (bukan dipilih sendiri)
@@ -74,7 +74,7 @@ function countHTML(){
       <div class="cl-st ${s.k}" data-st="${b.id}">${E(s.t)}</div>
       <div class="cl-sub">min ${+b.min||0}${b.target?` · sasaran ${+b.target}`:''}${b.shop?` · ${E(b.shop)}`:''}</div></div>`; }).join('');
   return `<div class="cl-list">${rows}</div><div class="cl-sum" data-sum="1">${sumHTML()}</div>
-    <div class="cl-act"><button type="button" class="btn pri" data-save="1">Simpan closing</button><button type="button" class="btn" data-send="1">🛒 Ke senarai barang</button></div>
+    <div class="cl-act"${canSend?'':' style="grid-template-columns:1fr"'}><button type="button" class="btn pri" data-save="1">Simpan closing</button>${canSend?'<button type="button" class="btn" data-send="1">🛒 Ke senarai barang</button>':''}</div>
     <div class="cl-meta" data-meta="1">${metaHTML()}</div>`;
 }
 function metaHTML(){ const saved=closings.get(day);
@@ -216,6 +216,8 @@ window.addEventListener('alfaz:owner',()=>{
 /* Staff (termasuk manager): kad dalam portal staff (selepas senarai barang). Hanya manager boleh urus bahan. */
 window.addEventListener('alfaz:staff',e=>{
   const me=e.detail||{}, old=$('#closeBoxM'), ce=!!me.manager;
+  if(me.close===false){ if(old){ boxes.delete(old); old.remove(); stop(); } $('#mgrNav [data-j=closeBoxM]')?.remove(); return; } // admin tutup akses
+  const cs=me.shop!==false; if(cs!==canSend){ canSend=cs; if(old) renderAll(true); }
   if(ce!==canEdit){ canEdit=ce; if(!ce&&mode==='edit') mode='count'; if(old) renderAll(true); }
   if(old&&document.body.contains(old)) return;
   const host=$('#shopBoxM')||document.querySelector('#gate .card'); if(!host) return;
@@ -227,7 +229,7 @@ function mgrNav(host){
   let n=$('#mgrNav'); if(n&&document.body.contains(n)) return;
   n=document.createElement('div'); n.id='mgrNav'; n.className='card';
   n.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px';
-  n.innerHTML='<button type="button" class="btn" data-j="shopBoxM" style="padding:10px 4px;min-width:0">🛒 Barang</button><button type="button" class="btn" data-j="closeBoxM" style="padding:10px 4px;min-width:0">📦 Closing</button>';
+  n.innerHTML=($('#shopBoxM')?'<button type="button" class="btn" data-j="shopBoxM" style="padding:10px 4px;min-width:0">🛒 Barang</button>':'')+'<button type="button" class="btn" data-j="closeBoxM" style="padding:10px 4px;min-width:0">📦 Closing</button>';
   n.onclick=e=>{ const b=e.target.closest('[data-j]'); const t=b&&document.getElementById(b.dataset.j); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); };
   const sb=$('#shopBoxM'); sb?sb.before(n):($('#closeBoxM')||host).before(n);
 }

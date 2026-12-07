@@ -151,6 +151,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Cuti tahunan dibenarkan mulai</label><input name="alFrom" type="date" title="Kosong = sudah layak"></div>
       <div><label>Bank &amp; no. akaun</label><input name="bank"></div>
       <div><label>Peranan</label><select name="role"><option value="">Staff</option><option value="manager">Manager (urus cuti, wastage &amp; bahan closing)</option></select></div>
+      <div class="online-only" hidden><label>Boleh guna Senarai barang</label><select name="shopAcc"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
+      <div class="online-only" hidden><label>Boleh guna Closing kedai</label><select name="closeAcc"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
       <div><label>Kekerapan bayaran</label><select name="freq"><option value="half">Setiap 15 hari</option><option value="monthly">Sebulan sekali</option></select></div>
       <div><label>Caruman KWSP/PERKESO</label><select name="statutory"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
       <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="resetEmpForm()">Batal</button></div>
@@ -443,13 +445,14 @@ $('#nav').addEventListener('click',ev=>{
 /* ---------- Pekerja ---------- */
 function saveEmp(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
-  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,alFrom:f.alFrom||'',bank:f.bank,freq:f.freq,role:f.role||'',statutory:f.statutory};
+  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,alFrom:f.alFrom||'',bank:f.bank,freq:f.freq,role:f.role||'',statutory:f.statutory,shopAcc:f.shopAcc==='0'?'0':'1',closeAcc:f.closeAcc==='0'?'0':'1'};
   const i=db.employees.findIndex(e=>e.id===rec.id); i>=0?db.employees[i]={...db.employees[i],...rec}:db.employees.push(rec); // kekalkan akaun (uid, ID, PIN, telefon)
   save(); resetEmpForm(); render();
 }
 function editEmp(id){
   const e=emp(id), f=$('#empForm');
   Object.entries(e).forEach(([k,v])=>{if(f.elements[k]) f.elements[k].value=v??'';});
+  f.elements.shopAcc.value=e.shopAcc==='0'?'0':'1'; f.elements.closeAcc.value=e.closeAcc==='0'?'0':'1';
   if(!e.payType) f.elements.payType.value='hourly'; if(!e.freq) f.elements.freq.value='half'; payTypeUI(f);
   $('#empFormTitle').textContent='Kemaskini pekerja'; f.scrollIntoView({behavior:'smooth'});
 }

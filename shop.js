@@ -357,6 +357,7 @@ window.addEventListener('alfaz:owner',()=>{
 /* Staff (termasuk manager): kad dalam portal staff */
 window.addEventListener('alfaz:staff',e=>{
   const me=e.detail||{}, old=$('#shopBoxM');
+  if(me.shop===false){ if(old){ boxes.delete(old); old.remove(); stop(); } $('#mgrNav [data-j=shopBoxM]')?.remove(); return; } // admin tutup akses
   if(old&&document.body.contains(old)) return;
   const host=document.querySelector('#gate .card'); if(!host) return;
   const c=document.createElement('div'); c.className='card'; c.id='shopBoxM'; host.after(c);
