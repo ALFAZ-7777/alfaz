@@ -1,4 +1,4 @@
-/* Alfaz Sistem — Senarai barang perlu dibeli (admin & manager sahaja).
+/* Alfaz Sistem — Senarai barang perlu dibeli (admin & semua staff).
    Data dalam Firestore: shop/{id} = {name, qty, unit, note, urgent, done, by, at, doneBy, doneAt}
    need=true: barang naik ke "Perlu dibeli" (selain itu kekal dalam senarai barang kedai)
    kedai/{id} = {name, ord} — senarai kedai (kekal walaupun tiada barang) */
@@ -354,13 +354,12 @@ window.addEventListener('alfaz:owner',()=>{
   if(location.hash==='#shop'){ const b=$('#nav [data-t="shop"]'); b&&b.click(); }
 });
 
-/* Manager: kad dalam portal staff */
+/* Staff (termasuk manager): kad dalam portal staff */
 window.addEventListener('alfaz:staff',e=>{
   const me=e.detail||{}, old=$('#shopBoxM');
-  if(!me.manager){ if(old){ boxes.delete(old); old.remove(); stop(); } return; }
   if(old&&document.body.contains(old)) return;
   const host=document.querySelector('#gate .card'); if(!host) return;
   const c=document.createElement('div'); c.className='card'; c.id='shopBoxM'; host.after(c);
-  attach(c); start(me.name||'Manager');
+  attach(c); start(me.name||'Staff');
 });
 })();

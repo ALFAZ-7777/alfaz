@@ -1,4 +1,5 @@
-/* Alfaz Sistem — Closing kedai: kira baki bahan, tahu apa perlu ditambah (admin & manager sahaja).
+/* Alfaz Sistem — Closing kedai: kira baki bahan, tahu apa perlu ditambah (admin & semua staff).
+   Senarai bahan (⚙ Urus bahan) hanya boleh diubah oleh admin & manager.
    Data dalam Firestore:
    bahan/{id}   = {name, unit, min, target, shop, ord}
    closing/{tarikh} = {date, by, at, counts:{idBahan: baki}} */
@@ -43,7 +44,7 @@ css.textContent=`
 .cl-note{font-size:12px;color:var(--muted);margin:-4px 2px 10px}`;
 document.head.appendChild(css);
 
-let fs=null, who='', bahan=new Map(), closings=new Map(), unsubB=null, unsubC=null, boxes=new Set(), mode='count', day='', draft={}, dirty=false, okB=false;
+let fs=null, who='', bahan=new Map(), closings=new Map(), unsubB=null, unsubC=null, boxes=new Set(), mode='count', day='', draft={}, dirty=false, okB=false, canEdit=true;
 // Hari closing bertukar pukul 9 malam (MYT): closing dari 9 malam hingga sebelum 9 malam esok dikira untuk tarikh mula (closing dibuat selepas 9 malam)
 const cday=ms=>new Date((+ms||0)+(8-21)*3600e3).toISOString().slice(0,10);
 let autoDay=''; // tarikh 'hari ini' yang dipilih automatik (bukan dipilih sendiri)
@@ -66,7 +67,7 @@ const curCounts=()=>({...(closings.get(day)?.counts||{}),...draft});
 
 function countHTML(){
   const L=bList(), c=curCounts(), saved=closings.get(day);
-  if(!L.length) return `<div class="cl-empty">Belum ada bahan untuk closing.<br><button type="button" class="btn pri" data-mode="edit" style="margin-top:10px">+ Tambah bahan</button></div>`;
+  if(!L.length) return `<div class="cl-empty">Belum ada bahan untuk closing.<br>${canEdit?'<button type="button" class="btn pri" data-mode="edit" style="margin-top:10px">+ Tambah bahan</button>':'Admin / manager perlu tambah senarai bahan dahulu.'}</div>`;
   const rows=L.map(b=>{ const v=num(c[b.id]), s=status(b,v);
     return `<div class="cl-it"><div class="cl-nm">${E(b.name)}</div>
       <div class="cl-in"><input type="number" inputmode="decimal" min="0" step="any" data-cnt="${b.id}" value="${v==null?'':v}" aria-label="Baki ${E(b.name)}"><span>${E(b.unit||'')}</span></div>
@@ -102,7 +103,7 @@ function editHTML(){
     <button type="button" class="btn" data-mode="count" style="width:100%;margin-top:4px">✓ Siap — kembali ke closing</button>`;
 }
 function boxHTML(){
-  return `<div class="cl-head"><h2>📦 Closing kedai</h2>${mode==='count'&&bahan.size?'<button type="button" class="btn sm" data-mode="edit">⚙ Urus bahan</button>':''}</div>
+  return `<div class="cl-head"><h2>📦 Closing kedai</h2>${mode==='count'&&bahan.size&&canEdit?'<button type="button" class="btn sm" data-mode="edit">⚙ Urus bahan</button>':''}</div>
     ${mode==='count'?`<div class="cl-bar"><input type="date" data-day="1" value="${day}" max="${cday(Date.now())}" aria-label="Tarikh closing"><span class="muted" style="font-size:14px">${dayName(day)}</span></div>`:''}
     <div class="cl-body">${!okB?'<div class="cl-empty">Memuatkan…</div>':mode==='edit'?editHTML():countHTML()}</div>`;
 }
@@ -169,7 +170,7 @@ function attach(box){
   });
   box.addEventListener('click',async e=>{
     const t=e.target.closest('button'); if(!t) return;
-    if(t.dataset.mode){ mode=t.dataset.mode; renderAll(true); if(mode==='edit') box.querySelector('[data-bf="new"] input')?.focus(); return; }
+    if(t.dataset.mode){ if(t.dataset.mode==='edit'&&!canEdit) return; mode=t.dataset.mode; renderAll(true); if(mode==='edit') box.querySelector('[data-bf="new"] input')?.focus(); return; }
     try{
       if(t.dataset.save){ t.disabled=true; t.textContent='Menyimpan…'; if(await saveClosing()) renderAll(true); else { t.disabled=false; t.textContent='Simpan closing'; } return; }
       if(t.dataset.send){ t.disabled=true; if(dirty) await saveClosing(); await sendToShop(); renderAll(true); return; }
@@ -212,16 +213,16 @@ window.addEventListener('alfaz:owner',()=>{
   start('Admin');
   if(location.hash==='#closing'){ const b=$('#nav [data-t="closing"]'); b&&b.click(); }
 });
-/* Manager: kad dalam portal staff (selepas senarai barang) */
+/* Staff (termasuk manager): kad dalam portal staff (selepas senarai barang). Hanya manager boleh urus bahan. */
 window.addEventListener('alfaz:staff',e=>{
-  const me=e.detail||{}, old=$('#closeBoxM');
-  if(!me.manager){ if(old){ boxes.delete(old); old.remove(); stop(); } $('#mgrNav')?.remove(); return; }
+  const me=e.detail||{}, old=$('#closeBoxM'), ce=!!me.manager;
+  if(ce!==canEdit){ canEdit=ce; if(!ce&&mode==='edit') mode='count'; if(old) renderAll(true); }
   if(old&&document.body.contains(old)) return;
   const host=$('#shopBoxM')||document.querySelector('#gate .card'); if(!host) return;
   const c=document.createElement('div'); c.className='card'; c.id='closeBoxM';
-  setTimeout(()=>{ (($('#shopBoxM'))||host).after(c); attach(c); start(me.name||'Manager'); mgrNav(host); });
+  setTimeout(()=>{ (($('#shopBoxM'))||host).after(c); attach(c); start(me.name||'Staff'); mgrNav(host); });
 });
-// Butang lompat di atas portal manager: terus ke Senarai barang / Closing tanpa scroll panjang
+// Butang lompat di atas portal staff: terus ke Senarai barang / Closing tanpa scroll panjang
 function mgrNav(host){
   let n=$('#mgrNav'); if(n&&document.body.contains(n)) return;
   n=document.createElement('div'); n.id='mgrNav'; n.className='card';

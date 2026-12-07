@@ -13,34 +13,35 @@ service cloud.firestore {
     // Pemilik: akaun pertama yang menuntut sistem ini. Hanya boleh dicipta sekali.
     function isManager() { return isStaff() && get(staffDoc()).data.get('manager', false) == true; }
 
-    // Senarai barang perlu dibeli: admin & manager sahaja.
+    // Senarai barang perlu dibeli: admin & semua staff.
     match /shop/{id} {
-      allow read, delete: if isOwner() || isManager();
-      allow create, update: if (isOwner() || isManager())
+      allow read, delete: if isOwner() || isStaff();
+      allow create, update: if (isOwner() || isStaff())
         && request.resource.data.keys().hasOnly(['name', 'qty', 'unit', 'shop', 'note', 'urgent', 'daily', 'done', 'by', 'at', 'doneBy', 'doneAt', 'need', 'needBy', 'needAt'])
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80;
     }
 
     // Senarai kedai (untuk senarai barang): admin & manager sahaja.
     match /kedai/{id} {
-      allow read, delete: if isOwner() || isManager();
-      allow create, update: if (isOwner() || isManager())
+      allow read, delete: if isOwner() || isStaff();
+      allow create, update: if (isOwner() || isStaff())
         && request.resource.data.keys().hasOnly(['name', 'ord'])
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
         && request.resource.data.ord is number;
     }
 
-    // Closing kedai: senarai bahan & baki harian. Admin & manager sahaja.
+    // Closing kedai: semua staff boleh kira & simpan baki; senarai bahan diurus admin & manager.
     match /bahan/{id} {
-      allow read, delete: if isOwner() || isManager();
+      allow read: if isOwner() || isStaff();
+      allow delete: if isOwner() || isManager();
       allow create, update: if (isOwner() || isManager())
         && request.resource.data.keys().hasOnly(['name', 'unit', 'min', 'target', 'shop', 'ord'])
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60;
     }
     match /closing/{id} {
-      allow read: if isOwner() || isManager();
+      allow read: if isOwner() || isStaff();
       allow delete: if isOwner();
-      allow create, update: if (isOwner() || isManager())
+      allow create, update: if (isOwner() || isStaff())
         && request.resource.data.keys().hasOnly(['date', 'by', 'at', 'counts'])
         && request.resource.data.counts is map;
     }
