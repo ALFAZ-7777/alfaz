@@ -85,6 +85,7 @@ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9
 save:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
 load:'<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
 out:'<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h11"/>',
+trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>',
 box:'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
 cart:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12l2-8H6.5"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
@@ -98,7 +99,7 @@ bn.innerHTML=[['dash','Utama','home'],['time','Jam','clock'],['leave','Cuti','le
 document.body.appendChild(bn);
 function syncNav(){
   const c=cur();
-  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set','shop','cash','closing'].includes(c))));
+  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set','shop','cash','closing','waste'].includes(c))));
 }
 bn.onclick=e=>{const b=e.target.closest('button'); if(!b) return; if(b.dataset.b==='more') return openMenu(); go(b.dataset.b); syncNav();};
 nav.addEventListener('click',()=>setTimeout(syncNav));
@@ -116,6 +117,7 @@ function openMenu(){
   <button type="button" data-g="emp">${svg('users')}Pekerja &amp; akaun staff</button>
   ${nav.querySelector('[data-t="shop"]')?`<button type="button" data-g="shop">${svg('cart')}Senarai barang</button>`:''}
   ${nav.querySelector('[data-t="closing"]')?`<button type="button" data-g="closing">${svg('box')}Closing kedai</button>`:''}
+  ${nav.querySelector('[data-t="waste"]')?`<button type="button" data-g="waste">${svg('trash')}Wastage</button>`:''}
   ${nav.querySelector('[data-t="cash"]')?`<button type="button" data-g="cash">${svg('money')}Kewangan</button>`:''}
   <button type="button" data-g="set">${svg('gear')}Tetapan</button><hr>
   <button type="button" data-a="save">${svg('save')}Simpan backup</button>

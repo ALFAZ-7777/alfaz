@@ -48,6 +48,23 @@ service cloud.firestore {
     // Kewangan (duit masuk & keluar): admin sahaja.
     match /cash/{id} { allow read, write: if isOwner(); }
 
+    // Wastage: admin & manager. Manager hanya boleh padam rekod sendiri.
+    match /waste/{id} {
+      allow read: if isOwner() || isManager();
+      allow delete: if isOwner() || (isManager() && resource.data.uid == request.auth.uid);
+      allow create: if (isOwner() || isManager())
+        && request.resource.data.keys().hasOnly(['date', 'name', 'unit', 'qty', 'cost', 'amt', 'reason', 'note', 'by', 'uid', 'at', 'pic'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.qty is number && request.resource.data.qty > 0;
+    }
+    match /wastePic/{id} {
+      allow read, delete: if isOwner() || isManager();
+      allow create: if (isOwner() || isManager())
+        && request.resource.data.keys().hasOnly(['data', 'type', 'at'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+    }
+
     // Nama & hak cuti staff untuk manager urus cuti (tiada maklumat gaji).
     // Sijil cuti sakit (MC): staff sendiri, admin & manager sahaja.
     match /mc/{id} {
