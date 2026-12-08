@@ -69,6 +69,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .cal .h{font-size:12px;color:var(--muted);text-align:center;padding:4px 0;font-weight:600}
 .cal .d{min-height:78px;border:1px solid var(--line);border-radius:8px;padding:4px 5px;font-size:12px;min-width:0;overflow:hidden;background:var(--card)}
+.cal .d[data-ds]{cursor:pointer}.cal .d[data-ds]:hover{border-color:var(--pri)}
 .cal .d.out{visibility:hidden}
 .cal .d.rest{background:var(--bg)}
 .cal .d.ph{background:var(--bad-soft);border-color:var(--bad)}
@@ -876,7 +877,7 @@ function renderCal(){
     const lv=db.leaves.filter(l=>l.status!=='R'&&l.from<=ds&&l.to>=ds);
     const cls=['d']; if(ph.length) cls.push('ph'); else if(dow==db.settings.restDay) cls.push('rest'); if(ds===td) cls.push('today');
     const tip=[...ph.map(h=>h.name),...lv.map(l=>(emp(l.emp)?.name||'?')+' – Cuti '+LTYPE[l.type]+(l.status==='P'?' (menunggu)':''))].join('\n');
-    html+=`<div class="${cls.join(' ')}" title="${esc(tip)}"><span class="n">${d}</span>${
+    html+=`<div class="${cls.join(' ')}" title="${esc(tip)}" data-ds="${ds}" role="button" tabindex="0"><span class="n">${d}</span>${
       ph.map(h=>`<span class="ev ph">${esc(h.name)}</span>`).join('')}${
       lv.map(l=>`<span class="ev ${l.status==='A'?'lv':'lp'}">${esc(emp(l.emp)?.name||'?')}</span>`).join('')}</div>`;
   }
@@ -885,6 +886,32 @@ function renderCal(){
   $('#calPH').innerHTML=ph.length?`<table><tbody>${ph.map(h=>`<tr><td>${h.date}</td><td>${HARI[new Date(h.date+'T00:00').getDay()]}</td><td style="white-space:normal">${esc(h.name)}</td></tr>`).join('')}</tbody></table>`
     :'<div class="empty">Tiada cuti umum bulan ini.</div>';
 }
+
+// Tekan tarikh pada kalender → butiran hari itu (cuti umum, siapa bercuti, siapa bekerja)
+function calDay(ds){
+  const dt=new Date(ds+'T00:00'), dow=dt.getDay(), ph=db.holidays.filter(h=>h.date===ds);
+  const lv=db.leaves.filter(l=>l.status!=='R'&&l.from<=ds&&l.to>=ds).sort((a,b)=>(a.status==='P')-(b.status==='P'));
+  const tm=db.times.filter(t=>t.date===ds).sort((a,b)=>String(a.in).localeCompare(b.in));
+  const d2=x=>x.slice(8,10)+'/'+x.slice(5,7);
+  const tags=[...ph.map(h=>`<span class="tag bad">🎉 ${esc(h.name)}</span>`),...(dow==db.settings.restDay?['<span class="tag pri">Hari rehat</span>']:[])].join(' ');
+  const lvH=lv.length?lv.map(l=>{const [s,c]=LSTAT[l.status]||['?','pri'];
+    return `<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${esc(emp(l.emp)?.name||'?')}</b><span class="tag ${c}">${s}</span></div>
+      <div class="muted" style="font-size:14px;margin-top:2px">Cuti ${LTYPE[l.type]||''}${l.converted?' (asal: '+(LTYPE[l.converted]||'')+')':''} · ${d2(l.from)}${l.to!==l.from?'–'+d2(l.to):''} · ${l.days} hari${l.half&&l.half!=='0'?' (separuh hari)':''}</div>
+      ${l.reason?`<div style="font-size:14px;margin-top:2px">“${esc(l.reason)}”</div>`:''}
+      ${l.remark?`<div class="muted" style="font-size:13px;margin-top:2px">💬 ${esc(l.remark)}</div>`:''}
+      ${l.decBy&&l.status!=='P'?`<div class="muted" style="font-size:12px">oleh ${esc(l.decBy)}</div>`:''}
+      ${(window.mcBtn&&l.mc)||l.status==='P'?`<div class="row" style="margin-top:6px;gap:6px">${window.mcBtn&&l.mc?mcBtn(l):''}${l.status==='P'?`<button type="button" class="btn sm ok" onclick="dlg.close();setLeave('${l.id}','A')">Lulus</button><button type="button" class="btn sm bad" onclick="dlg.close();setLeave('${l.id}','R')">Tolak</button>`:''}</div>`:''}</div>`;}).join('')
+    :'<div class="muted" style="padding:8px 0">Tiada staff bercuti.</div>';
+  const tmH=tm.length?tm.map(t=>{const p=timePay(t);return `<div class="row" style="justify-content:space-between;flex-wrap:nowrap;padding:6px 0;border-top:1px solid var(--line);font-size:14px"><span>${esc(emp(t.emp)?.name||'?')}</span><span class="muted">${esc(t.in)}–${t.out?esc(t.out):'sedang bekerja'}${t.out?' · '+hrs(p.total)+' jam':''}${p.otPaid?' · OT '+hrs(p.otPaid):''}</span></div>`;}).join('')
+    :'<div class="muted" style="padding:8px 0">Tiada rekod jam.</div>';
+  $('#dlgBody').innerHTML=`<h2 style="margin:0 0 6px">${HARI[dow]}, ${dt.getDate()} ${MONTHS[dt.getMonth()]} ${dt.getFullYear()}</h2>${tags?`<div style="margin-bottom:8px">${tags}</div>`:''}
+    <div style="font-weight:700;margin-top:10px">Bercuti (${lv.length})</div>${lvH}
+    <div style="font-weight:700;margin-top:14px">Bekerja (${tm.length})</div>${tmH}
+    <div class="row" style="margin-top:14px"><button type="button" class="btn" onclick="dlg.close()">Tutup</button></div>`;
+  dlg.showModal();
+}
+document.addEventListener('click',e=>{ const c=e.target.closest('#calGrid .d[data-ds]'); if(c) calDay(c.dataset.ds); });
+document.addEventListener('keydown',e=>{ if(e.key!=='Enter') return; const c=e.target.closest&&e.target.closest('#calGrid .d[data-ds]'); if(c) calDay(c.dataset.ds); });
 
 /* ---------- Cuti umum siap (Kedah / Kelantan / Terengganu) ---------- */
 // [tarikh, nama, negeri] — '*' = ketiga-tiga negeri. Tarikh cuti Islam ialah anggaran.
