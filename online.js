@@ -327,7 +327,7 @@ function punchAlert(k,id,d){
   const e=emp(d.emp), n=normTime(id,d), name=e?e.name:'Staff';
   const g=k==='in'?n.gIn:n.gOut, dist=g!=null?' · 📍 '+fmtDist(g):'';
   const title=`${k==='in'?'🟢':'🔴'} ${name} punch ${k==='in'?'MASUK':'KELUAR'} ${k==='in'?n.in:n.out}`;
-  const sub=(k==='out'&&n.in&&n.out?'Kerja '+n.in+'–'+n.out+' · '+hrs(workedHours(n))+' jam':'')+dist;
+  const sub=(k==='out'&&n.in&&n.out?'Kerja '+n.in+'–'+n.out:'')+dist;
   notice(title,sub.replace(/^ · /,''),k==='in'?'var(--ok)':'var(--bad)'); beep('note');
   sysNotify(title,sub.replace(/^ · /,'')||'Alfaz Sistem');
 }
@@ -437,7 +437,7 @@ window.reqReject=async rid=>{
 };
 const accCard=document.createElement('div'); accCard.className='card';
 accCard.innerHTML=`<h2>Akaun staff (punch kad &amp; mohon cuti)</h2>
-<p class="muted" style="margin-top:0">Staff log masuk di pautan yang sama dengan ID + PIN 6 digit. Mereka hanya nampak punch kad, cuti dan jam sendiri — bukan gaji.</p>
+<p class="muted" style="margin-top:0">Staff log masuk di pautan yang sama dengan ID + PIN 6 digit. Mereka hanya nampak punch kad, cuti dan jam masuk / keluar sendiri — bukan jumlah jam, OT atau gaji.</p>
 <div class="tbl" id="accList"></div>`;
 document.querySelector('#t-emp .card').after(accCard); document.querySelector('#t-emp .card').after(reqCard);
 function renderAcc(){
@@ -588,7 +588,7 @@ function buildStaff(){
       <div><button class="btn pri">Hantar permohonan</button></div>
     </form></div>
   <div class="card"><h2>Permohonan cuti saya</h2><div class="tbl" id="stLeaves"></div></div>
-  <div class="card"><h2>Jam kerja saya <span class="muted" id="stPer" style="font-weight:400"></span></h2><div class="tbl" id="stTimes"></div></div>`);
+  <div class="card"><h2>Rekod masuk &amp; keluar <span class="muted" id="stPer" style="font-weight:400"></span></h2><div class="tbl" id="stTimes"></div></div>`);
   $('#stLo').onclick=logout;
   $('#pIn').onclick=punchIn; $('#pOut').onclick=punchOut;
   $('#stLeave').onsubmit=applyLeave;
@@ -678,11 +678,9 @@ function renderStaff(){
   const mo=today.slice(0,7), h=+today.slice(8)<=15?1:2, [f,t]=periodRange(mo,h);
   $('#stPer').textContent=periodLabel(mo,h);
   const ts=[...myT].map(([id,d])=>normTime(id,d)).filter(x=>x.date>=f&&x.date<=t).sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in));
-  let tot=0,ot=0;
-  const rows=ts.map(x=>{const w=workedHours(x), oa=+x.otAdd||0, o=(x.out?Math.max(0,w-me.hours):0)+oa; tot+=w; ot+=o;
-    return `<tr><td>${ddmm(x.date)}</td><td>${esc(x.in)} – ${x.out?esc(x.out):'<span class="tag ok">sedang bekerja</span>'}</td><td class="n">${hrs(w)}</td><td class="n">${o?hrs(o):'–'}${oa?`<div style="font-size:11px;color:var(--muted)">+${hrs(oa)} oleh admin</div>`:''}</td></tr>`;}).join('');
-  $('#stTimes').innerHTML=ts.length?`<table><thead><tr><th>Tarikh</th><th>Masa</th><th class="n">Jam</th><th class="n">OT</th></tr></thead><tbody>${rows}</tbody>
-    <tfoot><tr><td colspan="2">Jumlah</td><td class="n">${hrs(tot)}</td><td class="n">${hrs(ot)}</td></tr></tfoot></table><p class="note">Anggaran. Jam & OT muktamad seperti dalam slip gaji.</p>`
+  // staff hanya nampak jam masuk & keluar (tiada jumlah jam / OT)
+  const rows=ts.map(x=>`<tr><td>${ddmm(x.date)}</td><td>${esc(x.in)}</td><td>${x.out?esc(x.out):'<span class="tag ok">sedang bekerja</span>'}</td></tr>`).join('');
+  $('#stTimes').innerHTML=ts.length?`<table><thead><tr><th>Tarikh</th><th>Masuk</th><th>Keluar</th></tr></thead><tbody>${rows}</tbody></table>`
     :'<div class="empty">Tiada rekod dalam tempoh ini.</div>';
 }
 })();
