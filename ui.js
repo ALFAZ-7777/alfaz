@@ -427,6 +427,14 @@ document.addEventListener('click',e=>{const g=e.target.closest('#t-dash [data-go
 wrap('renderDash',o=>function(){ const r=o.apply(this,arguments); compactDash(); return r; });
 
 /* ---------- Gaji padat ---------- */
+// Jumlah + dah dibayar + baki belum dibayar (ikut amaun yang ditanda dibayar)
+function payTot(P){
+  const net=P.reduce((a,p)=>a+p.net,0), paid=P.reduce((a,p)=>a+(p.paid?(+p.paid.net||p.net):0),0), left=P.reduce((a,p)=>a+(p.paid?0:p.net),0);
+  return `<div class="tl-tot" style="display:grid;grid-template-columns:1fr;justify-content:stretch;gap:6px"><div style="display:flex;justify-content:space-between;gap:8px;font-weight:500"><span>Jumlah gaji bersih</span><span>${rm(net)}</span></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;font-weight:500;color:var(--ok)"><span>&#10004; Dah dibayar</span><span>${rm(paid)}</span></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;font-size:16px;font-weight:700;border-top:1px solid var(--line);padding-top:6px"><span>Baki belum dibayar</span><span>${rm(left)}</span></div></div>`;
+}
+window.payTot=payTot;
 function compactPay(){
   const el=$('#payList'); if(!el||!isPhone()||!db.employees.length||typeof curPay!=='function') return;
   const m=$('#payMonth').value, h=+$('#payHalf').value, P=curPay();
@@ -440,7 +448,7 @@ function compactPay(){
   const H=P.filter(p=>p.half), M=P.filter(p=>!p.half), net=P.reduce((a,p)=>a+p.net,0);
   el.innerHTML=(H.length?`<div class="tl-day"><span>Setiap 15 hari — ${esc(periodLabel(m,h))}</span><span>${H.filter(p=>p.paid).length}/${H.length} dibayar</span></div><div class="tl-list">${H.map(item).join('')}</div>`:'')
     +(M.length?`<div class="tl-day"><span>Sebulan sekali — ${esc(monthLabel(m))}</span><span>${M.filter(p=>p.paid).length}/${M.length} dibayar</span></div><div class="tl-list">${M.map(item).join('')}</div>`:'')
-    +`<div class="tl-tot"><span>Jumlah gaji bersih</span><span>${rm(net)}</span></div>`;
+    +payTot(P);
 }
 document.addEventListener('click',e=>{
   const it=e.target.closest('[data-py]'); if(!it) return;

@@ -757,7 +757,7 @@ function renderPay(){
   $('#payList').innerHTML=`<table><thead><tr><th>Pekerja</th><th>Tempoh</th><th class="n">Jam biasa</th><th class="n">Jam OT</th><th class="n">Gaji pokok / jam</th><th class="n">OT</th><th class="n">Cuti berbayar</th><th class="n">Elaun+Bonus</th><th class="n">Kasar</th><th class="n">Potongan</th><th class="n">Bersih</th><th>Status</th><th></th></tr></thead><tbody>
     ${H.length?`<tr><td colspan="${cols}" class="muted" style="font-weight:600;background:var(--bg)">Setiap 15 hari — ${esc(periodLabel(m,h))}</td></tr>${payRows(H)}`:''}
     ${M.length?`<tr><td colspan="${cols}" class="muted" style="font-weight:600;background:var(--bg)">Sebulan sekali — ${esc(monthLabel(m))}</td></tr>${payRows(M)}`:''}</tbody>
-    <tfoot><tr><td colspan="4">Jumlah</td><td class="n">${rm(P.reduce((a,p)=>a+p.basic-p.unpaidDed+p.normalPay,0))}</td><td class="n">${sum('otPay')}</td><td class="n">${sum('leavePay')}</td><td></td><td class="n">${sum('gross')}</td><td class="n">${sum('totalDed')}</td><td class="n">${sum('net')}</td><td colspan="2"></td></tr></tfoot></table>`;
+    <tfoot><tr><td colspan="4">Jumlah</td><td class="n">${rm(P.reduce((a,p)=>a+p.basic-p.unpaidDed+p.normalPay,0))}</td><td class="n">${sum('otPay')}</td><td class="n">${sum('leavePay')}</td><td></td><td class="n">${sum('gross')}</td><td class="n">${sum('totalDed')}</td><td class="n">${sum('net')}</td><td colspan="2"></td></tr></tfoot></table>${window.payTot?payTot(P):''}`;
 }
 async function markPaid(empId,half){
   const m=$('#payMonth').value, p=payroll(empId,m,half);
