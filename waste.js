@@ -56,7 +56,7 @@ let fs=null, who='', myUid='', isAdmin=false, bahan=new Map(), rows=new Map(), u
 let reason=SEBAB[0], month='', pic=null;
 const bList=()=>[...bahan.values()].sort((a,b)=>(a.ord??0)-(b.ord??0)||String(a.name).localeCompare(b.name));
 // kos seunit terakhir bagi bahan (ingat untuk kali seterusnya)
-const lastCost=name=>{ let best=null; rows.forEach(r=>{ if(String(r.name).toLowerCase()===String(name).toLowerCase()&&(!best||r.at>best.at)) best=r; }); return best?best.cost:(window.kosUnitCost?window.kosUnitCost(name):''); };
+const lastCost=name=>{ let best=null; rows.forEach(r=>{ if(String(r.name).toLowerCase()===String(name).toLowerCase()&&(!best||r.at>best.at)) best=r; }); return best?best.cost:''; };
 
 function formHTML(){
   return `<form class="ws-f" data-wf="1">
