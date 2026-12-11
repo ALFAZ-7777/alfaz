@@ -156,7 +156,7 @@ function vMenu(){
 }
 function vBahan(){
   const bl=[...K.bahan].sort((a,b)=>a.name.localeCompare(b.name,'ms')), sl=[...K.sub].sort((a,b)=>a.name.localeCompare(b.name,'ms'));
-  return `<div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn pri" data-new="bahan">+ Tambah bahan</button><button type="button" class="btn" data-imp="1">⇩ Ambil nama dari Closing</button></div>
+  return `<div class="row" style="gap:8px;margin-bottom:8px"><button type="button" class="btn pri" data-new="bahan">+ Tambah bahan</button></div>
     ${bl.length?`<div class="ks-list">${bl.map(b=>{ const H=b.hist||[], up=H.length>1&&H[H.length-1].c>H[H.length-2].c*1.001, dn=H.length>1&&H[H.length-1].c<H[H.length-2].c*0.999;
       return `<div class="ks-it" data-eb="${b.id}"><div class="nm">${E(b.name)}</div><div class="rm">${+b.price>0?RM(bCpu(b))+'<span class="muted" style="font-weight:400">/'+E(b.unit)+'</span>':'<span class="tag warn">Isi harga</span>'}</div>
         <div class="sb">${+b.price>0?`<span>Beli ${RM(b.price)} / ${E(b.qty)} ${E(b.unit)}</span>`:''}${(+b.yld||100)<100?`<span>· hasil ${E(b.yld)}%</span>`:''}${up?'<span class="tag bad">▲ naik</span>':dn?'<span class="tag ok">▼ turun</span>':''}<span>· guna dalam ${used('b',b.id).length}</span></div></div>`;}).join('')}</div>`:'<div class="empty">Belum ada bahan.</div>'}
@@ -298,15 +298,6 @@ function subEdit(id){
     else K.sub.push({id:nid(),...o});
     persist(); dlg().close(); render(); };
 }
-async function importClosing(){
-  const B=$('#kosBox [data-imp]'); if(B){ B.disabled=true; B.textContent='Memuatkan…'; }
-  try{ const q=await fs.collection('bahan').get(); const have=new Set(K.bahan.map(b=>b.name.toLowerCase())); let n=0;
-    q.forEach(d=>{ const x=d.data(), nm=String(x.name||'').trim().slice(0,60); if(!nm||have.has(nm.toLowerCase())) return; have.add(nm.toLowerCase());
-      const u=String(x.unit||'').trim(), unit=UNITS.find(v=>v.toLowerCase()===u.toLowerCase())||'pek'; K.bahan.push({id:nid(),name:nm,unit,price:'',qty:'',yld:100,hist:[]}); n++; });
-    if(n) persist(); render(); const e=$('#kosErr'); if(e){ e.style.color='var(--ok)'; e.textContent=n?`✓ ${n} bahan ditambah dari Closing. Isi harga setiap satu.`:'Tiada bahan baru dari Closing.'; }
-  }catch(err){ render(); const e=$('#kosErr'); if(e) e.textContent='Gagal ambil dari Closing: '+err.message; }
-}
-
 /* ---------- Acara ---------- */
 function wire(box){
   box.addEventListener('click',e=>{
@@ -316,7 +307,6 @@ function wire(box){
     const n=e.target.closest('[data-new]'); if(n){ ({menu:()=>menuEdit(),bahan:()=>bahanEdit(),sub:()=>subEdit()})[n.dataset.new](); return; }
     const eb=e.target.closest('[data-eb]'); if(eb){ bahanEdit(eb.dataset.eb); return; }
     const es=e.target.closest('[data-es]'); if(es){ subEdit(es.dataset.es); return; }
-    if(e.target.closest('[data-imp]')) importClosing();
   });
   box.addEventListener('change',e=>{
     if(e.target.matches('[data-sort]')){ sort=e.target.value; render(); return; }
