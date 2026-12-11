@@ -69,8 +69,8 @@ function render(){
   if(!loaded){ box.innerHTML='<h2>🧮 Kos &amp; Untung</h2><div class="muted" style="margin-top:8px">Memuatkan…</div>'; return; }
   const x=cur?Q.find(v=>v.id===cur):null; if(cur&&!x) cur=null;
   const d=x||blank(), its=[...(d.items||[])]; while(its.length<2) its.push({u:'kg'}); its.push({u:'kg'});
-  box.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><h2>🧮 Kira cepat</h2><span class="tag pri">Admin sahaja</span></div>
-    <div class="kq-sub">${x?`Mengubah: <b>${E(x.name)}</b> · `:''}Isi apa yang dibeli untuk satu masakan. Kiraan keluar terus.</div>
+  box.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><h2>🧮 Kira cepat</h2>${x?'<button type="button" class="btn sm pri" data-a="clr">+ Menu baru</button>':'<span class="tag pri">Admin sahaja</span>'}</div>
+    <div class="kq-sub">${x?`<span class="tag warn">✏ Sedang ubah: ${E(x.name)}</span> `:''}Isi apa yang dibeli untuk satu masakan. Kiraan keluar terus.</div>
     <form data-qf autocomplete="off">
     <div class="kq-st"><i>1</i>Bahan dibeli untuk satu masakan</div>
     <div class="kq-ln h"><span>Bahan</span><span>Berat</span><span></span><span>Harga (RM)</span><span></span></div>
@@ -137,9 +137,11 @@ function wire(box){
     const d=read(), nm=box.querySelector('[name=name]');
     if(!d.items.length){ msg('Isi sekurang-kurangnya satu bahan.',true); return; }
     if(!d.name){ nm.focus(); msg('Isi nama menu dahulu.',true); return; }
+    let name=d.name;
     if(k==='upd'){ const x=Q.find(v=>v.id===cur); if(!x) return; Object.assign(x,d,{at:Date.now()}); }
-    else { let name=d.name; if(Q.some(v=>v.name.toLowerCase()===name.toLowerCase())) name+=' (2)'; const o={id:nid(),...d,name,at:Date.now()}; Q.push(o); cur=o.id; }
-    persist(); render(); msg('✓ Disimpan.');
+    else { let i=2; while(Q.some(v=>v.name.toLowerCase()===name.toLowerCase())) name=d.name+' ('+(i++)+')'; Q.push({id:nid(),...d,name,at:Date.now()}); }
+    // selepas simpan: borang dikosongkan untuk menu seterusnya
+    cur=null; persist(); render(); msg(`✓ "${name}" disimpan. Isi menu seterusnya, atau tekan menu di bawah untuk ubah.`);
   });
 }
 
