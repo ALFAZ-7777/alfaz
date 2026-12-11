@@ -88,8 +88,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   .noprint{display:none!important}
 }
 </style>
+<style id="bootCss">body>header,body>main{visibility:hidden}
+#boot{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0a5430}
+#boot .lg{background:#fff;border-radius:18px;padding:12px 18px}#boot img{display:block;width:150px;height:auto}
+#boot i{width:28px;height:28px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:bootSp .8s linear infinite}
+@keyframes bootSp{to{transform:rotate(360deg)}}</style>
 </head>
 <body>
+<div id="boot" aria-label="Memuatkan"><div class="lg"><img src="icons/logo.png" alt="Alfaz House"></div><i></i></div>
 <header>
   <div class="top">
     <h1 id="coName">Sistem Gaji</h1>
@@ -1072,6 +1078,8 @@ setTimeout(function(){
 <script src="closing.js"></script>
 <script src="mleave.js"></script>
 <script src="waste.js"></script>
+<script>/* skrin pembuka: buang selepas semua skrip siap (elak paparan lama berkelip) */
+(function(){var c=document.getElementById('bootCss');if(c)c.remove();if(!(window.firebase&&window.FIREBASE_CONFIG)){var b=document.getElementById('boot');if(b)b.remove();}})();</script>
 <!-- /ONLINE -->
 </body>
 </html>

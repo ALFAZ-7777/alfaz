@@ -44,7 +44,9 @@ hl.onerror=()=>hl.remove(); document.getElementById('coName').before(hl);
 const LOGO='<div class="logo-card"><img src="icons/logo.png" alt="Alfaz House Dungun" onerror="this.parentNode.remove()"></div>';
 const gate=document.createElement('div'); gate.id='gate'; gate.hidden=true;
 document.body.insertBefore(gate,hdr);
-const show=html=>{hdr.hidden=true;mainEl.hidden=true;gate.hidden=false;gate.innerHTML=html;};
+const bootDone=()=>{ const b=document.getElementById('boot'); if(b) b.remove(); };
+setTimeout(bootDone,25000); // jaga-jaga
+const show=(html,keepBoot)=>{hdr.hidden=true;mainEl.hidden=true;gate.hidden=false;gate.innerHTML=html;if(!keepBoot)bootDone();};
 
 /* Belum disambung ke Firebase: guna versi pelayar (luar talian) seperti biasa. */
 if(!cfg){
@@ -240,7 +242,7 @@ const loadFail=why=>{
   $('#loF').onclick=()=>auth.signOut().then(()=>location.reload());
 };
 const loading=()=>{
-  show('<p class="sub">Memuatkan…</p>');
+  show('<p class="sub">Memuatkan…</p>',true);
   clearTimeout(loadTimer);
   // 8 saat tanpa jawapan: cuba semula dengan sambungan long-polling (sekali)
   loadTimer=setTimeout(()=>{
@@ -356,7 +358,7 @@ function relink(){
 function gotAll(k){
   got[k]=true;
   if(ready||!(got.s&&got.t&&got.l&&got.f)) return;
-  ready=true; loaded(); hdr.hidden=false; mainEl.hidden=false; gate.hidden=true;
+  ready=true; loaded(); hdr.hidden=false; mainEl.hidden=false; gate.hidden=true; bootDone();
   relink(); render(); save(); notifCard();
   window.dispatchEvent(new CustomEvent('alfaz:owner'));
 }
