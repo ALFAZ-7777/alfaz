@@ -101,9 +101,13 @@ function wire(box){
     }catch(err){ alert('Gagal: '+err.message); }
   });
 }
+// Tab sendiri: Zakat (admin sahaja)
 window.addEventListener('alfaz:owner',()=>{
-  setTimeout(()=>{ const cb=$('#cashBox'); if(!cb||$('#zakatBox')) return;
-    const box=document.createElement('div'); box.className='card'; box.id='zakatBox'; cb.after(box); wire(box); render(); },0);
+  setTimeout(()=>{ if($('#zakatBox')) return;
+    const nav=$('#nav'); if(nav&&!nav.querySelector('[data-t="zakat"]')){ const b=document.createElement('button'); b.dataset.t='zakat'; b.textContent='Zakat'; nav.querySelector('[data-t="set"]').before(b); }
+    const sec=document.createElement('section'); sec.id='t-zakat'; sec.className='hide';
+    const box=document.createElement('div'); box.className='card'; box.id='zakatBox'; sec.appendChild(box); $('main').appendChild(sec); wire(box); render();
+    if(location.hash==='#zakat'){ const b=$('#nav [data-t="zakat"]'); b&&b.click(); } },0);
 });
 // kemas kini cadangan baki bank / status bayar bila rekod kewangan berubah
 window.addEventListener('alfaz:cash',()=>{ const b=$('#zakatBox'); if(b&&!b.contains(document.activeElement)) render(); else update(); });
