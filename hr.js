@@ -57,6 +57,9 @@ let fs=null, view='emp', cur=null, docs=[], docsFor=null, LOG=[], REQ=[], dfil='
 const DT={lewat:['Lewat','warn'],ponteng:['Tidak hadir','bad'],amaran:['Amaran','bad'],salah:['Salah laku','bad'],baik:['Pujian','ok']};
 const ym=()=>todayS().slice(0,7);
 const empOf=id=>(db.employees||[]).find(x=>x.id===id);
+// Maklumat yang staff boleh isi sendiri (profile/{empId}); disalin ke rekod pekerja
+const PF=['ic','phone','dob','addr','shirt','ekName','ekRel','ekPhone','bank','epfNo','socsoNo','fhExp','tyExp'];
+let PROF={}, profLoaded=false, mirT=null;
 const emps=()=>(db.employees||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
 const ini=n=>String(n||'?').trim().split(/\s+/).filter(w=>!/^(bin|binti|bt|b)$/i.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 function tenure(s){ if(!s) return ''; let m=(new Date().getFullYear()-+s.slice(0,4))*12+(new Date().getMonth()+1-+s.slice(5,7)); if(new Date().getDate()<+s.slice(8,10)) m--; if(m<0) return 'belum mula'; const y=Math.floor(m/12); return (y?y+' thn ':'')+(m%12)+' bln'; }
@@ -83,7 +86,7 @@ function empListHTML(){
     return `<div class="hr-it" data-emp="${e.id}"><div class="hr-av">${E(ini(e.name))}</div><div style="min-width:0;flex:1"><div class="nm">${E(e.name)}</div>
       <div class="sb"><span>${E(e.pos||'—')}</span>${e.start?`<span>· ${tenure(e.start)}</span>`:''}
       ${a[0]!=='ok'?`<span class="tag ${a[0]}">Sijil makanan: ${a[1]}</span>`:''}${b[0]!=='ok'?`<span class="tag ${b[0]}">Tifoid: ${b[1]}</span>`:''}
-      ${miss.length?`<span class="tag">Belum isi: ${miss.join(', ')}</span>`:''}</div></div><span class="muted">›</span></div>`;}).join('')}</div>`;
+      ${miss.length?`<span class="tag">Belum isi: ${miss.join(', ')}</span>`:''}${e.bankChg?'<span class="tag bad">Akaun bank ditukar</span>':''}${e.profBy==='staff'&&Date.now()-(e.profAt||0)<7*864e5?'<span class="tag ok">✏ Dikemas kini staff</span>':''}</div></div><span class="muted">›</span></div>`;}).join('')}</div>`;
 }
 function profHTML(){
   const e=db.employees.find(x=>x.id===cur); if(!e){ cur=null; return empListHTML(); }
@@ -91,6 +94,8 @@ function profHTML(){
   return `<button class="btn sm" data-a="back">‹ Semua pekerja</button>
   <div class="hr-sec" style="display:flex;gap:12px;align-items:center"><div class="hr-av" style="width:54px;height:54px;font-size:20px">${E(ini(e.name))}</div>
     <div><b style="font-size:16px">${E(e.name)}</b><div class="muted">${E(typeof empNo==='function'?empNo(e):'')} · ${E(e.pos||'—')}</div>${e.start?`<span class="tag ok">Mula ${dmy(e.start)} · ${tenure(e.start)}</span>`:'<span class="tag warn">Tarikh mula belum diisi</span>'}</div></div>
+  ${e.bankChg?`<div class="hr-alert" style="margin-top:12px">🏦 Staff menukar akaun bank: <b>${E(e.bankChg.from)}</b> → <b>${E(e.bankChg.to||'(kosong)')}</b> pada ${new Date(e.bankChg.at).toLocaleDateString('ms-MY')}. <button class="btn sm" data-a="bankok">OK, sudah disemak</button></div>`:''}
+  ${e.profBy==='staff'&&e.profAt?`<div class="note">✏ Maklumat dikemas kini oleh staff pada ${new Date(e.profAt).toLocaleString('ms-MY')}</div>`:''}
   <form id="hrProf">
   <div class="hr-sec"><h3>Peribadi</h3><div class="hr-f">
     <div><label>No. K/P</label><input value="${v('ic')}" disabled title="Ubah di tab Pekerja"></div>
@@ -241,6 +246,27 @@ async function decideReq(st,id){
   render();
 }
 
+/* ---------- Maklumat diisi staff (profile/{empId}) ---------- */
+const pfVal=(o,k)=>String((o&&o[k])??'').trim();
+function applyProfiles(){
+  let ch=false;
+  Object.entries(PROF).forEach(([id,d])=>{ const e=empOf(id); if(!e||d.by!=='staff'||!(d.at>(e.profAt||0))) return;
+    PF.forEach(k=>{ const v=pfVal(d,k), old=pfVal(e,k); if(v===old) return;
+      if(k==='bank'&&old) e.bankChg={from:old,to:v,at:d.at};
+      if(v) e[k]=v; else delete e[k]; });
+    e.profAt=d.at; e.profBy='staff'; ch=true; });
+  if(ch){ save(); if(typeof window.render==='function') window.render(); render(); }
+}
+function schedMirror(){ clearTimeout(mirT); mirT=setTimeout(syncMirror,1500); }
+function syncMirror(){
+  if(!fs||!profLoaded) return;
+  (db.employees||[]).forEach(e=>{ const d=PROF[e.id];
+    if(d&&d.by==='staff'&&d.at>(e.profAt||0)) return; // belum disalin
+    if(d&&PF.every(k=>pfVal(d,k)===pfVal(e,k))) return;
+    const o={by:'admin',at:Date.now()}; PF.forEach(k=>{ const v=pfVal(e,k); if(v) o[k]=v; });
+    fs.doc('profile/'+e.id).set(o).catch(()=>{}); });
+}
+
 /* ---------- Slip ke app staff (diterbit bila tanda dibayar) ---------- */
 let IDX=null, pubT=null;
 function schedulePub(){ clearTimeout(pubT); pubT=setTimeout(()=>publishSlips().catch(e=>console.warn('Terbit slip:',e.message)),1200); }
@@ -273,6 +299,7 @@ function wire(box){
     const rq=ev.target.closest('[data-req]'); if(rq){ const [st,id]=rq.dataset.req.split('|'); decideReq(st,id); return; }
     const a=ev.target.closest('[data-a]'); if(!a) return; const k=a.dataset.a;
     if(k==='back'){ cur=null; render(); }
+    if(k==='bankok'){ const e=empOf(cur); if(e){ delete e.bankChg; save(); render(); dashAlert(); } }
     if(k==='dadd') disDlg(a.dataset.e);
     if(k==='ladd') loanDlg(a.dataset.e||cur);
     if(k==='up'){ const kind=$('#hrKind').value, id=cur, inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,application/pdf';
@@ -301,6 +328,11 @@ function reqBadge(){
 /* ---------- Dashboard: amaran KKM ---------- */
 function dashAlert(){
   const host=$('#t-dash'); if(!host) return;
+  { const B=(db.employees||[]).filter(e=>e.bankChg); let c=$('#hrBank');
+    if(!B.length){ if(c) c.remove(); }
+    else { if(!c){ c=document.createElement('div'); c.id='hrBank'; c.className='hr-alert'; c.style.cssText='cursor:pointer;margin-bottom:12px'; host.prepend(c); }
+      c.onclick=()=>{ view='emp'; cur=B[0].id; docsFor=null; const b=$('#nav [data-t="hr"]'); b&&b.click(); };
+      c.innerHTML=`🏦 <b>${B.map(e=>E(e.name.split(' ')[0])).join(', ')}</b> menukar no. akaun bank — <u>semak</u>`; } }
   let c=$('#hrDash'); const {bad,warn}=kkmIssues();
   if(!bad&&!warn){ if(c) c.remove(); return; }
   if(!c){ c=document.createElement('div'); c.id='hrDash'; c.className='hr-alert'; c.style.cssText='cursor:pointer;margin-bottom:12px'; host.prepend(c);
@@ -316,6 +348,8 @@ window.addEventListener('alfaz:owner',()=>{
   $('main').appendChild(sec); wire($('#hrBox'));
   nav&&nav.addEventListener('click',ev=>{ if(ev.target.closest('[data-t="hr"]')) render(); });
   const rr=()=>{ const b=$('#hrBox'); if(!b||$('#t-hr').classList.contains('hide')) return; if(b.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select')) return; render(); };
+  fs.collection('profile').onSnapshot(q=>{ PROF={}; q.docs.forEach(d=>PROF[d.id]=d.data()); profLoaded=true; applyProfiles(); schedMirror(); dashAlert(); },()=>{});
+  { const os=window.save; if(typeof os==='function') window.save=function(){ const r=os.apply(this,arguments); schedMirror(); return r; }; }
   fs.collection('hrlog').onSnapshot(q=>{ LOG=q.docs.map(d=>({id:d.id,...d.data()})); rr(); },()=>{});
   fs.collection('loanreq').onSnapshot(q=>{ REQ=q.docs.map(d=>({id:d.id,...d.data()})); rr(); reqBadge(); },()=>{});
   ['markPaid','unmarkPaid','markAllPaid'].forEach(n=>{ const o=window[n]; if(typeof o!=='function') return; window[n]=async function(){ const r=await o.apply(this,arguments); schedulePub(); return r; }; });
@@ -356,6 +390,40 @@ window.addEventListener('alfaz:staff',ev=>{
       try{ await f.collection('loanreq').add({emp:me.empId,name:me.name||'',amt,note:String(fm.note.value||'').trim(),status:'P',at:Date.now()}); fm.reset(); }
       catch(err){ lm.textContent='Gagal: '+(err.code==='permission-denied'?'tiada kebenaran':err.message); } fm.querySelector('button').disabled=false; };
     c.onclick=async e=>{ const b=e.target.closest('[data-cx]'); if(b&&confirm('Batal permohonan ini?')) await f.doc('loanreq/'+b.dataset.cx).delete().catch(err=>alert(err.message)); }; };
+  /* Maklumat saya */
+  const SF=[['Peribadi',[['ic','No. K/P','text'],['dob','Tarikh lahir','date'],['phone','Telefon','tel'],['shirt','Saiz baju','sel'],['addr','Alamat','area']]],
+    ['Waris kecemasan',[['ekName','Nama waris','text'],['ekRel','Hubungan','text','Bapa / ibu / suami / isteri'],['ekPhone','Telefon waris','tel']]],
+    ['Bank & caruman',[['bank','Bank & no. akaun','text','Contoh: Maybank 1122 3344 5566'],['epfNo','No. KWSP','text'],['socsoNo','No. PERKESO','text','Biasanya sama dengan No. K/P']]],
+    ['Dokumen KKM (tarikh tamat)',[['fhExp','Sijil Pengendali Makanan','date'],['tyExp','Suntikan anti-tifoid','date']]]];
+  let MP=null, MD=[], open=false;
+  const drawP=()=>{ let c=document.getElementById('sdProf'); if(!c){ const h=$('#pIn')&&$('#pIn').closest('.card'); if(!h) return; c=document.createElement('div'); c.className='card'; c.id='sdProf'; h.after(c); }
+    if(c.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select')) return;
+    const p=MP||{}, all=SF.flatMap(g=>g[1]).map(x=>x[0]), miss=all.filter(k=>!pfVal(p,k)).length;
+    c.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">👤 Maklumat saya ${miss?`<span class="tag warn">${miss} belum diisi</span>`:'<span class="tag ok">Lengkap</span>'}</h2>
+      ${open?`<form id="sdPf" class="form">${SF.map(([t,fl])=>`<div style="grid-column:1/-1"><h3 style="margin:10px 0 0;font-size:15px">${t}</h3></div>${fl.map(([k,l,ty,ph])=>`<div${ty==='area'?' style="grid-column:1/-1"':''}><label>${l}</label>${
+        ty==='area'?`<textarea name="${k}" rows="2" maxlength="200">${E(p[k]||'')}</textarea>`:ty==='sel'?`<select name="${k}">${['','XS','S','M','L','XL','2XL','3XL'].map(s=>`<option${s===(p[k]||'')?' selected':''}>${s}</option>`).join('')}</select>`
+        :`<input name="${k}" type="${ty}" maxlength="100" value="${E(p[k]||'')}"${ph?` placeholder="${E(ph)}"`:''}>`}</div>`).join('')}`).join('')}
+        <div style="grid-column:1/-1"><h3 style="margin:10px 0 0;font-size:15px">Gambar dokumen</h3><div class="note" style="margin-top:2px">IC, kad bank, sijil makanan, kad tifoid</div></div>
+        <div style="grid-column:1/-1" id="sdDocL">${MD.length?MD.map(d=>`<div class="sd-it"><span>${KIND[d.kind]||E(d.kind)}</span><span class="muted" style="font-size:12px">${new Date(d.at).toLocaleDateString('ms-MY')}</span></div>`).join(''):'<div class="muted">Belum ada.</div>'}</div>
+        <div style="grid-column:1/-1" class="row"><select id="sdKind" style="flex:1;width:auto">${Object.entries(KIND).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><button type="button" class="btn" id="sdUp">📷 Muat naik</button></div>
+        <div style="grid-column:1/-1" class="row"><button class="btn pri">💾 Simpan</button><button type="button" class="btn" id="sdPx">Tutup</button></div><div id="sdPm" class="note" style="grid-column:1/-1;margin:0"></div></form>`
+      :`<div class="muted" style="font-size:13.5px">Sila lengkapkan maklumat peribadi, waris kecemasan, bank &amp; dokumen KKM. Maklumat ini dihantar terus kepada majikan.</div><div class="row" style="margin-top:10px"><button class="btn pri" id="sdPo">✏ ${miss?'Isi maklumat':'Kemas kini'}</button></div>`}`;
+    const po=c.querySelector('#sdPo'); if(po) po.onclick=()=>{ open=true; drawP(); };
+    const px=c.querySelector('#sdPx'); if(px) px.onclick=()=>{ open=false; drawP(); };
+    const fm=c.querySelector('#sdPf'); if(!fm) return;
+    fm.onsubmit=async e=>{ e.preventDefault(); const o={by:'staff',at:Date.now()}; const fd=new FormData(fm); PF.forEach(k=>{ const v=String(fd.get(k)??'').trim().slice(0,200); if(v) o[k]=v; });
+      const b=fm.querySelector('.pri'); b.disabled=true;
+      try{ await f.doc('profile/'+me.empId).set(o); MP=o; open=false; drawP(); const m=document.querySelector('#sdProf .muted'); if(m) m.insertAdjacentHTML('beforebegin','<div class="okmsg" style="margin-bottom:6px">✔ Maklumat disimpan &amp; dihantar kepada majikan.</div>'); }
+      catch(err){ b.disabled=false; c.querySelector('#sdPm').textContent='Gagal simpan: '+(err.code==='permission-denied'?'tiada kebenaran':err.message); } };
+    c.querySelector('#sdUp').onclick=()=>{ const kind=c.querySelector('#sdKind').value, inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,application/pdf';
+      inp.onchange=async()=>{ const fl=inp.files[0]; if(!fl) return; const pm=c.querySelector('#sdPm'), up=c.querySelector('#sdUp'); up.disabled=true; up.textContent='Memuat naik…';
+        try{ const m=await window.mcPrep(fl); const rec={emp:me.empId,kind,name:fl.name.slice(0,80),...m,at:Date.now(),by:'staff'}; const ref=await f.collection('hrdoc').add(rec); MD.push({id:ref.id,kind,at:rec.at}); pm.textContent='✔ Gambar dihantar.';
+          const L=c.querySelector('#sdDocL'); if(L) L.innerHTML=MD.map(d=>`<div class="sd-it"><span>${KIND[d.kind]||E(d.kind)}</span><span class="muted" style="font-size:12px">${new Date(d.at).toLocaleDateString('ms-MY')}</span></div>`).join(''); }
+        catch(err){ pm.textContent='Gagal: '+(err.code==='permission-denied'?'tiada kebenaran':(err.message||err)); }
+        up.disabled=false; up.textContent='📷 Muat naik'; };
+      inp.click(); }; };
+  f.doc('profile/'+me.empId).onSnapshot(s=>{ MP=s.data()||{}; drawP(); },()=>{ MP={}; drawP(); });
+  f.collection('hrdoc').where('emp','==',me.empId).get().then(q=>{ MD=q.docs.map(d=>{const x=d.data();return {id:d.id,kind:x.kind,at:x.at};}); if(open) drawP(); }).catch(()=>{});
   f.collection('stdoc').where('emp','==',me.empId).onSnapshot(q=>{ D=q.docs.map(d=>({id:d.id,...d.data()})); drawD(); drawR(); },()=>{ drawD(); drawR(); });
   f.collection('loanreq').where('emp','==',me.empId).onSnapshot(q=>{ R=q.docs.map(d=>({id:d.id,...d.data()})); drawR(); },()=>{});
 });

@@ -95,7 +95,27 @@ service cloud.firestore {
     }
 
     // HR: gambar dokumen pekerja (IC, sijil KKM). Pemilik sahaja.
-    match /hrdoc/{id} { allow read, write: if isOwner(); }
+    // Staff boleh muat naik & lihat dokumen sendiri.
+    match /hrdoc/{id} {
+      allow read, write: if isOwner();
+      allow read: if isStaff() && resource.data.emp == myEmp();
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['emp', 'kind', 'name', 'data', 'type', 'at', 'by'])
+        && request.resource.data.emp == myEmp()
+        && request.resource.data.by == 'staff'
+        && request.resource.data.kind in ['ic', 'bank', 'fh', 'ty', 'other']
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000
+        && request.resource.data.type in ['image/jpeg', 'application/pdf'];
+    }
+
+    // Maklumat peribadi yang staff isi sendiri.
+    match /profile/{empId} {
+      allow read, write: if isOwner();
+      allow read: if isStaff() && empId == myEmp();
+      allow create, update: if isStaff() && empId == myEmp()
+        && request.resource.data.keys().hasOnly(['ic', 'phone', 'dob', 'addr', 'shirt', 'ekName', 'ekRel', 'ekPhone', 'bank', 'epfNo', 'socsoNo', 'fhExp', 'tyExp', 'by', 'at'])
+        && request.resource.data.by == 'staff';
+    }
 
     // HR: rekod disiplin. Pemilik sahaja.
     match /hrlog/{id} { allow read, write: if isOwner(); }
