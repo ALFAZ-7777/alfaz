@@ -620,6 +620,13 @@ function saveTime(ev){
     if(!window.allowOpenTime) return alert('Sila isi masa keluar.');
     rec.punch=true; if(!(old&&old.punch)) rec.open=true;
   }
+  // semak masa kerja terlalu panjang (cth: pilih 12:38 PTG sedangkan maksud 12:38 tengah malam / 00:38)
+  if(rec.out&&rec.in){ const mm=s=>{const [h,m]=s.split(':').map(Number);return h*60+m;}, span=(a,b)=>{let x=b-a;if(x<0)x+=1440;return x;};
+    const fmt=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0'), hm=m=>Math.floor(m/60)+'j '+String(m%60).padStart(2,'0')+'m';
+    const i0=mm(rec.in), o0=mm(rec.out), sp=span(i0,o0);
+    if(sp>16*60){ const alt=(o0+720)%1440, sa=span(i0,alt);
+      if(sa>0&&sa<=16*60&&confirm(`Masa kerja ${hm(sp)} — terlalu panjang.\n\nMungkin maksud keluar pukul ${fmt(alt)}${alt<360?' (tengah malam)':''}? Masa kerja jadi ${hm(sa)}.\n\nOK = tukar ke ${fmt(alt)}\nBatal = simpan seperti ditaip`)) rec.out=fmt(alt);
+      else if(!confirm(`Simpan masa kerja ${hm(span(i0,mm(rec.out)))}? (${rec.in}–${rec.out})`)) return; } }
   const dup=db.times.find(t=>t.emp===rec.emp&&t.date===rec.date&&t.id!==rec.id);
   if(dup&&!confirm('Pekerja ini sudah ada rekod pada tarikh ini. Tambah juga?')) return;
   const i=db.times.findIndex(t=>t.id===rec.id); i>=0?db.times[i]=rec:db.times.push(rec);
@@ -642,7 +649,7 @@ function renderTime(){
   let T={total:0,ot:0,normalPay:0,otPay:0};
   const body=rows.map(t=>{const p=timePay(t);T.total+=p.total;T.ot+=p.otPaid;T.normalPay+=p.normalPay;T.otPay+=p.otPay;
     const otCell=(p.otUnpaid>0.001?`<b>${hrs(p.otPaid)}</b> <span class="tag warn" title="${hrs(p.otUnpaid)} jam melebihi had OT, tidak dibayar">&#9888; (${hrs(p.ot)})</span>`:(p.ot?'<b>'+hrs(p.ot)+'</b>':'–'))+(otAdd(t)?` <span class="tag pri" title="OT tambahan oleh admin">+${hrs(otAdd(t))} admin</span>`:'');
-    const tc=t.type==='normal'?'':`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`;
+    const tc=(t.type==='normal'?'':`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`)+(p.total>16?' <span class="tag bad">&#9888; Semak masa keluar</span>':'');
     return `<tr><td>${t.date}</td><td>${esc(emp(t.emp)?.name||'?')}</td><td>${tc}</td><td>${t.in} – ${t.out}${geoTag(t)}</td><td class="n">${hrs(p.total)}</td><td class="n">${otCell}</td><td class="n">${rm(p.normalPay)}</td><td class="n">${rm(p.otPay)}</td>
     <td><button class="btn sm" onclick="editTime('${t.id}')">Edit</button> <button class="btn sm" onclick="copyTime('${t.id}')">Salin</button> <button class="btn sm bad" onclick="delTime('${t.id}')">Padam</button></td></tr>`;}).join('');
   $('#timeList').innerHTML=rows.length?`<table><thead><tr><th>Tarikh</th><th>Pekerja</th><th>Hari</th><th>Masa</th><th class="n">Jam</th><th class="n">OT dibayar</th><th class="n">Bayaran biasa</th><th class="n">Bayaran OT</th><th></th></tr></thead><tbody>${body}</tbody>
