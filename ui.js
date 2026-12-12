@@ -103,7 +103,7 @@ bn.innerHTML=[['dash','Utama','home'],['time','Jam','clock'],['leave','Cuti','le
 document.body.appendChild(bn);
 function syncNav(){
   const c=cur();
-  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set','shop','cash','closing','waste','kos','menu','zakat','surat'].includes(c))));
+  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set','shop','cash','closing','waste','kos','menu','zakat','surat','hr'].includes(c))));
 }
 bn.onclick=e=>{const b=e.target.closest('button'); if(!b) return; if(b.dataset.b==='more') return openMenu(); go(b.dataset.b); syncNav();};
 nav.addEventListener('click',()=>setTimeout(syncNav));
@@ -119,6 +119,7 @@ function openMenu(){
   sh.innerHTML=`<div class="in" role="dialog" aria-label="Menu"><div class="grab"></div>
   <button type="button" data-g="cal">${svg('cal')}Kalender</button>
   <button type="button" data-g="emp">${svg('users')}Pekerja &amp; akaun staff</button>
+  ${nav.querySelector('[data-t="hr"]')?`<button type="button" data-g="hr">${svg('users')}HR (fail, KKM, roster)</button>`:''}
   ${nav.querySelector('[data-t="shop"]')?`<button type="button" data-g="shop">${svg('cart')}Senarai barang</button>`:''}
   ${nav.querySelector('[data-t="closing"]')?`<button type="button" data-g="closing">${svg('box')}Closing kedai</button>`:''}
   ${nav.querySelector('[data-t="waste"]')?`<button type="button" data-g="waste">${svg('trash')}Wastage</button>`:''}

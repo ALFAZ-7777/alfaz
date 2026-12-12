@@ -1,9 +1,9 @@
 /* Service worker Alfaz Sistem.
    Fail app: rangkaian dahulu (sentiasa versi terbaru), cache jika tiada internet.
    Skrip Firebase (versi tetap): cache dahulu. Data (Firestore/Auth) tidak disentuh. */
-const CACHE = 'alfaz-sistem-v69';
+const CACHE = 'alfaz-sistem-v70';
 const SHELL = ['./', 'index.html', 'online.js', 'mc.js', 'firebase-config.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png', 'icons/logo.png', 'pwa.js', 'ui.js', 'pdf.js', 'shop.js', 'cash.js', 'zakat.js', 'closing.js', 'mleave.js', 'waste.js', 'kos.js', 'surat.js'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png', 'icons/logo.png', 'pwa.js', 'ui.js', 'pdf.js', 'shop.js', 'cash.js', 'zakat.js', 'closing.js', 'mleave.js', 'waste.js', 'kos.js', 'surat.js', 'hr.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}));

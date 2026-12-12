@@ -94,6 +94,15 @@ service cloud.firestore {
                     && request.resource.data.uid == request.auth.uid;
     }
 
+    // HR: gambar dokumen pekerja (IC, sijil KKM). Pemilik sahaja.
+    match /hrdoc/{id} { allow read, write: if isOwner(); }
+
+    // Roster syif: staff boleh baca, pemilik sahaja ubah.
+    match /roster/{id} {
+      allow read: if isOwner() || isStaff();
+      allow write: if isOwner();
+    }
+
     // Data gaji, pekerja & tetapan: pemilik sahaja.
     match /state/{doc} { allow read, write: if isOwner(); }
 
