@@ -33,6 +33,14 @@ css.textContent=`
 .hr-av{width:38px;height:38px;border-radius:50%;background:var(--pri-soft);color:var(--pri);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
 .hr-it .nm{font-weight:700}.hr-it .sb{font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .hr-list{border:1px solid var(--line);border-radius:14px;padding:0 12px}
+.dg-box{border:1px solid #fcd34d;background:linear-gradient(135deg,color-mix(in srgb,#f59e0b 10%,var(--card,#fff)),color-mix(in srgb,#fcd34d 16%,var(--card,#fff)));border-radius:14px;padding:12px;margin-bottom:12px}
+.dg-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.dg-set{display:flex;gap:6px}.dg-set input{flex:1;min-width:0}
+.dg-r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid color-mix(in srgb,#f59e0b 30%,transparent);font-size:14px}
+.dg-r small{display:block;color:var(--muted);font-size:12px}
+.dg-st{border-radius:12px;padding:10px 12px;margin:6px 0 10px;font-size:13.5px;border:1px solid #fcd34d;background:color-mix(in srgb,#f59e0b 12%,transparent)}
+.dg-st.ok{border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:var(--ok-soft)}
+.dg-st b{font-size:15.5px}.dg-bar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--muted) 25%,transparent);margin:8px 0 4px;overflow:hidden}.dg-bar i{display:block;height:100%;background:#f59e0b;border-radius:99px}
 .hr-sec{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
 .hr-sec h3{margin:0 0 6px;font-size:15px}
 .hr-f{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}.hr-f .w{grid-column:1/-1}.hr-f label{margin-top:8px;display:block}
@@ -82,9 +90,25 @@ function render(){
 }
 function msg(t,bad){ const m=$('#hrBox [data-msg]'); if(m){ m.textContent=t; m.style.color=bad?'var(--bad)':'var(--ok)'; clearTimeout(msg.t); msg.t=setTimeout(()=>{ if(m.isConnected) m.textContent=''; },4000);} }
 
+/* Hadiah dokumen lengkap: hadiah barang / baucar, admin sahkan, sekali setiap staff */
+const pfDone=e=>PF.filter(k=>pfVal(e,k)).length;
+function dgHTML(){
+  const g=db.settings.dgGift||'', L=emps();
+  const st=e=>e.dg&&e.dg.given?'given':e.dg&&e.dg.ok?'ok':pfDone(e)===PF.length?'done':'no';
+  const grp={done:[],ok:[],given:[],no:[]}; L.forEach(e=>grp[st(e)].push(e));
+  const row=(e,right,sub)=>`<div class="dg-r"><span><b>${E(e.name)}</b><small>${sub}</small></span>${right}</div>`;
+  return `<div class="dg-box"><div class="dg-h"><b>🎁 Hadiah dokumen lengkap</b>${g?`<span class="tag ok">Aktif</span>`:'<span class="tag">Tidak aktif</span>'}</div>
+    <div class="dg-set"><input data-dgg maxlength="60" placeholder="Hadiah, cth: Baucar makan RM 20" value="${E(g)}"><button type="button" class="btn sm pri" data-dgsave>Simpan</button></div>
+    ${g?`${grp.done.map(e=>row(e,`<button type="button" class="btn sm ok" data-dg="ok" data-id="${e.id}">✔ Sahkan</button>`,`${PF.length}/${PF.length} lengkap · semak maklumat dulu`)).join('')}
+    ${grp.ok.map(e=>row(e,`<button type="button" class="btn sm pri" data-dg="given" data-id="${e.id}">🎁 Sudah beri</button>`,`Layak · disahkan ${dmy(new Date(e.dg.ok).toISOString().slice(0,10))} · belum terima`)).join('')}
+    ${grp.given.map(e=>row(e,`<span class="row" style="gap:6px;flex-wrap:nowrap"><span class="tag ok">Diterima</span><button type="button" class="btn sm" data-dg="undo" data-id="${e.id}" aria-label="Batal">↩</button></span>`,`Hadiah diberi ${dmy(new Date(e.dg.given).toISOString().slice(0,10))}`)).join('')}
+    ${grp.no.length?`<div class="dg-r"><span><b>Belum lengkap: ${grp.no.length} staff</b><small>${grp.no.map(e=>E(e.name.split(' ')[0])+' '+pfDone(e)+'/'+PF.length).join(' · ')}</small></span></div>`:''}
+    <div class="muted" style="font-size:12px;margin-top:6px">Staff nampak hadiah ini dalam kad "Maklumat saya". Bila lengkap, semak maklumat mereka, tekan Sahkan, kemudian "Sudah beri" bila hadiah diserahkan.</div>`
+    :'<div class="muted" style="font-size:12.5px;margin-top:6px">Tulis hadiah dan tekan Simpan untuk mulakan. Kosongkan untuk hentikan.</div>'}</div>`;
+}
 function empListHTML(){
   const L=emps(); if(!L.length) return '<div class="empty">Tiada pekerja. Tambah di tab Pekerja.</div>';
-  return `<div class="hr-list">${L.map(e=>{ const a=kst(e.fhExp), b=kst(e.tyExp), miss=[!e.ekPhone&&'waris',!e.addr&&'alamat'].filter(Boolean);
+  return `${dgHTML()}<div class="hr-list">${L.map(e=>{ const a=kst(e.fhExp), b=kst(e.tyExp), miss=[!e.ekPhone&&'waris',!e.addr&&'alamat'].filter(Boolean);
     return `<div class="hr-it" data-emp="${e.id}"><div class="hr-av">${E(ini(e.name))}</div><div style="min-width:0;flex:1"><div class="nm">${E(e.name)}</div>
       <div class="sb"><span>${E(e.pos||'—')}</span>${e.start?`<span>· ${tenure(e.start)}</span>`:''}
       ${a[0]!=='ok'?`<span class="tag ${a[0]}">Sijil makanan: ${a[1]}</span>`:''}${b[0]!=='ok'?`<span class="tag ${b[0]}">Tifoid: ${b[1]}</span>`:''}
@@ -313,6 +337,12 @@ async function publishSlips(){
 /* ---------- Tindakan ---------- */
 function wire(box){
   box.addEventListener('click',async ev=>{
+    if(ev.target.closest('[data-dgsave]')){ db.settings.dgGift=String($('#hrBox [data-dgg]').value||'').trim().slice(0,60); save(); render(); msg(db.settings.dgGift?'✔ Hadiah disimpan. Staff akan nampak dalam app.':'Hadiah dihentikan.'); return; }
+    const dg=ev.target.closest('[data-dg]'); if(dg){ const e=db.employees.find(x=>x.id===dg.dataset.id); if(!e) return; const a=dg.dataset.dg;
+      if(a==='ok'){ if(!confirm('Sahkan maklumat '+e.name+' sudah betul dan layak dapat hadiah?')) return; e.dg={ok:Date.now()}; }
+      else if(a==='given') e.dg={...(e.dg||{}),given:Date.now()};
+      else if(a==='undo'){ if(!confirm('Batalkan tanda hadiah diterima?')) return; e.dg={ok:(e.dg||{}).ok||Date.now()}; }
+      save(); render(); return; }
     const v=ev.target.closest('[data-v]'); if(v){ view=v.dataset.v; cur=null; render(); return; }
     const em=ev.target.closest('[data-emp]'); if(em){ view='emp'; cur=em.dataset.emp; docsFor=null; render(); box.scrollIntoView({block:'start'}); return; }
     const dv=ev.target.closest('[data-doc]'); if(dv){ const d=docs.find(x=>x.id===dv.dataset.doc); if(d) viewDoc(d); return; }
@@ -390,8 +420,10 @@ window.addEventListener('alfaz:owner',()=>{
 
 /* ---------- Portal staff: slip, surat, mohon ambil gaji awal ---------- */
 let sReady=false;
+let DG={gift:'',st:''}, dgRedraw=null;
 window.addEventListener('alfaz:staff',ev=>{
-  const me=ev.detail||{}; if(sReady||!me.empId) return; sReady=true;
+  const me0=ev.detail||{}; DG={gift:me0.dgGift||'',st:me0.dg||''}; if(sReady){ if(dgRedraw) dgRedraw(); return; }
+  const me=me0; if(!me.empId) return; sReady=true;
   const f=firebase.firestore(); let D=[], R=[];
   const host=()=>{ const b=$('#stBal'); return b&&b.closest('.card'); };
   const mk=(id,after)=>{ let c=document.getElementById(id); if(c) return c; const h=after||host(); if(!h) return null; c=document.createElement('div'); c.className='card'; c.id=id; h.after(c); return c; };
@@ -424,10 +456,18 @@ window.addEventListener('alfaz:staff',ev=>{
     ['Bank & caruman',[['bank','Bank & no. akaun','text','Contoh: Maybank 1122 3344 5566'],['epfNo','No. KWSP','text'],['socsoNo','No. PERKESO','text','Biasanya sama dengan No. K/P']]],
     ['Dokumen KKM (tarikh tamat)',[['fhExp','Sijil Pengendali Makanan','date'],['tyExp','Suntikan anti-tifoid','date']]]];
   let MP=null, MD=[], open=false;
+  const LBL=Object.fromEntries(SF.flatMap(g=>g[1]).map(x=>[x[0],x[1]]));
+  const dgStaff=(p,all,miss)=>{ if(!DG.gift) return '';
+    if(DG.st==='given') return `<div class="dg-st ok">🎁 Hadiah <b>${E(DG.gift)}</b> sudah diterima. Terima kasih!</div>`;
+    if(DG.st==='ok') return `<div class="dg-st ok">🎉 <b>Tahniah!</b> Maklumat anda disahkan. Sila tuntut hadiah <b>${E(DG.gift)}</b> daripada majikan.</div>`;
+    if(!miss) return `<div class="dg-st ok">🎉 <b>Tahniah!</b> Maklumat anda lengkap. Menunggu majikan semak untuk hadiah <b>${E(DG.gift)}</b>.</div>`;
+    const n=all.length-miss;
+    return `<div class="dg-st">🎁 <b>Hadiah: ${E(DG.gift)}</b><div>Lengkapkan semua maklumat &amp; dokumen KKM untuk dapat hadiah.</div><div class="dg-bar"><i style="width:${n/all.length*100}%"></i></div><div class="muted" style="font-size:12.5px">${n} / ${all.length} lengkap · Belum: ${all.filter(k=>!pfVal(p,k)).map(k=>E(LBL[k]||k)).join(', ')}</div></div>`; };
+  dgRedraw=()=>drawP();
   const drawP=()=>{ let c=document.getElementById('sdProf'); if(!c){ const h=$('#pIn')&&$('#pIn').closest('.card'); if(!h) return; c=document.createElement('div'); c.className='card'; c.id='sdProf'; h.after(c); }
     if(c.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select')) return;
     const p=MP||{}, all=SF.flatMap(g=>g[1]).map(x=>x[0]), miss=all.filter(k=>!pfVal(p,k)).length;
-    c.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">👤 Maklumat saya ${miss?`<span class="tag warn">${miss} belum diisi</span>`:'<span class="tag ok">Lengkap</span>'}</h2>
+    c.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">👤 Maklumat saya ${miss?`<span class="tag warn">${miss} belum diisi</span>`:'<span class="tag ok">Lengkap</span>'}</h2>${dgStaff(p,all,miss)}
       ${open?`<form id="sdPf" class="form">${SF.map(([t,fl])=>`<div style="grid-column:1/-1"><h3 style="margin:10px 0 0;font-size:15px">${t}</h3></div>${fl.map(([k,l,ty,ph])=>`<div${ty==='area'?' style="grid-column:1/-1"':''}><label>${l}</label>${
         ty==='area'?`<textarea name="${k}" rows="2" maxlength="200">${E(p[k]||'')}</textarea>`:ty==='sel'?`<select name="${k}">${['','XS','S','M','L','XL','2XL','3XL'].map(s=>`<option${s===(p[k]||'')?' selected':''}>${s}</option>`).join('')}</select>`
         :`<input name="${k}" type="${ty}" maxlength="100" value="${E(p[k]||'')}"${ph?` placeholder="${E(ph)}"`:''}>`}</div>`).join('')}`).join('')}
