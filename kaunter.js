@@ -28,7 +28,8 @@ const dlab=d=>{ const x=new Date(d+'T00:00'); return HARI[x.getDay()].slice(0,3)
 const dlong=d=>{ const x=new Date(d+'T00:00'); return `${HARI[x.getDay()]}, ${x.getDate()} ${BLN[x.getMonth()]} ${x.getFullYear()}`; };
 const fmtT=ms=>ms?new Date(ms).toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
 const errTxt=err=>err&&err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase (firestore.rules).':(err&&err.message)||String(err);
-const meth=m=>m==='Tunai'?'cash':/kad|card|grab|panda|shopee|food|bank/i.test(m)?'bank':'qr';
+const isQR=m=>/qr|duitnow|e-?wallet/i.test(m);
+const meth=m=>m==='Tunai'?'cash':isQR(m)?'qr':'bank';
 const diffTxt=d=>Math.abs(d)<0.005?'Tepat':d>0?'Lebih '+RM(d):'Kurang '+RM(-d);
 const diffCls=d=>Math.abs(d)<0.005?'ok':Math.abs(d)<=TOL?'w':'b';
 const ls={ get(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(_){ return null; } },
@@ -85,12 +86,22 @@ css.textContent=`
 .kt-det img{max-width:100%;max-height:320px;border-radius:8px;border:1px solid var(--line);margin-top:6px}
 .kt-set{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--bg)}
 .kt-set .full{grid-column:1/-1}
+.kt-flt{border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);background:var(--warn-soft);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.kt-flt .kt-h{color:var(--warn)} .kt-flt .kt-h b{white-space:nowrap}
+.kt-fg{border-top:1px solid color-mix(in srgb,var(--warn) 25%,transparent);padding-top:8px;margin-top:8px}
+.kt-fi{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:3px 0}
+.kt-fi label{display:flex;align-items:center;gap:8px;margin:0;color:var(--text);font-size:14px}
+.kt-fi input{width:auto}
+.kt-st{font-size:12px;margin:-2px 0 6px;text-align:right}
 .kt-empty{color:var(--muted);text-align:center;padding:16px;font-size:14px}
 @media (max-width:600px){.kt-kpi{grid-template-columns:1fr 1fr}}`;
 document.head.appendChild(css);
 
 let fs=null, DEF={keep:200,methods:DEF_M.slice()};
 const methods=()=>['Tunai',...(DEF.methods||[]).filter(m=>m&&m!=='Tunai')];
+// Floating: duit lambat masuk bank (cth: kad/chip, ShopeeFood). Tidak masuk Kewangan sehingga admin tanda "dah masuk bank".
+const isFlt=m=>m!=='Tunai'&&(Array.isArray(DEF.flt)?DEF.flt.includes(m):!isQR(m));
+const FP=(...a)=>new firebase.firestore.FieldPath(...a);
 
 /* ---------- Borang closing (dikongsi staff & admin) ---------- */
 function makeForm(host,me,onDone){
@@ -241,7 +252,7 @@ window.addEventListener('alfaz:staff',e=>{
 });
 
 /* ---------- Admin: dalam tab Kewangan ---------- */
-let rows=new Map(), okRows=false, month='', exp='', setOpen=false, aMode='list', cashReady=false;
+let defReady=false, rows=new Map(), okRows=false, month='', exp='', setOpen=false, aMode='list', cashReady=false;
 const imgs=new Map();
 function waText(r){
   const L=[`*Closing cashier — ${dlong(r.date)}*`,`Oleh: ${r.by} (${fmtT(r.at)})`,'','*Jualan*'];
@@ -261,7 +272,8 @@ function detHTML(r){
   return `<div class="kt-det" data-det>
     <h4>Jualan tunai (cashier)</h4>${l('Tunai',RM((r.sales||{}).Tunai||0))}
     <h4>Jualan lain (isi oleh admin)</h4>
-    ${others(r).map(m=>`<label class="kt-r"><span>${E(m)}</span><input data-ks="${E(m)}" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${(r.sales||{})[m]?E(r.sales[m]):''}"></label>`).join('')}
+    ${others(r).map(m=>`<label class="kt-r"><span>${E(m)}${isFlt(m)?' <small class="muted">· floating</small>':''}</span><input data-ks="${E(m)}" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${(r.sales||{})[m]?E(r.sales[m]):''}"></label>
+      ${isFlt(m)&&+(r.sales||{})[m]>0?`<div class="kt-st">${(r.rcv||{})[m]?`<span style="color:var(--ok)">✔ Masuk bank ${E(dlab(r.rcv[m]))}</span> <button type="button" class="btn sm" data-kun="${E(m)}">↩ Batal</button>`:'<span style="color:var(--warn)">⏳ Belum masuk bank</span>'}</div>`:''}`).join('')}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><button type="button" class="btn sm pri" data-kss>Simpan jualan</button><span data-kmsg class="muted"></span></div>
     ${l('<b>Jumlah jualan</b>',RM(r.total))}
     ${(r.out||[]).length?`<h4>Duit keluar dari laci</h4>${r.out.map(o=>l(`${E(o.note)} <span class="muted">· ${E(o.cat)}</span>`,RM(o.amt))).join('')}`:''}
@@ -274,6 +286,18 @@ function detHTML(r){
     <div class="row">${Math.abs(r.diff)>TOL&&!r.ok?'<button type="button" class="btn sm ok" data-kok>✔ Tanda disemak</button>':''}
       <button type="button" class="btn sm" data-kwa>📲 WhatsApp</button><button type="button" class="btn sm bad" data-krm>🗑 Padam</button></div></div>`;
 }
+const fltPend=()=>{ const L=[]; rows.forEach(r=>Object.entries(r.sales||{}).forEach(([k,v])=>{ if(+v>0&&isFlt(k)&&!(r.rcv||{})[k]) L.push({date:r.date,m:k,amt:r2(v)}); })); return L.sort((a,b)=>a.date.localeCompare(b.date)); };
+function fltHTML(){
+  const P=fltPend(); if(!P.length) return '';
+  const g={}; P.forEach(x=>(g[x.m]=g[x.m]||[]).push(x));
+  return `<div class="kt-flt"><div class="kt-h">⏳ Belum masuk bank (floating)<b>${RM(P.reduce((a,x)=>a+x.amt,0))}</b></div>
+    <div class="muted" style="font-size:12px">Tidak dikira dalam Kewangan sehingga ditanda dah masuk.</div>
+    <label class="kt-r"><span>Tarikh duit masuk bank</span><input type="date" data-rd value="${bday(Date.now())}"></label>
+    ${Object.entries(g).map(([m,L])=>`<div class="kt-fg"><div class="kt-h"><span>${E(m)} · ${RM(L.reduce((a,x)=>a+x.amt,0))}</span><button type="button" class="btn sm" data-rall="${E(m)}">Pilih semua</button></div>
+      ${L.map(x=>`<div class="kt-fi"><label><input type="checkbox" data-rc="${x.date}" data-rm="${E(m)}"> ${dlab(x.date)}</label><b>${RM(x.amt)}</b></div>`).join('')}</div>`).join('')}
+    <button type="button" class="btn ok" data-rok style="width:100%;margin-top:10px">✔ Tanda dipilih dah masuk bank</button></div>`;
+}
+function fltBoxes(list,keep){ return list.map(m=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 14px 4px 0;color:var(--text)"><input type="checkbox" data-fl value="${E(m)}" style="width:auto" ${(keep?keep.includes(m):isFlt(m))?'checked':''}> ${E(m)}</label>`).join(''); }
 function renderA(){
   const box=$('#ktBox'); if(!box||aMode==='form') return;
   if(!month) month=bday(Date.now()).slice(0,7);
@@ -289,10 +313,12 @@ function renderA(){
     ${setOpen?`<div class="kt-set"><div><label>Modal awal lalai (RM)</label><input data-sk type="number" min="0" step="0.01" value="${E(DEF.keep)}"></div>
       <div class="muted" style="font-size:12px;align-self:end">Digunakan jika tiada closing sebelumnya. Selepas itu modal = "tinggal modal esok" semalam.</div>
       <div class="full"><label>Cara bayaran selain Tunai (satu setiap baris)</label><textarea data-sm rows="4">${E((DEF.methods||[]).join('\n'))}</textarea></div>
+      <div class="full"><label>Lambat masuk bank (floating) — admin tanda sendiri bila duit masuk</label><div data-sfl>${fltBoxes(DEF.methods||[])}</div></div>
       <div class="full" style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="btn pri" data-ksave>Simpan</button><button type="button" class="btn" data-kset>Tutup</button></div></div>`:''}
     <div class="kt-kpi"><div><small>Jualan ${E(monthLabel(month))}</small><b>${RM(tot)}</b></div><div><small>Purata sehari</small><b>${RM(R.length?tot/R.length:0)}</b></div>
       <div><small>Beza terkumpul</small><b style="color:${dsum<-0.004?'var(--bad)':dsum>0.004?'var(--warn)':'inherit'}">${dsum<-0.004?'− '+RM(-dsum):dsum>0.004?'+ '+RM(dsum):RM(0)}</b></div>
       <div><small>Belum closing</small><b style="color:${miss?'var(--bad)':'inherit'}">${miss} hari</b></div></div>
+    ${fltHTML()}
     ${ms.length?`<div class="kt-bar">${ms.map(([k,v],i)=>`<i style="width:${v/mt*100}%;background:${COL[i%COL.length]}"></i>`).join('')}</div>
       <div class="kt-leg">${ms.map(([k,v],i)=>`<span><i style="background:${COL[i%COL.length]}"></i>${E(k)} ${Math.round(v/mt*100)}% · ${RM(v)}</span>`).join('')}</div>`:''}
     ${R.length?`<div class="kt-list">${R.map(r=>`<div class="kt-day" data-kd="${r.date}"><b>${dlab(r.date)} · ${RM(r.total)}</b><span class="kt-tag ${r.ok&&Math.abs(r.diff)>TOL?'ok':diffCls(r.diff)}">${diffTxt(r.diff)}</span>
@@ -306,6 +332,8 @@ async function loadImg(d){
 }
 function wireA(box){
   const F=makeForm(box,{name:'Admin',emp:'',full:true},rec=>{ aMode='list'; exp=rec.date; month=rec.date.slice(0,7); renderA(); });
+  box.addEventListener('input',e=>{ if(aMode==='list'&&e.target.matches('[data-sm]')){ const w=box.querySelector('[data-sfl]'), was=[...w.querySelectorAll('[data-fl]')].map(i=>[i.value,i.checked]), keep=was.filter(x=>x[1]).map(x=>x[0]);
+    const L=e.target.value.split('\n').map(x=>x.trim()).filter(x=>x&&x.toLowerCase()!=='tunai'); L.forEach(m=>{ if(!was.some(x=>x[0]===m)&&!isQR(m)) keep.push(m); }); w.innerHTML=fltBoxes(L,keep); } });
   box.addEventListener('change',e=>{ if(aMode==='list'&&e.target.matches('[data-km]')){ month=e.target.value||bday(Date.now()).slice(0,7); exp=''; renderA(); } });
   box.addEventListener('click',async e=>{
     if(aMode!=='list') return;
@@ -315,7 +343,8 @@ function wireA(box){
     if(b.dataset.kset!=null){ setOpen=!setOpen; renderA(); }
     else if(b.dataset.ksave!=null){
       const keep=r2(N(box.querySelector('[data-sk]').value)), m=box.querySelector('[data-sm]').value.split('\n').map(x=>x.trim()).filter(x=>x&&x.toLowerCase()!=='tunai').slice(0,10);
-      try{ await fs.doc('kaunterf/_def').set({keep,methods:m}); DEF={keep,methods:m}; setOpen=false; renderA(); }catch(err){ alert('Gagal simpan: '+errTxt(err)); }
+      const flt=[...box.querySelectorAll('[data-fl]:checked')].map(i=>i.value).filter(x=>m.includes(x));
+      try{ await fs.doc('kaunterf/_def').set({keep,methods:m,flt}); DEF={keep,methods:m,flt}; setOpen=false; renderA(); syncCash(); }catch(err){ alert('Gagal simpan: '+errTxt(err)); }
     }
     else if(b.dataset.knew!=null){
       const t=bday(Date.now()), todo=[t,prevD(t)].filter(d=>!rows.has(d));
@@ -328,6 +357,15 @@ function wireA(box){
       const total=r2(Object.values(s).reduce((a,b)=>a+b,0)); b.disabled=true;
       try{ await fs.doc('kaunter/'+r.date).update({sales:s,total}); }catch(err){ b.disabled=false; alert('Gagal simpan: '+errTxt(err)); }
     }
+    else if(b.dataset.rall!=null){ const L=[...box.querySelectorAll('[data-rc]')].filter(i=>i.dataset.rm===b.dataset.rall), on=!L.every(i=>i.checked); L.forEach(i=>i.checked=on); }
+    else if(b.dataset.rok!=null){
+      const L=[...box.querySelectorAll('[data-rc]:checked')], d=box.querySelector('[data-rd]').value;
+      if(!L.length){ alert('Pilih jualan yang sudah masuk bank.'); return; }
+      if(!d){ alert('Pilih tarikh duit masuk bank.'); return; }
+      const bt=fs.batch(); L.forEach(i=>bt.update(fs.doc('kaunter/'+i.dataset.rc),FP('rcv',i.dataset.rm),d)); b.disabled=true;
+      await bt.commit().catch(err=>{ b.disabled=false; alert('Gagal simpan: '+errTxt(err)); });
+    }
+    else if(b.dataset.kun!=null&&r){ await fs.doc('kaunter/'+r.date).update(FP('rcv',b.dataset.kun),firebase.firestore.FieldValue.delete()).catch(err=>alert(errTxt(err))); }
     else if(b.dataset.kok!=null&&r){ await fs.doc('kaunter/'+r.date).update({ok:true}).catch(err=>alert(errTxt(err))); }
     else if(b.dataset.kwa!=null&&r){ window.open('https://wa.me/?text='+encodeURIComponent(waText(r)),'_blank'); }
     else if(b.dataset.krm!=null&&r){
@@ -342,10 +380,11 @@ let syncT=null;
 function syncCash(){
   clearTimeout(syncT);
   syncT=setTimeout(async()=>{
-    if(!okRows||!cashReady||!window.alfazCashRows) return;
+    if(!okRows||!cashReady||!defReady||!window.alfazCashRows) return;
     const have=new Map(window.alfazCashRows().filter(r=>r.auto==='kaunter').map(r=>[r.id,r])), want=new Map();
     rows.forEach(r=>{
-      Object.entries(r.sales||{}).forEach(([k,v])=>{ if(+v>0) want.set(`kt_${r.date}_s${methods().indexOf(k)>=0?methods().indexOf(k):k.replace(/[^A-Za-z0-9]/g,'')}`,{date:r.date,type:'in',cat:'Jualan',amt:r2(v),method:meth(k),note:`Closing cashier · ${k}`,auto:'kaunter'}); });
+      Object.entries(r.sales||{}).forEach(([k,v])=>{ if(!(+v>0)) return; const f=isFlt(k), rd=(r.rcv||{})[k]; if(f&&!rd) return; // floating: tunggu admin tanda dah masuk bank
+        want.set(`kt_${r.date}_s${methods().indexOf(k)>=0?methods().indexOf(k):k.replace(/[^A-Za-z0-9]/g,'')}`,{date:f?rd:r.date,type:'in',cat:'Jualan',amt:r2(v),method:meth(k),note:f?`Closing cashier · ${k} (jualan ${dlab(r.date)})`:`Closing cashier · ${k}`,auto:'kaunter'}); });
       (r.out||[]).forEach((o,i)=>{ if(+o.amt>0) want.set(`kt_${r.date}_o${i}`,{date:r.date,type:'out',cat:o.cat||'Lain-lain',amt:r2(o.amt),method:'cash',note:`${o.note} (duit laci · ${r.by})`,auto:'kaunter'}); });
     });
     const ops=[];
@@ -358,12 +397,13 @@ function dashAlert(){
   const host=$('#t-dash'); if(!host||!okRows) return;
   const t=bday(Date.now()), y=prevD(t), lim=(()=>{ const x=new Date(t+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()-14); return x.toISOString().slice(0,10); })();
   const bad=[...rows.values()].filter(r=>r.date>=lim&&r.diff<-TOL&&!r.ok).sort((a,b)=>b.date.localeCompare(a.date));
-  const missY=rows.size&&!rows.has(y);
+  const missY=rows.size&&!rows.has(y), old=(()=>{ const x=new Date(t+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()-5); return x.toISOString().slice(0,10); })();
+  const late=fltPend().filter(x=>x.date<old), lateT=late.reduce((a,x)=>a+x.amt,0);
   let c=$('#ktDash');
-  if(!bad.length&&!missY){ if(c) c.remove(); return; }
+  if(!bad.length&&!missY&&!late.length){ if(c) c.remove(); return; }
   if(!c){ c=document.createElement('div'); c.id='ktDash'; c.className='hr-alert'; c.style.cssText='cursor:pointer;margin-bottom:12px'; host.prepend(c); }
   c.onclick=()=>{ exp=bad[0]?bad[0].date:''; month=(bad[0]?bad[0].date:t).slice(0,7); const b=$('#nav [data-t="cash"]'); b&&b.click(); renderA(); setTimeout(()=>{ const k=$('#ktBox'); k&&k.scrollIntoView({block:'start'}); },60); };
-  c.innerHTML=`💵 <b>Closing cashier:</b> ${bad.length?`duit kurang ${bad.map(r=>`${dlab(r.date)} (${RM(-r.diff)})`).join(', ')}`:''}${bad.length&&missY?' · ':''}${missY?`belum closing ${dlab(y)}`:''} — <u>semak</u>`;
+  c.innerHTML=`💵 <b>Closing cashier:</b> ${bad.length?`duit kurang ${bad.map(r=>`${dlab(r.date)} (${RM(-r.diff)})`).join(', ')}`:''}${bad.length&&missY?' · ':''}${missY?`belum closing ${dlab(y)}`:''}${(bad.length||missY)&&late.length?' · ':''}${late.length?`${RM(lateT)} floating belum masuk bank lebih 5 hari`:''} — <u>semak</u>`;
 }
 let ready=false;
 window.addEventListener('alfaz:owner',()=>{
@@ -371,7 +411,7 @@ window.addEventListener('alfaz:owner',()=>{
   const sec=$('#t-cash'); if(!sec) return;
   const box=document.createElement('div'); box.className='card'; box.id='ktBox'; sec.prepend(box);
   wireA(box); renderA();
-  fs.doc('kaunterf/_def').onSnapshot(d=>{ if(d.exists) DEF={...DEF,...d.data()}; if(!setOpen) renderA(); },()=>{});
+  fs.doc('kaunterf/_def').onSnapshot(d=>{ if(d.exists) DEF={...DEF,...d.data()}; defReady=true; if(!setOpen) renderA(); syncCash(); dashAlert(); },()=>{ defReady=true; syncCash(); });
   fs.collection('kaunter').orderBy('date','desc').limit(400).onSnapshot(s=>{
     s.docChanges().forEach(c=>c.type==='removed'?rows.delete(c.doc.id):rows.set(c.doc.id,{...c.doc.data(),date:c.doc.id}));
     okRows=true; renderA(); syncCash(); dashAlert();
