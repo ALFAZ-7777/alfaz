@@ -296,7 +296,7 @@ function compactEmp(){
     const pay=isMonthly(e)?rm(e.basic)+'/bln':rm(e.rate)+'/jam', on=e.uid&&e.access!==false;
     const st=!online?'':!e.uid?'<span class="tag" style="background:var(--bg);color:var(--muted);border:1px solid var(--line)">Tiada akaun</span>':on?`<span class="tag ok">ID: ${esc(e.login||'')}</span>`:'<span class="tag bad">Akses dibuang</span>';
     return `<div class="tl-it" data-em="${e.id}"><div class="tl-nm">${esc(e.name)}</div><div class="tl-rm">${pay}</div>
-      <div class="tl-sub">${e.pos?`<span>${esc(e.pos)}</span>`:''}${e.role==='manager'?'<span class="tag pri">Manager</span>':''}<span>${e.freq==='monthly'?'Bayar bulanan':'Bayar 15 hari'}</span>${e.phone?`<span>· ${esc(e.phone)}</span>`:''}${st}</div></div>`;}).join('')}</div>
+      <div class="tl-sub">${e.pos?`<span>${esc(e.pos)}</span>`:''}${e.role==='manager'?'<span class="tag pri">Manager</span>':''}${e.end?`<span class="tag warn">Berhenti ${e.end.slice(8,10)}/${e.end.slice(5,7)}/${e.end.slice(0,4)}</span>`:''}<span>${e.freq==='monthly'?'Bayar bulanan':'Bayar 15 hari'}</span>${e.phone?`<span>· ${esc(e.phone)}</span>`:''}${st}</div></div>`;}).join('')}</div>
     <div class="tl-tot"><span>Jumlah pekerja</span><span>${db.employees.length}</span></div>`;
 }
 document.addEventListener('click',e=>{
@@ -411,7 +411,7 @@ css3.textContent=`
 document.head.appendChild(css3);
 function compactDash(){
   if(!isPhone()) return;
-  const m=$('#dashMonth').value, P=db.employees.map(e=>payroll(e.id,m)), sum=k=>P.reduce((a,p)=>a+p[k],0), td=today();
+  const m=$('#dashMonth').value, AE=db.employees.filter(e=>!e.end||e.end>=m+'-01'), P=AE.map(e=>payroll(e.id,m)), sum=k=>P.reduce((a,p)=>a+p[k],0), td=today();
   const tt=db.times.filter(t=>t.date===td), working=tt.filter(t=>t.punch&&!t.out).length;
   const onLeave=db.leaves.filter(l=>l.status==='A'&&l.from<=td&&l.to>=td).length;
   const pend=db.leaves.filter(l=>l.status==='P').length;
@@ -419,13 +419,13 @@ function compactDash(){
   if(ds) ds.innerHTML=`<div class="db-hero"><div><div class="lbl">Gaji bersih · ${esc(monthLabel(m))}</div><div class="big">${rm(sum('net'))}</div></div>
     <div class="row3"><div><b>${rm(sum('gross'))}</b><span>Kasar</span></div><div><b>${HM(sum('hN')+sum('hOT'))}</b><span>Jumlah jam</span></div><div><b>${rm(sum('otPay'))}</b><span>OT · ${HM(sum('hOT'))}</span></div></div></div>
     <div class="db-chips">
-      <div class="db-chip" data-go="emp"><b>${db.employees.length}</b><span>Pekerja</span></div>
+      <div class="db-chip" data-go="emp"><b>${db.employees.filter(e=>!e.end||e.end>=td).length}</b><span>Pekerja</span></div>
       <div class="db-chip" data-go="time"><b>${working}</b><span>Sedang kerja</span></div>
       <div class="db-chip ${pend?'warn':''}" data-go="leave"><b>${pend}</b><span>Cuti menunggu</span></div>
       <div class="db-chip" data-go="cal"><b>${onLeave}</b><span>Bercuti hari ini</span></div></div>`;
   const dp=$('#dashPay');
   if(dp&&db.employees.length&&typeof adjKey==='function'){
-    const H=db.employees.filter(e=>e.freq!=='monthly'), M=db.employees.filter(e=>e.freq==='monthly');
+    const H=AE.filter(e=>e.freq!=='monthly'), M=AE.filter(e=>e.freq==='monthly');
     const row=(lbl,list,h)=>{const n=list.length, paid=list.filter(e=>db.paid[adjKey(e.id,m,h)]).length, pct=n?Math.round(paid/n*100):0;
       return `<div data-go="pay"><div class="top"><span>${lbl}</span><b style="color:${paid===n?'var(--ok)':'var(--warn)'}">${paid}/${n} dibayar</b></div><div class="db-bar"><i style="width:${pct}%"></i></div></div>`;};
     dp.innerHTML=`<div class="db-pay">${H.length?row('1–15 '+monthLabel(m).split(' ')[0],H,1)+row('16–'+lastDay(m)+' '+monthLabel(m).split(' ')[0],H,2):''}${M.length?row('Sebulan sekali',M,0):''}</div>`;

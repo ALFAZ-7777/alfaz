@@ -483,9 +483,10 @@ function earnings(empId,month,half){
   const A=(!half&&e.freq!=='monthly')?[getAdj(empId,month,1),getAdj(empId,month,2)]:[getAdj(empId,month,half)];
   const a=A[A.length-1], sumA=k=>A.reduce((t,x)=>t+(+x[k]||0),0);
   const allow=r2((+e.allow||0)*part), bonus=sumA('bonus'), ded=sumA('ded'), pcb=sumA('pcb');
+  const pb=r2(sumA('pb')), lvPay=r2(sumA('lv')), lvDays=sumA('lvd'); // bonus prestasi; bayaran baki cuti (staff berhenti, tiada KWSP)
   const attI=+half===1?null:attEval(e,month), att=attI?attI.amt:0;
-  const gross=basic-unpaidDed+normalPay+otPay+leavePay+allow+bonus+att;
-  return {att,attI,e,monthly,basic,unpaidDed,hr:r2(hourlyRate(e)),days:ts.length,hN,hOT,otUnpaid,normalPay:r2(normalPay),otPay:r2(otPay),paidLeaveDays,unpaidDays,leavePay:r2(leavePay),
+  const gross=basic-unpaidDed+normalPay+otPay+leavePay+allow+bonus+att+pb+lvPay;
+  return {att,attI,pb,lvPay,lvDays,noEpf:lvPay,e,monthly,basic,unpaidDed,hr:r2(hourlyRate(e)),days:ts.length,hN,hOT,otUnpaid,normalPay:r2(normalPay),otPay:r2(otPay),paidLeaveDays,unpaidDays,leavePay:r2(leavePay),
     allow,bonus,ded,pcb,note:a.note||'',gross:r2(gross)};
 }
 /* Pendahuluan / pinjaman (e.loans): potongan ikut tempoh gaji */
@@ -493,7 +494,7 @@ const addM=(m,n)=>{const [y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1
 function loanSched(e,L){
   const out={}, mon=e.freq==='monthly'; let rem=r2(L.amt), m=L.sm, h=mon?0:(+L.sh||1), n=0;
   const per=L.kind==='adv'?rem:(+L.per||rem);
-  while(rem>0.004&&n<240&&m){ const d=r2(Math.min(per,rem)); out[m+'#'+h]=d; rem=r2(rem-d); if(mon) m=addM(m,1); else if(h===1) h=2; else { h=1; m=addM(m,1); } n++; }
+  while(rem>0.004&&n<240&&m){ const d=(e.loanDue&&(m+'#'+h)>=e.loanDue)?rem:r2(Math.min(per,rem)); /* staff berhenti: baki dipotong penuh */ out[m+'#'+h]=d; rem=r2(rem-d); if(mon) m=addM(m,1); else if(h===1) h=2; else { h=1; m=addM(m,1); } n++; }
   return out;
 }
 function loanDed(e,month,h){
@@ -510,10 +511,10 @@ function payroll(empId,month,half=0){
   const s=db.settings, e=emp(empId), h=e.freq==='monthly'?0:+half;
   const p=earnings(empId,month,h);
   // caruman: sebulan / gaji 16–akhir (dikira atas gaji sebulan penuh); tiada pada gaji 1–15
-  let base={gross:0,otPay:0};
-  if(h===0) base=p; else if(h===2){const a=earnings(empId,month,1); base={gross:a.gross+p.gross,otPay:a.otPay+p.otPay};}
+  let base={gross:0,otPay:0,noEpf:0};
+  if(h===0) base=p; else if(h===2){const a=earnings(empId,month,1); base={gross:a.gross+p.gross,otPay:a.otPay+p.otPay,noEpf:a.noEpf+p.noEpf};}
   const stat=e.statutory!=='0'&&h!==1;
-  const epfBase=base.gross-base.otPay, socBase=Math.min(base.gross,+s.socsoCap);
+  const epfBase=base.gross-base.otPay-(base.noEpf||0), socBase=Math.min(base.gross,+s.socsoCap);
   const epfE=stat?Math.ceil(epfBase*s.epfE/100):0, epfR=stat?Math.ceil(epfBase*s.epfR/100):0;
   const socE=stat?r2(socBase*s.socsoE/100):0, socR=stat?r2(socBase*s.socsoR/100):0;
   const eisE=stat?r2(socBase*s.eisE/100):0, eisR=stat?r2(socBase*s.eisR/100):0;
@@ -558,7 +559,7 @@ function payTypeUI(f){const m=f.elements.payType.value==='monthly', r=f.elements
   r.closest('div').hidden=m; b.closest('div').hidden=!m; r.required=!m; b.required=m;}
 function renderEmp(){
   $('#empList').innerHTML=db.employees.length?`<table><thead><tr><th>Nama</th><th>Jawatan</th><th class="n">Gaji</th><th class="n">Jam/hari</th><th class="n">Elaun</th><th>Cuti T/S</th><th></th></tr></thead><tbody>${
-    db.employees.map(e=>`<tr><td><b>${esc(e.name)}</b><div class="muted" style="font-size:12px">${esc(e.ic)}</div></td><td>${esc(e.pos)}</td><td class="n">${isMonthly(e)?rm(e.basic)+' /bulan':rm(e.rate)+' /jam'}<div class="muted" style="font-size:12px">Bayar ${e.freq==='monthly'?'sebulan sekali':'setiap 15 hari'}</div></td><td class="n">${hrs(e.hours)}</td><td class="n">${rm(e.allow)}</td><td>${e.al} / ${e.sl}</td>
+    db.employees.map(e=>`<tr><td><b>${esc(e.name)}</b>${e.end?` <span class="tag warn">Berhenti ${ddmm(e.end)}</span>`:''}<div class="muted" style="font-size:12px">${esc(e.ic)}</div></td><td>${esc(e.pos)}</td><td class="n">${isMonthly(e)?rm(e.basic)+' /bulan':rm(e.rate)+' /jam'}<div class="muted" style="font-size:12px">Bayar ${e.freq==='monthly'?'sebulan sekali':'setiap 15 hari'}</div></td><td class="n">${hrs(e.hours)}</td><td class="n">${rm(e.allow)}</td><td>${e.al} / ${e.sl}</td>
     <td><button class="btn sm" onclick="editEmp('${e.id}')">Edit</button> <button class="btn sm bad" onclick="delEmp('${e.id}')">Padam</button></td></tr>`).join('')}</tbody></table>`
     :'<div class="empty">Belum ada pekerja. Tambah di atas.</div>';
 }
@@ -839,10 +840,12 @@ function paidCell(p){
 }
 function payRows(P){
   return P.map(p=>`<tr><td><b>${esc(p.e.name)}</b><div class="muted" style="font-size:12px">${p.monthly?'Bulanan':'Per jam'}</div>${p.unpaidDays?`<div class="muted" style="font-size:12px">${p.unpaidDays} hari tanpa gaji</div>`:''}${p.otUnpaid>0.001?`<div style="font-size:12px;color:var(--warn)">&#9888; ${hrs(p.otUnpaid)} jam OT melebihi had</div>`:''}${p.attI?`<div style="font-size:12px;color:${p.attI.ok?'var(--ok)':'var(--muted)'};white-space:normal">${p.attI.ok?'&#11088; Kehadiran penuh +'+rm(p.attI.amt):'&#10007; Tiada elaun kehadiran'+(p.attI.why.length?': '+esc(p.attI.why.join(', ')):'')}${p.attI.ov?' (laras)':''}</div>`:''}</td>
-    <td>${p.half==1?'1–15':p.half==2?'16–'+lastDay(p.month):'1–'+lastDay(p.month)}</td><td class="n">${hrs(p.hN)}</td><td class="n">${hrs(p.hOT)}</td><td class="n">${rm(p.basic-p.unpaidDed+p.normalPay)}</td><td class="n">${rm(p.otPay)}</td><td class="n">${rm(p.leavePay)}</td><td class="n">${rm(p.allow+p.bonus+p.att)}</td><td class="n">${rm(p.gross)}</td><td class="n">${rm(p.totalDed)}</td><td class="n"><b>${rm(p.net)}</b></td>
+    <td>${p.half==1?'1–15':p.half==2?'16–'+lastDay(p.month):'1–'+lastDay(p.month)}</td><td class="n">${hrs(p.hN)}</td><td class="n">${hrs(p.hOT)}</td><td class="n">${rm(p.basic-p.unpaidDed+p.normalPay)}</td><td class="n">${rm(p.otPay)}</td><td class="n">${rm(p.leavePay)}</td><td class="n">${rm(p.allow+p.bonus+p.att+p.pb+p.lvPay)}</td><td class="n">${rm(p.gross)}</td><td class="n">${rm(p.totalDed)}</td><td class="n"><b>${rm(p.net)}</b></td>
     <td>${paidCell(p)}</td><td><button class="btn sm" onclick="adjust('${p.e.id}',${p.half})">Laras</button> <button class="btn sm pri" onclick="slip('${p.e.id}',${p.half})">Slip</button></td></tr>`).join('');
 }
-const curPay=()=>{const m=$('#payMonth').value,h=+$('#payHalf').value;return db.employees.map(e=>payroll(e.id,m,h));};
+// Pekerja aktif bagi tempoh: staff yang sudah berhenti (e.end) tidak muncul selepas tarikh akhir
+const activeIn=(e,from)=>!e.end||e.end>=from;
+const curPay=()=>{const m=$('#payMonth').value,h=+$('#payHalf').value;return db.employees.filter(e=>activeIn(e,periodRange(m,e.freq==='monthly'?0:h)[0])).map(e=>payroll(e.id,m,h));};
 function renderPay(){
   const m=$('#payMonth').value, h=+$('#payHalf').value;
   if(!db.employees.length){$('#payList').innerHTML='<div class="empty">Tiada pekerja.</div>';$('#payAllBtn').hidden=true;return;}
@@ -886,7 +889,9 @@ function adjust(empId,half){
 }
 function saveAdj(ev,empId,half){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
-  db.adj[adjKey(empId,$('#payMonth').value,half)]={bonus:+f.bonus||0,ded:+f.ded||0,pcb:+f.pcb||0,note:f.note,...(f.att?{att:f.att}:{})};
+  const k=adjKey(empId,$('#payMonth').value,half), o={...(db.adj[k]||{}),bonus:+f.bonus||0,ded:+f.ded||0,pcb:+f.pcb||0,note:f.note}; // kekalkan prestasi / bayaran akhir
+  if(f.att) o.att=f.att; else delete o.att;
+  db.adj[k]=o;
   save(); dlg.close(); render();
 }
 const hm=h=>{const t=Math.round((+h||0)*60);return Math.floor(t/60)+'j '+String(t%60).padStart(2,'0')+'m';};
@@ -946,7 +951,7 @@ function slip(empId,half){
   info.push(['Bank',esc(maskBank(e.bank))],[p.monthly?'Gaji pokok':'Kadar sejam',p.monthly?rm(e.basic)+' / bulan':rm(p.hr)]);
   const earn=`${line(p.half?'Gaji pokok (separuh bulan)':'Gaji pokok',p.basic)}${p.unpaidDed?`<tr><td>Cuti tanpa gaji<small>${p.unpaidDays} hari</small></td><td class="n">-${n2(p.unpaidDed)}</td></tr>`:''}
       ${p.normalPay?normDetail(p):''}${p.otPay?otDetail(empId,m,p.half):''}
-      ${line('Cuti berbayar',p.leavePay,p.paidLeaveDays+' hari')}${line(p.half?'Elaun (separuh bulan)':'Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}${line('Elaun kehadiran penuh',p.att)}
+      ${line('Cuti berbayar',p.leavePay,p.paidLeaveDays+' hari')}${line(p.half?'Elaun (separuh bulan)':'Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}${line('Elaun kehadiran penuh',p.att)}${line('Bonus prestasi',p.pb)}${line('Bayaran baki cuti tahunan',p.lvPay,p.lvDays?p.lvDays+' hari':'')}
       ${p.otUnpaid>0.001?`<tr><td colspan="2" class="os-warn">&#9888; ${hrs(p.otUnpaid)} jam OT melebihi had, tidak dibayar</td></tr>`:''}
       ${hasDed?'':'<tr><td>Potongan<small>Tiada potongan bagi tempoh ini</small></td><td class="n">–</td></tr>'}
       <tr class="t"><td>JUMLAH PENDAPATAN</td><td class="n">${n2(p.gross)}</td></tr>`.replace(/<td class="n">RM /g,'<td class="n">');
@@ -977,23 +982,24 @@ function slip(empId,half){
 }
 function exportCSV(){
   const m=$('#payMonth').value;
-  const head=['Nama','No IC','Bank','Kekerapan','Tempoh','Jenis','Gaji pokok','Potongan cuti tanpa gaji','Jam biasa','Jam OT','Gaji jam / hari rehat & cuti umum','OT','Cuti berbayar','Elaun','Bonus','Elaun kehadiran','Kasar','KWSP pekerja','PERKESO pekerja','SIP pekerja','PCB','Potongan lain','Bersih','KWSP majikan','PERKESO majikan','SIP majikan','Status','Tarikh dibayar'];
-  const rows=curPay().map(p=>{const e=p.e;return [e.name,e.ic,e.bank,p.half?'15 hari':'Sebulan',periodLabel(m,p.half),p.monthly?'Bulanan':'Per jam',p.basic,p.unpaidDed,hrs(p.hN),hrs(p.hOT),p.normalPay,p.otPay,p.leavePay,p.allow,p.bonus,p.att,p.gross,p.epfE,p.socE,p.eisE,p.pcb,p.ded,p.net,p.epfR,p.socR,p.eisR,p.paid?'Dibayar':'Belum',p.paid?ddmm(p.paid.date):''];});
+  const head=['Nama','No IC','Bank','Kekerapan','Tempoh','Jenis','Gaji pokok','Potongan cuti tanpa gaji','Jam biasa','Jam OT','Gaji jam / hari rehat & cuti umum','OT','Cuti berbayar','Elaun','Bonus','Elaun kehadiran','Bonus prestasi','Bayaran baki cuti','Kasar','KWSP pekerja','PERKESO pekerja','SIP pekerja','PCB','Potongan lain','Bersih','KWSP majikan','PERKESO majikan','SIP majikan','Status','Tarikh dibayar'];
+  const rows=curPay().map(p=>{const e=p.e;return [e.name,e.ic,e.bank,p.half?'15 hari':'Sebulan',periodLabel(m,p.half),p.monthly?'Bulanan':'Per jam',p.basic,p.unpaidDed,hrs(p.hN),hrs(p.hOT),p.normalPay,p.otPay,p.leavePay,p.allow,p.bonus,p.att,p.pb,p.lvPay,p.gross,p.epfE,p.socE,p.eisE,p.pcb,p.ded,p.net,p.epfR,p.socR,p.eisR,p.paid?'Dibayar':'Belum',p.paid?ddmm(p.paid.date):''];});
   const csv=[head,...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
   download(`gaji-${m}.csv`,'﻿'+csv,'text/csv');
 }
 
 /* ---------- Utama ---------- */
 function renderDash(){
-  const m=$('#dashMonth').value, P=db.employees.map(e=>payroll(e.id,m)), s=k=>P.reduce((a,p)=>a+p[k],0);
+  const m=$('#dashMonth').value, P=db.employees.filter(e=>activeIn(e,m+'-01')).map(e=>payroll(e.id,m)), s=k=>P.reduce((a,p)=>a+p[k],0);
   const pend=db.leaves.filter(l=>l.status==='P');
   const onLeave=db.leaves.filter(l=>l.status==='A'&&l.from<=today()&&l.to>=today()).length;
-  $('#dashStats').innerHTML=[['Pekerja',db.employees.length],['Jumlah jam',hrs(s('hN')+s('hOT'))],['Jam OT',hrs(s('hOT'))],['Bayaran OT',rm(s('otPay'))],
+  const AE=db.employees.filter(e=>activeIn(e,m+'-01'));
+  $('#dashStats').innerHTML=[['Pekerja',db.employees.filter(e=>activeIn(e,today())).length],['Jumlah jam',hrs(s('hN')+s('hOT'))],['Jam OT',hrs(s('hOT'))],['Bayaran OT',rm(s('otPay'))],
     ['Gaji kasar',rm(s('gross'))],['Gaji bersih',rm(s('net'))],['Cuti menunggu',pend.length],['Bercuti hari ini',onLeave]]
     .map(([k,v])=>`<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
-  const st=(h,f)=>db.employees.filter(f).filter(e=>!db.paid[adjKey(e.id,m,h)]).length;
+  const st=(h,f)=>AE.filter(f).filter(e=>!db.paid[adjKey(e.id,m,h)]).length;
   const u1=st(1,e=>e.freq!=='monthly'), u2=st(2,e=>e.freq!=='monthly'), u0=st(0,e=>e.freq==='monthly');
-  const nH=db.employees.filter(e=>e.freq!=='monthly').length, nM=db.employees.length-nH;
+  const nH=AE.filter(e=>e.freq!=='monthly').length, nM=AE.length-nH;
   $('#dashPay').innerHTML=db.employees.length?`<div class="tbl"><table><tbody>${[
     nH?['Setiap 15 hari: 1–15',u1,nH]:null, nH?['Setiap 15 hari: 16–'+lastDay(m),u2,nH]:null, nM?['Sebulan sekali',u0,nM]:null].filter(Boolean)
     .map(([k,u,n])=>`<tr><td>${k}</td><td>${u?`<span class="tag warn">&#9888; ${u} belum dibayar</span>`:'<span class="tag ok">&#10004; Semua dibayar</span>'}</td><td class="n muted">${n-u}/${n} dibayar</td></tr>`).join('')}</tbody></table></div>`
@@ -1217,6 +1223,7 @@ setTimeout(function(){
 <script src="surat.js"></script>
 <script src="hr.js"></script>
 <script src="kaunter.js"></script>
+<script src="hr3.js"></script>
 <script>/* skrin pembuka: buang selepas semua skrip siap (elak paparan lama berkelip) */
 (function(){var c=document.getElementById('bootCss');if(c)c.remove();if(!(window.firebase&&window.FIREBASE_CONFIG)){var b=document.getElementById('boot');if(b)b.remove();}})();</script>
 <!-- /ONLINE -->

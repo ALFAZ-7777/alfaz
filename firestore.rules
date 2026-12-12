@@ -144,6 +144,19 @@ service cloud.firestore {
     match /hrlog/{id} { allow read, write: if isOwner(); }
 
     // Slip gaji & surat yang diterbit ke app staff: staff baca dokumen sendiri sahaja.
+    // Pengumuman: pemilik tulis; staff baca yang ditujukan kepada semua / dirinya, dan tanda "Faham".
+    match /notice/{id} {
+      allow read, write: if isOwner();
+      allow read: if isStaff() && ('all' in resource.data.to || myEmp() in resource.data.to);
+    }
+    match /noticeread/{id} {
+      allow read, delete: if isOwner();
+      allow read: if isStaff() && resource.data.emp == myEmp();
+      allow create: if isStaff() && request.resource.data.emp == myEmp()
+        && id == request.resource.data.n + '_' + myEmp()
+        && request.resource.data.keys().hasOnly(['n', 'emp', 'name', 'at']);
+    }
+
     match /stdoc/{id} {
       allow read, write: if isOwner();
       allow read: if isStaff() && resource.data.emp == myEmp();

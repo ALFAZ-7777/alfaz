@@ -25,7 +25,7 @@ const WARN_DAYS=30;
 const css=document.createElement('style');
 css.textContent=`
 #hrBox h2{margin:0}
-.hr-seg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0 14px}
+.hr-seg{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px;margin:10px 0 14px}
 .hr-seg button{padding:9px 4px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;cursor:pointer}
 .hr-seg button.on{background:var(--pri);border-color:var(--pri);color:#fff}
 .hr-it{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 2px;cursor:pointer}
@@ -50,7 +50,7 @@ css.textContent=`
 .hr-sug{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:6px 10px;font-size:12.5px;margin-top:4px;width:100%}
 .sd-it{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0}
 .sd-it:first-of-type{border-top:0}
-@media (max-width:560px){.hr-f{grid-template-columns:1fr}.hr-seg{grid-template-columns:repeat(6,1fr)}.hr-seg button{grid-column:span 2}.hr-seg button:nth-child(n+4){grid-column:span 3}}`;
+@media (max-width:560px){.hr-f{grid-template-columns:1fr}.hr-seg{grid-template-columns:repeat(3,1fr)}.hr-seg button{font-size:13px;padding:9px 2px}}`;
 document.head.appendChild(css);
 
 let fs=null, view='emp', cur=null, docs=[], docsFor=null, LOG=[], REQ=[], dfil='';
@@ -60,7 +60,7 @@ const empOf=id=>(db.employees||[]).find(x=>x.id===id);
 // Maklumat yang staff boleh isi sendiri (profile/{empId}); disalin ke rekod pekerja
 const PF=['ic','phone','dob','addr','shirt','ekName','ekRel','ekPhone','bank','epfNo','socsoNo','fhExp','tyExp'];
 let PROF={}, profLoaded=false, mirT=null;
-const emps=()=>(db.employees||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
+const emps=()=>(db.employees||[]).filter(e=>!e.end||e.end>=todayS()).sort((a,b)=>a.name.localeCompare(b.name)); // staff aktif sahaja (bekas staff di Masuk & berhenti)
 const ini=n=>String(n||'?').trim().split(/\s+/).filter(w=>!/^(bin|binti|bt|b)$/i.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 function tenure(s){ if(!s) return ''; let m=(new Date().getFullYear()-+s.slice(0,4))*12+(new Date().getMonth()+1-+s.slice(5,7)); if(new Date().getDate()<+s.slice(8,10)) m--; if(m<0) return 'belum mula'; const y=Math.floor(m/12); return (y?y+' thn ':'')+(m%12)+' bln'; }
 function age(s){ if(!s) return ''; const t=new Date(); let a=t.getFullYear()-+s.slice(0,4); if(t.getMonth()+1<+s.slice(5,7)||(t.getMonth()+1==+s.slice(5,7)&&t.getDate()<+s.slice(8,10))) a--; return a; }
@@ -73,7 +73,9 @@ window.hrOpen=function(v){ view=v; cur=null; const b=$('#nav [data-t="hr"]'); if
 /* ---------- Paparan utama ---------- */
 function render(){
   const box=$('#hrBox'); if(!box) return;
-  const top=`<h2>👥 HR</h2><div class="hr-seg">${[['emp','Fail pekerja'],['kkm','Dokumen KKM'],['dis','Disiplin'],['loan','Pinjaman'],['surat','Surat']].map(([k,n])=>`<button type="button" data-v="${k}" class="${view===k?'on':''}">${n}</button>`).join('')}</div>`;
+  const X=(window.HRX||[]).find(x=>x.k===view);
+  const top=`<h2>👥 HR</h2><div class="hr-seg">${[['emp','Fail pekerja'],['kkm','Dokumen KKM'],['dis','Disiplin'],['loan','Pinjaman'],['surat','Surat'],...(window.HRX||[]).map(x=>[x.k,x.n])].map(([k,n])=>`<button type="button" data-v="${k}" class="${view===k?'on':''}">${n}</button>`).join('')}</div>`;
+  if(X){ box.innerHTML=top+'<div id="hrX"></div><div class="note" data-msg></div>'; X.render($('#hrX')); return; }
   if(view==='surat'){ box.innerHTML=top+'<div id="hrSurat"></div>'; if(window.suratBox){ $('#hrSurat').appendChild(window.suratBox); window.suratRender&&window.suratRender(); } else $('#hrSurat').innerHTML='<div class="empty">Surat tidak tersedia.</div>'; return; }
   box.innerHTML=top+(view==='emp'?(cur?profHTML():empListHTML()):view==='kkm'?kkmHTML():view==='dis'?disHTML():loanHTML())+'<div class="note" data-msg></div>';
   if(view==='emp'&&cur) loadDocs(cur);
@@ -374,6 +376,7 @@ window.addEventListener('alfaz:owner',()=>{
   const rr=()=>{ const b=$('#hrBox'); if(!b||$('#t-hr').classList.contains('hide')) return; if(b.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select')) return; render(); };
   fs.collection('profile').onSnapshot(q=>{ PROF={}; q.docs.forEach(d=>PROF[d.id]=d.data()); profLoaded=true; applyProfiles(); schedMirror(); dashAlert(); },()=>{});
   { const os=window.save; if(typeof os==='function') window.save=function(){ const r=os.apply(this,arguments); schedMirror(); schedAtt(); return r; }; }
+  window.hrLogAll=()=>LOG;
   window.hrDisLog=(emp,from,to)=>LOG.filter(x=>x.emp===emp&&x.date>=from&&x.date<=to&&x.type!=='baik'); // untuk elaun kehadiran penuh
   fs.collection('hrlog').onSnapshot(q=>{ LOG=q.docs.map(d=>({id:d.id,...d.data()})); logLoaded=true; schedAtt(); rr(); if(!$('#t-pay').classList.contains('hide')&&typeof window.renderPay==='function') window.renderPay(); },()=>{});
   fs.collection('loanreq').onSnapshot(q=>{ REQ=q.docs.map(d=>({id:d.id,...d.data()})); rr(); reqBadge(); },()=>{});
