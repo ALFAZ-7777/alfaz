@@ -255,7 +255,45 @@ window.addEventListener('alfaz:staff',e=>{
   },err=>{ c.innerHTML=`<h3>💵 Closing cashier</h3><div class="err">${E(errTxt(err))}</div>`; });
   draw();
   setInterval(()=>{ if(mode==='list') draw(); },60000);
+  if(me.manager) mgrView(c);
 });
+
+/* ---------- Manager: lihat rekod closing (baca sahaja) ---------- */
+let mgUnsub=null;
+function mgrDet(r,im){
+  const l=(a,b)=>`<div class="l"><span>${a}</span><b>${b}</b></div>`;
+  return `<div class="kt-det">
+    <h4>Jualan</h4>${Object.entries(r.sales||{}).map(([k,v])=>l(E(k),RM(v))).join('')}${l('<b>Jumlah</b>',RM(r.total))}
+    ${(r.out||[]).length?`<h4>Duit keluar dari laci</h4>${r.out.map(o=>l(`${E(o.note)} <span class="muted">· ${E(o.cat)}</span>`,RM(o.amt))).join('')}`:''}
+    <h4>Kiraan</h4>${l('Modal awal',RM(r.float))}${l('+ Jualan tunai',RM((r.sales||{}).Tunai||0))}${l('− Duit keluar',RM(r.outT))}${l('Sepatutnya ada',RM(r.expect))}${l('Dikira',RM(r.counted))}${r.adj?l(`Pelarasan admin <span class="muted">· ${E(r.adj.note||'')}</span>`,(r.adj.amt>0?'+':'−')+RM(Math.abs(r.adj.amt))):''}${l('<b>Beza</b>',diffTxt(ed(r)))}
+    ${r.reason?`<div style="margin-top:4px">Sebab: “${E(r.reason)}”</div>`:''}${r.tries?`<div class="muted">Diminta kira semula ${r.tries} kali sebelum hantar.</div>`:''}
+    <h4>Serahan</h4>${l('Tinggal modal esok',RM(r.keep))}${l('Serah / bank-in',RM(r.hand)+(r.to?' → '+E(r.to):''))}${r.note?`<div>Catatan: “${E(r.note)}”</div>`:''}
+    ${r.img?`<h4>Gambar buku bil</h4>${im?`<a href="${im}" target="_blank" rel="noopener"><img src="${im}" alt="Gambar buku bil"></a>`:im===''?'<div class="muted">Tiada gambar</div>':'<div class="muted">Memuatkan…</div>'}`:''}
+    ${r.ok?'<div class="muted" style="margin-top:6px">✔ Disemak oleh admin</div>':''}</div>`;
+}
+function mgrView(card){
+  let box=card.parentNode.querySelector('#ktMgr');
+  if(!box){ box=document.createElement('div'); box.className='card'; box.id='ktMgr'; card.after(box); }
+  let R=[], open='', err=''; const pic=new Map();
+  const draw=()=>{
+    const bad=R.filter(r=>ed(r)<-TOL&&!r.ok).length;
+    box.innerHTML=`<div class="kt-hd"><h3>📋 Rekod closing cashier</h3></div>
+      <div class="muted" style="font-size:13px;margin-bottom:8px">14 hari terakhir · paparan sahaja${bad?` · <b style="color:var(--bad)">${bad} kurang belum disemak</b>`:''}</div>
+      ${err?`<div class="err">${E(err)}</div>`:R.length?`<div class="kt-list">${R.map(r=>`<div class="kt-day" data-md="${r.date}"><b>${dlab(r.date)} · ${RM(r.total)}</b><span class="kt-tag ${r.ok&&Math.abs(ed(r))>TOL?'ok':diffCls(ed(r))}">${diffTxt(ed(r))}</span>
+        <span class="m">${E(r.by)} · ${fmtT(r.at)} · dikira ${RM(r.counted)}</span><span></span>${open===r.date?mgrDet(r,pic.get(r.date)):''}</div>`).join('')}</div>`:'<div class="kt-empty">Belum ada rekod.</div>'}`;
+  };
+  box.onclick=async ev=>{
+    if(ev.target.closest('.kt-det')) return;
+    const d=ev.target.closest('[data-md]'); if(!d) return;
+    open=open===d.dataset.md?'':d.dataset.md; draw();
+    const r=R.find(x=>x.date===open);
+    if(r&&r.img&&!pic.has(r.date)){ try{ const s=await fs.doc('kaunterimg/'+r.date).get(); pic.set(r.date,s.exists?s.data().data:''); }catch(_){ pic.set(r.date,''); } draw(); }
+  };
+  const from=(()=>{ let d=bday(Date.now()); for(let i=0;i<13;i++) d=prevD(d); return d; })();
+  if(mgUnsub) mgUnsub();
+  mgUnsub=fs.collection('kaunter').where('date','>=',from).onSnapshot(s=>{ err=''; R=s.docs.map(d=>d.data()).sort((a,b)=>b.date.localeCompare(a.date)); draw(); },e=>{ err=errTxt(e); draw(); });
+  draw();
+}
 
 /* ---------- Admin: dalam tab Kewangan ---------- */
 let defReady=false, rows=new Map(), okRows=false, month='', exp='', setOpen=false, aMode='list', cashReady=false;

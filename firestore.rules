@@ -50,6 +50,7 @@ service cloud.firestore {
 
     // Closing cashier: semua staff boleh hantar sekali sehari (tidak boleh ubah); admin baca, semak & padam.
     match /kaunter/{d} {
+      allow read: if isManager();
       allow read, update, delete: if isOwner();
       allow create: if (isOwner() || isStaff())
         && d.size() == 10 && request.resource.data.date == d
@@ -65,6 +66,7 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/kaunter/$(d));
     }
     match /kaunterimg/{d} {
+      allow read: if isManager();
       allow read, delete: if isOwner();
       allow create: if (isOwner() || isStaff())
         && request.resource.data.keys().hasOnly(['data', 'type', 'at'])
