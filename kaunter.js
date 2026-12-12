@@ -30,6 +30,8 @@ const fmtT=ms=>ms?new Date(ms).toLocaleTimeString('ms-MY',{hour:'2-digit',minute
 const errTxt=err=>err&&err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase (firestore.rules).':(err&&err.message)||String(err);
 const isQR=m=>/qr|duitnow|e-?wallet/i.test(m);
 const meth=m=>m==='Tunai'?'cash':isQR(m)?'qr':'bank';
+// Beza selepas pelarasan admin (cth: duit kurang yang kemudian dijumpai)
+const ed=r=>r2((+r.diff||0)+(r.adj?+r.adj.amt||0:0));
 const diffTxt=d=>Math.abs(d)<0.005?'Tepat':d>0?'Lebih '+RM(d):'Kurang '+RM(-d);
 const diffCls=d=>Math.abs(d)<0.005?'ok':Math.abs(d)<=TOL?'w':'b';
 const ls={ get(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(_){ return null; } },
@@ -185,7 +187,7 @@ function makeForm(host,me,onDone){
       bt.set(fs.doc('kaunterf/'+S.d),{date:S.d,keep:t.keep,by:rec.by,at:now});
       if(S.img) bt.set(fs.doc('kaunterimg/'+S.d),{data:S.img.data,type:S.img.type,at:now});
       await bt.commit();
-      ls.set(key(),null); onDone(rec);
+      ls.set(key(),null); host.oninput=host.onchange=host.onclick=null; onDone(rec);
     }catch(err){
       S.busy=false; b.disabled=false; b.textContent='✔ Hantar closing';
       alert(err.code==='permission-denied'?'Gagal: closing untuk '+dlab(S.d)+' mungkin sudah dihantar oleh orang lain, atau peraturan Firebase belum dikemas kini.':'Gagal hantar: '+errTxt(err));
@@ -259,7 +261,7 @@ function waText(r){
   Object.entries(r.sales||{}).forEach(([k,v])=>L.push(`• ${k}: ${RM(v)}`));
   L.push(`*Jumlah: ${RM(r.total)}*`);
   if((r.out||[]).length){ L.push('','*Duit keluar dari laci*'); r.out.forEach(o=>L.push(`• ${o.note}: ${RM(o.amt)}`)); }
-  L.push('',`Modal awal: ${RM(r.float)}`,`Sepatutnya ada: ${RM(r.expect)}`,`Dikira: ${RM(r.counted)}`,`*${diffTxt(r.diff)}*`);
+  L.push('',`Modal awal: ${RM(r.float)}`,`Sepatutnya ada: ${RM(r.expect)}`,`Dikira: ${RM(r.counted)}`,...(r.adj?[`Pelarasan: ${r.adj.amt>0?'+':'−'}${RM(Math.abs(r.adj.amt))} (${r.adj.note||'-'})`]:[]),`*${diffTxt(ed(r))}*`);
   if(r.reason) L.push(`Sebab: ${r.reason}`);
   L.push('',`Tinggal modal: ${RM(r.keep)}`,`Serah / bank-in: ${RM(r.hand)}${r.to?' kepada '+r.to:''}`);
   return L.join('\n');
@@ -278,12 +280,15 @@ function detHTML(r){
     ${l('<b>Jumlah jualan</b>',RM(r.total))}
     ${(r.out||[]).length?`<h4>Duit keluar dari laci</h4>${r.out.map(o=>l(`${E(o.note)} <span class="muted">· ${E(o.cat)}</span>`,RM(o.amt))).join('')}`:''}
     <h4>Duit dalam laci</h4>${DEN.filter(n=>r.den&&r.den[n]).map(n=>l(`RM ${n} × ${r.den[n]}`,RM(n*r.den[n]))).join('')}${r.coin?l('Syiling',RM(r.coin)):''}
-    <h4>Kiraan</h4>${l('Modal awal',RM(r.float))}${l('+ Jualan tunai',RM((r.sales||{}).Tunai||0))}${l('− Duit keluar',RM(r.outT))}${l('Sepatutnya ada',RM(r.expect))}${l('Dikira',RM(r.counted))}${l('<b>Beza</b>',diffTxt(r.diff))}
+    <h4>Kiraan</h4>${l('Modal awal',RM(r.float))}${l('+ Jualan tunai',RM((r.sales||{}).Tunai||0))}${l('− Duit keluar',RM(r.outT))}${l('Sepatutnya ada',RM(r.expect))}${l('Dikira',RM(r.counted))}${r.adj?l(`Pelarasan admin <span class="muted">· ${E(r.adj.note||'')}</span>`,(r.adj.amt>0?'+ ':'− ')+RM(Math.abs(r.adj.amt))):''}${l('<b>Beza</b>',diffTxt(ed(r)))}
+    ${Math.abs(r.diff)>0.004?`<div class="kt-sec" style="margin-top:8px"><div class="kt-h">Pelarasan <small>duit dijumpai (+) / hilang (−)</small></div>
+      <div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px"><input data-aa type="number" step="0.01" inputmode="decimal" placeholder="${(-r.diff).toFixed(2)}" value="${r.adj?E(r.adj.amt):''}"><input data-an maxlength="80" placeholder="cth: Duit terselit dalam laci" value="${E(r.adj?.note||'')}"></div>
+      <div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn sm pri" data-kadj>Simpan pelarasan</button>${r.adj?'<button type="button" class="btn sm" data-kadx>Buang</button>':''}</div></div>`:''}
     ${r.reason?`<div style="margin-top:4px">Sebab: “${E(r.reason)}”</div>`:''}${r.tries?`<div class="muted">Staff diminta kira semula ${r.tries} kali sebelum hantar.</div>`:''}
     <h4>Serahan</h4>${l('Tinggal modal esok',RM(r.keep))}${l('Serah / bank-in',RM(r.hand)+(r.to?' → '+E(r.to):''))}${r.note?`<div>Catatan: “${E(r.note)}”</div>`:''}
     ${r.img?`<h4>Gambar buku bil</h4>${im?`<a href="${im}" target="_blank" rel="noopener"><img src="${im}" alt="Gambar buku bil"></a>`:'<div class="muted">Memuatkan…</div>'}`:''}
     ${r.ok?`<div class="muted" style="margin-top:6px">✔ Disemak</div>`:''}
-    <div class="row">${Math.abs(r.diff)>TOL&&!r.ok?'<button type="button" class="btn sm ok" data-kok>✔ Tanda disemak</button>':''}
+    <div class="row">${Math.abs(ed(r))>TOL&&!r.ok?'<button type="button" class="btn sm ok" data-kok>✔ Tanda disemak</button>':''}
       <button type="button" class="btn sm" data-kwa>📲 WhatsApp</button><button type="button" class="btn sm bad" data-krm>🗑 Padam</button></div></div>`;
 }
 const fltPend=()=>{ const L=[]; rows.forEach(r=>Object.entries(r.sales||{}).forEach(([k,v])=>{ if(+v>0&&isFlt(k)&&!(r.rcv||{})[k]) L.push({date:r.date,m:k,amt:r2(v)}); })); return L.sort((a,b)=>a.date.localeCompare(b.date)); };
@@ -302,7 +307,7 @@ function renderA(){
   const box=$('#ktBox'); if(!box||aMode==='form') return;
   if(!month) month=bday(Date.now()).slice(0,7);
   const all=[...rows.values()].sort((a,b)=>b.date.localeCompare(a.date)), R=all.filter(r=>r.date.startsWith(month));
-  const tot=R.reduce((a,r)=>a+(+r.total||0),0), dsum=R.reduce((a,r)=>a+(+r.diff||0),0);
+  const tot=R.reduce((a,r)=>a+(+r.total||0),0), dsum=R.reduce((a,r)=>a+ed(r),0);
   const first=all.length?all[all.length-1].date:'', yd=prevD(bday(Date.now()));
   let miss=0; if(first){ for(let d=month+'-01'>first?month+'-01':first; d<=yd&&d.startsWith(month); d=(()=>{const x=new Date(d+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+1); return x.toISOString().slice(0,10);})()) if(!rows.has(d)) miss++; }
   const bym={}; R.forEach(r=>Object.entries(r.sales||{}).forEach(([k,v])=>bym[k]=(bym[k]||0)+v));
@@ -321,7 +326,7 @@ function renderA(){
     ${fltHTML()}
     ${ms.length?`<div class="kt-bar">${ms.map(([k,v],i)=>`<i style="width:${v/mt*100}%;background:${COL[i%COL.length]}"></i>`).join('')}</div>
       <div class="kt-leg">${ms.map(([k,v],i)=>`<span><i style="background:${COL[i%COL.length]}"></i>${E(k)} ${Math.round(v/mt*100)}% · ${RM(v)}</span>`).join('')}</div>`:''}
-    ${R.length?`<div class="kt-list">${R.map(r=>`<div class="kt-day" data-kd="${r.date}"><b>${dlab(r.date)} · ${RM(r.total)}</b><span class="kt-tag ${r.ok&&Math.abs(r.diff)>TOL?'ok':diffCls(r.diff)}">${diffTxt(r.diff)}</span>
+    ${R.length?`<div class="kt-list">${R.map(r=>`<div class="kt-day" data-kd="${r.date}"><b>${dlab(r.date)} · ${RM(r.total)}</b><span class="kt-tag ${r.ok&&Math.abs(ed(r))>TOL?'ok':diffCls(ed(r))}">${diffTxt(ed(r))}${r.adj?' ✎':''}</span>
         <span class="m">${pending(r)?'<span style="color:var(--warn)">● Belum isi QR / kad / ShopeeFood</span> · ':''}${E(r.by)} · ${fmtT(r.at)}${r.reason?` · “${E(r.reason)}”`:''}${r.img?' · 📷':''}</span>${exp===r.date?detHTML(r):''}</div>`).join('')}</div>`
       :`<div class="kt-empty">${okRows?'Tiada closing cashier untuk bulan ini.':'Memuatkan…'}</div>`}`;
 }
@@ -366,6 +371,13 @@ function wireA(box){
       await bt.commit().catch(err=>{ b.disabled=false; alert('Gagal simpan: '+errTxt(err)); });
     }
     else if(b.dataset.kun!=null&&r){ await fs.doc('kaunter/'+r.date).update(FP('rcv',b.dataset.kun),firebase.firestore.FieldValue.delete()).catch(err=>alert(errTxt(err))); }
+    else if(b.dataset.kadj!=null&&r){
+      const v=parseFloat(box.querySelector('[data-aa]').value), n=box.querySelector('[data-an]').value.trim();
+      if(!isFinite(v)||!v){ alert('Isi jumlah pelarasan (cth: 80 jika duit dijumpai, -10 jika hilang).'); return; }
+      if(!n){ alert('Tulis sebab pelarasan.'); return; }
+      await fs.doc('kaunter/'+r.date).update({adj:{amt:r2(v),note:n,at:Date.now()}}).catch(err=>alert(errTxt(err)));
+    }
+    else if(b.dataset.kadx!=null&&r){ await fs.doc('kaunter/'+r.date).update({adj:firebase.firestore.FieldValue.delete()}).catch(err=>alert(errTxt(err))); }
     else if(b.dataset.kok!=null&&r){ await fs.doc('kaunter/'+r.date).update({ok:true}).catch(err=>alert(errTxt(err))); }
     else if(b.dataset.kwa!=null&&r){ window.open('https://wa.me/?text='+encodeURIComponent(waText(r)),'_blank'); }
     else if(b.dataset.krm!=null&&r){
@@ -396,14 +408,14 @@ function syncCash(){
 function dashAlert(){
   const host=$('#t-dash'); if(!host||!okRows) return;
   const t=bday(Date.now()), y=prevD(t), lim=(()=>{ const x=new Date(t+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()-14); return x.toISOString().slice(0,10); })();
-  const bad=[...rows.values()].filter(r=>r.date>=lim&&r.diff<-TOL&&!r.ok).sort((a,b)=>b.date.localeCompare(a.date));
+  const bad=[...rows.values()].filter(r=>r.date>=lim&&ed(r)<-TOL&&!r.ok).sort((a,b)=>b.date.localeCompare(a.date));
   const missY=rows.size&&!rows.has(y), old=(()=>{ const x=new Date(t+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()-5); return x.toISOString().slice(0,10); })();
   const late=fltPend().filter(x=>x.date<old), lateT=late.reduce((a,x)=>a+x.amt,0);
   let c=$('#ktDash');
   if(!bad.length&&!missY&&!late.length){ if(c) c.remove(); return; }
   if(!c){ c=document.createElement('div'); c.id='ktDash'; c.className='hr-alert'; c.style.cssText='cursor:pointer;margin-bottom:12px'; host.prepend(c); }
   c.onclick=()=>{ exp=bad[0]?bad[0].date:''; month=(bad[0]?bad[0].date:t).slice(0,7); const b=$('#nav [data-t="cash"]'); b&&b.click(); renderA(); setTimeout(()=>{ const k=$('#ktBox'); k&&k.scrollIntoView({block:'start'}); },60); };
-  c.innerHTML=`💵 <b>Closing cashier:</b> ${bad.length?`duit kurang ${bad.map(r=>`${dlab(r.date)} (${RM(-r.diff)})`).join(', ')}`:''}${bad.length&&missY?' · ':''}${missY?`belum closing ${dlab(y)}`:''}${(bad.length||missY)&&late.length?' · ':''}${late.length?`${RM(lateT)} floating belum masuk bank lebih 5 hari`:''} — <u>semak</u>`;
+  c.innerHTML=`💵 <b>Closing cashier:</b> ${bad.length?`duit kurang ${bad.map(r=>`${dlab(r.date)} (${RM(-ed(r))})`).join(', ')}`:''}${bad.length&&missY?' · ':''}${missY?`belum closing ${dlab(y)}`:''}${(bad.length||missY)&&late.length?' · ':''}${late.length?`${RM(lateT)} floating belum masuk bank lebih 5 hari`:''} — <u>semak</u>`;
 }
 let ready=false;
 window.addEventListener('alfaz:owner',()=>{

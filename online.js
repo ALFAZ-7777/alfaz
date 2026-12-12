@@ -250,7 +250,7 @@ const loading=()=>{
     loadTimer=setTimeout(()=>loadFail('Tiada jawapan dari pelayan.'+(lastErr?' Ralat: '+lastErr:'')),12000);
   },8000);
 };
-const loaded=()=>clearTimeout(loadTimer);
+const loaded=()=>{ clearTimeout(loadTimer); loadTimer=null; }; // selepas siap dimuat: ralat kecil tidak lagi menutup app
 window.addEventListener('error',e=>{ lastErr=e.message||String(e); if(loadTimer) loadFail('Ralat: '+lastErr); });
 window.addEventListener('unhandledrejection',e=>{ lastErr=msg(e.reason); if(loadTimer) loadFail('Ralat: '+lastErr); });
 
