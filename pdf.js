@@ -17,17 +17,11 @@ css.textContent=`#pdfDlg{border:1px solid var(--line);border-radius:12px;backgro
 #pdfDlg .r{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:10px 0}
 #pdfDlg .r .who{min-width:0}
 #pdfDlg .r .who div{font-size:12px;color:var(--muted)}
-.pdfwork{position:fixed;left:-10000px;top:0;width:800px;background:#fff;color:#1d2330;padding:32px;
-  --bg:#fff;--card:#fff;--text:#1d2330;--muted:#6b7280;--line:#e3e6eb;--pri:#0a5430;--pri-soft:#e2f0e7;--ok:#15803d;--ok-soft:#e7f6ec;--warn:#b45309;--warn-soft:#fdf3e3;--bad:#b91c1c;--bad-soft:#fdecec;
+.pdfwork{position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#1d2330;padding:0;
+  --bg:#fff;--card:#fff;--text:#1d2330;--muted:#6b7280;--line:#e3e6eb;--pri:#0a5430;
   font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .pdfwork .noprint{display:none!important}
-.pdfwork .slip .two{grid-template-columns:1fr 1fr!important}
-.pdfwork table{width:100%;border-collapse:collapse}
-.pdfwork td{padding:6px 8px;border-bottom:1px solid #e3e6eb}
-.pdfwork .card{border:1px solid #e3e6eb;border-radius:10px;padding:14px;background:#fff}
-.pdfwork .pdfhead{display:flex;align-items:center;gap:14px;border-bottom:3px solid #ffc20e;padding-bottom:12px;margin-bottom:16px}
-.pdfwork .pdfhead img{height:56px}
-.pdfwork .pdffoot{margin-top:18px;font-size:11px;color:#6b7280;text-align:center}`;
+.pdfwork .os{border:0;border-radius:0;padding:40px 40px 34px;min-height:1123px;box-sizing:border-box}`;
 document.head.appendChild(css);
 
 /* HTML slip tanpa membuka tetingkap slip */
@@ -44,17 +38,15 @@ async function makePDF(empId,half,html){
   await libs();
   const m=$('#payMonth').value, p=payroll(empId,m,half), e=p.e, per=periodLabel(m,p.half);
   const box=document.createElement('div'); box.className='pdfwork';
-  box.innerHTML=`<div class="pdfhead"><img src="icons/logo.png" alt=""><div><div style="font-size:20px;font-weight:700">${esc(db.settings.company||'')}</div><div style="color:#6b7280">Slip Gaji – ${esc(per)}</div></div></div>${html||slipHTML(empId,half)}
-    <div class="pdffoot">Dijana oleh Alfaz Sistem pada ${new Date().toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur'})}</div>`;
-  box.querySelectorAll('.slip > .row:first-child').forEach(x=>x.remove()); // tajuk & butang (sudah ada di kepala PDF)
+  box.innerHTML=html||slipHTML(empId,half);
   document.body.appendChild(box);
   try{
     await Promise.all([...box.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
     const c=await html2canvas(box,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false});
     const {jsPDF}=window.jspdf, pdf=new jsPDF({unit:'mm',format:'a4'});
-    const W=190, H=c.height*W/c.width, pageH=277, img=c.toDataURL('image/jpeg',0.92);
-    let y=0; pdf.addImage(img,'JPEG',10,10,W,H);
-    while(H-y>pageH){ y+=pageH; pdf.addPage(); pdf.addImage(img,'JPEG',10,10-y,W,H); }
+    const W=210, H=c.height*W/c.width, pageH=297, img=c.toDataURL('image/jpeg',0.92);
+    let y=0; pdf.addImage(img,'JPEG',0,0,W,H);
+    while(H-y>pageH+2){ y+=pageH; pdf.addPage(); pdf.addImage(img,'JPEG',0,-y,W,H); }
     const name=`Slip-Gaji-${safe(e.name)}-${safe(per)}.pdf`;
     const file=new File([pdf.output('blob')],name,{type:'application/pdf'});
     const text=`Slip gaji ${per} – ${e.name}\nGaji bersih: ${rm(p.net)}`;

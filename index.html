@@ -62,6 +62,36 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 dialog::backdrop{background:rgba(0,0,0,.45)}
 .dlg-b{padding:20px}
 .slip h3{margin:0}.slip table td{white-space:normal}.slip table td.n{white-space:nowrap;vertical-align:top}
+.os{position:relative;overflow:hidden;background:#fff;color:#1d2330;border:1px solid #e3e6eb;border-radius:6px;padding:28px;font-size:13px;line-height:1.45}
+.os-wm{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%) rotate(-28deg);font-size:150px;font-weight:900;color:#0a5430;opacity:.035;pointer-events:none;letter-spacing:8px}
+.os-hd{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.os-co{display:flex;gap:12px;align-items:flex-start;min-width:0}.os-co img{height:62px}
+.os-co h1{margin:0 0 3px;font-size:19px;color:#0a5430;letter-spacing:.4px}.os-co div{color:#555;font-size:11.5px}
+.os-tt{text-align:right;flex:none}.os-tt h2{margin:4px 0 0;font-size:21px;color:#0a5430;letter-spacing:2px}.os-en{font-size:10px;letter-spacing:4px;color:#888;margin-bottom:6px}
+.os-tt table{margin-left:auto;font-size:11.5px;width:auto}.os-tt td{padding:1px 0 1px 10px;border:0}.os-tt td:first-child{color:#777}
+.os-sulit{display:inline-block;border:1.5px solid #b91c1c;color:#b91c1c;font-weight:800;font-size:10px;letter-spacing:3px;padding:1px 8px;border-radius:4px}
+.os-mono{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#555}
+.os-bar{height:4px;background:linear-gradient(90deg,#0a5430 70%,#ffc20e 70%);margin:14px 0;border-radius:2px}
+.os-emp{display:grid;grid-template-columns:1fr 1fr;border:1px solid #dfe3e8;border-radius:8px;overflow:hidden}
+.os-emp>div{display:flex;gap:8px;padding:6px 12px;border-bottom:1px solid #eef0f3;min-width:0}.os-emp>div:nth-child(odd){border-right:1px solid #eef0f3}
+.os-emp span{color:#777;width:92px;flex:none}
+.os-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.os-cols.one{grid-template-columns:1fr}
+.os-tb{border:1px solid #dfe3e8;border-radius:8px;overflow:hidden}.os-tb h3{margin:0;background:#0a5430;color:#fff;font-size:11.5px;letter-spacing:2px;padding:7px 12px}
+.os-tb.d h3{background:#8a1c1c}.os-tb table{width:100%;border-collapse:collapse}
+.os-tb td{padding:6px 12px;border-bottom:1px solid #eef0f3;white-space:normal;color:#1d2330}.os-tb td.n{text-align:right;white-space:nowrap;vertical-align:top}
+.os-tb td small,.os-tb td div{display:block;font-size:11px;color:#777!important}.os-tb tr.t td{background:#f3f5f7;font-weight:700;border-bottom:0}
+.os-warn{color:#b45309!important;font-size:11.5px}
+.os-net{margin-top:14px;display:flex;justify-content:space-between;gap:16px;align-items:center;background:#0a5430;color:#fff;border-radius:10px;padding:12px 18px}
+.os-net .l{font-size:11px;letter-spacing:3px;opacity:.85}.os-net .w{font-size:11.5px;font-style:italic;opacity:.9;margin-top:2px}.os-net .v{font-size:26px;font-weight:800;white-space:nowrap}
+.os-c3{display:grid;gap:10px;margin-top:14px}
+.os-bx{border:1px solid #dfe3e8;border-radius:8px;padding:9px 12px}.os-bx h4{margin:0 0 5px;font-size:10.5px;letter-spacing:2px;color:#0a5430}
+.os-bx>div{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:1px 0}.os-bx span{color:#555}.os-bx .os-sm{display:block;font-size:10px;color:#888;margin-top:3px}
+.os-ft{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:22px}.os-txt{font-size:10.5px;color:#777}
+.os-cop{flex:none;transform:rotate(-6deg);color:#1a3fbf;text-align:center;font-family:Arial,Helvetica,sans-serif;line-height:1.2;opacity:.88;padding:6px 8px;margin-right:6px}
+.os-cop b{display:block;font-size:15px;letter-spacing:.3px}.os-cop span{display:block;font-size:11.5px;letter-spacing:.2px;font-weight:600}
+@media (max-width:600px){.os{padding:14px;font-size:12.5px}.os-hd,.os-ft{flex-direction:column}.os-tt{text-align:left}.os-tt table{margin-left:0}.os-tt td{padding:1px 10px 1px 0}
+ .os-emp{grid-template-columns:1fr}.os-emp>div:nth-child(odd){border-right:0}.os-cols,.os-c3{grid-template-columns:1fr!important}.os-net{flex-direction:column;align-items:flex-start;gap:4px}.os-cop{align-self:flex-end}.os-wm{font-size:90px}}
+@media print{.os{border:0;padding:0}}
 .slip .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media (max-width:560px){.slip .two{grid-template-columns:1fr}}
 .note{font-size:13px;color:var(--muted);margin-top:8px}
@@ -165,6 +195,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="online-only" hidden><label>Boleh guna Closing kedai</label><select name="closeAcc"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
       <div><label>Kekerapan bayaran</label><select name="freq"><option value="half">Setiap 15 hari</option><option value="monthly">Sebulan sekali</option></select></div>
       <div><label>Caruman KWSP/PERKESO</label><select name="statutory"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
+      <div><label>No. pekerja</label><input name="empNo" placeholder="Kosong = auto (AHE-001)"></div>
+      <div><label>No. KWSP</label><input name="epfNo"></div>
+      <div><label>No. PERKESO</label><input name="socsoNo" placeholder="Biasanya sama No. IC"></div>
       <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="resetEmpForm()">Batal</button></div>
     </form>
     <p class="note">Pekerja bulanan: kadar sejam untuk OT = gaji pokok &divide; 26 &divide; jam normal sehari (Akta Kerja 1955). Cuti berbayar sudah termasuk dalam gaji pokok; cuti tanpa gaji ditolak gaji pokok &divide; 26 sehari.</p>
@@ -243,6 +276,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <h2>Syarikat</h2>
     <form class="form" id="setForm" onsubmit="saveSettings(event)">
       <div><label>Nama syarikat</label><input name="company"></div>
+      <div><label>No. pendaftaran SSM</label><input name="coSSM"></div>
+      <div><label>Alamat syarikat</label><input name="coAddr"></div>
+      <div><label>No. telefon syarikat</label><input name="coTel"></div>
       <div><label>Hari rehat mingguan</label><select name="restDay">
         <option value="0">Ahad</option><option value="1">Isnin</option><option value="2">Selasa</option><option value="3">Rabu</option>
         <option value="4">Khamis</option><option value="5">Jumaat</option><option value="6">Sabtu</option><option value="-1">Tiada</option></select></div>
@@ -301,7 +337,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 /* ---------- Data ---------- */
 const KEY='sistemGaji.v1';
 const DEFAULT={
-  settings:{company:'Syarikat Saya',restDay:0,
+  settings:{company:'Syarikat Saya',coSSM:'202603153971 (AS0516563-X)',coAddr:'349 Jalan Belakang Hospital, 23000 Dungun, Terengganu',coTel:'019-581 3004',restDay:0,
     m_normal_n:1,m_normal_ot:1.5,m_rest_n:2,m_rest_ot:2,m_ph_n:2,m_ph_ot:3,
     epfE:11,epfR:13,socsoE:0.5,socsoR:1.75,eisE:0.2,eisR:0.2,socsoCap:6000,punchBrk:60,geoOn:false,geoLat:null,geoLng:null,geoRadius:50,geoMode:'block',
     otMinMin:0,otMaxDay:0,otMaxMonth:0,otRateMin:0,otRateMax:0},
@@ -455,7 +491,7 @@ $('#nav').addEventListener('click',ev=>{
 /* ---------- Pekerja ---------- */
 function saveEmp(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
-  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,alFrom:f.alFrom||'',bank:f.bank,freq:f.freq,role:f.role||'',statutory:f.statutory,shopAcc:f.shopAcc==='0'?'0':'1',closeAcc:f.closeAcc==='0'?'0':'1'};
+  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,alFrom:f.alFrom||'',bank:f.bank,freq:f.freq,role:f.role||'',statutory:f.statutory,empNo:(f.empNo||'').trim(),epfNo:(f.epfNo||'').trim(),socsoNo:(f.socsoNo||'').trim(),shopAcc:f.shopAcc==='0'?'0':'1',closeAcc:f.closeAcc==='0'?'0':'1'};
   const i=db.employees.findIndex(e=>e.id===rec.id); i>=0?db.employees[i]={...db.employees[i],...rec}:db.employees.push(rec); // kekalkan akaun (uid, ID, PIN, telefon)
   save(); resetEmpForm(); render();
 }
@@ -823,29 +859,75 @@ function otDetail(empId,month,half){
       <div style="font-size:12px;color:var(--muted)">${g.days.sort((a,b)=>a[0].localeCompare(b[0])).map(([d,h])=>d.slice(8,10)+'/'+d.slice(5,7)+' '+hm2(h)).join(', ')}</div></td><td class="n">${rm(g.amt)}</td></tr>`).join('')
     +(G.length>1?`<tr><td><b>Jumlah OT · ${hm(totH)}</b></td><td class="n"><b>${rm(tot)}</b></td></tr>`:'');
 }
+/* ---------- Slip gaji rasmi ---------- */
+function rmWords(n){
+  const U=['','satu','dua','tiga','empat','lima','enam','tujuh','lapan','sembilan'];
+  const w3=x=>{let o=[];const r=Math.floor(x/100),t=x%100;
+    if(r) o.push(r===1?'seratus':U[r]+' ratus');
+    if(t>=20){o.push(U[Math.floor(t/10)]+' puluh');if(t%10)o.push(U[t%10]);}
+    else if(t>=11) o.push(t===11?'sebelas':U[t-10]+' belas');
+    else if(t===10) o.push('sepuluh'); else if(t) o.push(U[t]);
+    return o.join(' ');};
+  const w=x=>{if(!x) return 'kosong';const j=Math.floor(x/1e6),k=Math.floor(x/1000)%1000,r=x%1000,o=[];
+    if(j) o.push(w3(j)+' juta'); if(k) o.push(k===1?'seribu':w3(k)+' ribu'); if(r) o.push(w3(r)); return o.join(' ');};
+  n=Math.round((+n||0)*100); const rg=Math.floor(n/100), sen=n%100;
+  const t='Ringgit Malaysia: '+w(rg)+(sen?' dan sen '+w(sen):'')+' sahaja';
+  return t.replace(/(^|: )(\w)/g,(m,a,c)=>a+c.toUpperCase()).replace(/ (\w)/g,(m,c)=>' '+c.toUpperCase()).replace(/ Dan /,' dan ');
+}
+const empNo=e=>e.empNo||('AHE-'+String(db.employees.indexOf(e)+1).padStart(3,'0'));
+const maskBank=b=>{b=String(b||'').trim(); if(!b) return '–'; return b.replace(/\d[\d\s-]{5,}\d/g,m=>{const d=m.replace(/\D/g,'');return '••••• '+d.slice(-4);});};
+function slipCode(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}const t=h.toString(36).toUpperCase().padStart(8,'0').slice(-8);return t.slice(0,4)+'-'+t.slice(4);}
+function yearTot(empId,month,half){
+  const e=emp(empId), y=month.slice(0,4), M=+month.slice(5,7); let g=0,n=0,ep=0,pc=0;
+  for(let i=1;i<=M;i++){const m=y+'-'+String(i).padStart(2,'0');
+    const H=e.freq==='monthly'?[0]:(i<M?[1,2]:(half===1?[1]:[1,2]));
+    H.forEach(h=>{const q=payroll(empId,m,h);g+=q.gross;n+=q.net;ep+=q.epfE;pc+=q.pcb;});}
+  return {g:r2(g),n:r2(n),ep:r2(ep),pc:r2(pc)};
+}
+function copHTML(){const s=db.settings;
+  return `<div class="os-cop"><b>${esc((s.company||'').toUpperCase())}</b>${s.coSSM?`<span>${esc(s.coSSM)}</span>`:''}${(s.coAddr||'').split(/,\s*(?=\d{5})/).map(x=>`<span>${esc(x.toUpperCase())}</span>`).join('')}</div>`;}
 function slip(empId,half){
-  const m=$('#payMonth').value, p=payroll(empId,m,half), e=p.e;
-  const line=(k,v)=>v?`<tr><td>${k}</td><td class="n">${rm(v)}</td></tr>`:'';
-  $('#dlgBody').innerHTML=`<div class="slip">
-    <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>${esc(db.settings.company)}</h3><div class="muted">Slip Gaji – ${periodLabel(m,p.half)}</div></div>
-    <div class="noprint row"><button class="btn" onclick="print()">Cetak</button><button class="btn" onclick="dlg.close()">Tutup</button></div></div>
-    <table style="margin:14px 0"><tr><td>Nama</td><td><b>${esc(e.name)}</b></td><td>No. IC</td><td>${esc(e.ic)}</td></tr>
-    <tr><td>Jawatan</td><td>${esc(e.pos)}</td><td>Bank</td><td>${esc(e.bank)}</td></tr>
-    <tr><td>${p.monthly?'Gaji pokok':'Kadar sejam'}</td><td>${p.monthly?rm(e.basic)+' /bulan<div class="muted" style="font-size:12px">Kadar sejam (OT): '+rm(p.hr)+'</div>':rm(p.hr)}</td><td>Hari bekerja</td><td>${p.days}</td></tr></table>
-    <div class="two"><div><b>Pendapatan</b><table>
-      ${line(p.half?'Gaji pokok (separuh bulan)':'Gaji pokok',p.basic)}${p.unpaidDed?`<tr><td>Cuti tanpa gaji (${p.unpaidDays} hari)</td><td class="n">-${rm(p.unpaidDed)}</td></tr>`:''}
+  const m=$('#payMonth').value, p=payroll(empId,m,half), e=p.e, s=db.settings;
+  const n2=v=>(+v||0).toLocaleString('ms-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const line=(k,v,sub)=>v?`<tr><td>${k}${sub?`<small>${sub}</small>`:''}</td><td class="n">${n2(v)}</td></tr>`:'';
+  const [f,t]=periodRange(m,p.half), dd=d=>+d.slice(8,10);
+  const per=`${dd(f)} – ${dd(t)} ${monthLabel(m)}`;
+  const ref=`AHE-${m.slice(2,4)}${m.slice(5,7)}${p.half?'-'+(p.half===1?'A':'B'):''}-${String(db.employees.indexOf(e)+1).padStart(3,'0')}`;
+  const stat=e.statutory!=='0', hasDed=p.totalDed>0, er=p.epfR+p.socR+p.eisR, Y=yearTot(empId,m,p.half);
+  const now=new Date().toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+  const info=[['Nama',`<b>${esc(e.name)}</b>`],['No. pekerja',esc(empNo(e))],['No. K/P',esc(e.ic||'–')],['Jawatan',esc(e.pos||'–')]];
+  if(stat&&(e.epfNo||e.socsoNo)) info.push(['No. KWSP',esc(e.epfNo||'–')],['No. PERKESO',esc(e.socsoNo||e.ic||'–')]);
+  info.push(['Bank',esc(maskBank(e.bank))],[p.monthly?'Gaji pokok':'Kadar sejam',p.monthly?rm(e.basic)+' / bulan':rm(p.hr)]);
+  const earn=`${line(p.half?'Gaji pokok (separuh bulan)':'Gaji pokok',p.basic)}${p.unpaidDed?`<tr><td>Cuti tanpa gaji<small>${p.unpaidDays} hari</small></td><td class="n">-${n2(p.unpaidDed)}</td></tr>`:''}
       ${p.normalPay?normDetail(p):''}${p.otPay?otDetail(empId,m,p.half):''}
-      ${line(`Cuti berbayar (${p.paidLeaveDays} hari)`,p.leavePay)}${line(p.half?'Elaun (separuh bulan)':'Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}
-      ${p.otUnpaid>0.001?`<tr><td colspan="2" style="color:var(--warn);font-size:13px">&#9888; ${hrs(p.otUnpaid)} jam OT melebihi had, tidak dibayar</td></tr>`:''}
-      <tr><td><b>Gaji kasar</b></td><td class="n"><b>${rm(p.gross)}</b></td></tr></table></div>
-    <div><b>Potongan</b><table>
-      ${line('KWSP',p.epfE)}${line('PERKESO',p.socE)}${line('SIP / EIS',p.eisE)}${line('PCB',p.pcb)}${line('Potongan lain',p.ded)}
-      ${p.half==1?'<tr><td colspan="2" class="muted" style="font-size:13px">Caruman dipotong pada gaji 16–akhir bulan.</td></tr>':''}
-      ${p.half==2&&p.statBase?`<tr><td colspan="2" class="muted" style="font-size:13px">Caruman dikira atas gaji sebulan ${rm(p.statBase)}.</td></tr>`:''}
-      <tr><td><b>Jumlah potongan</b></td><td class="n"><b>${rm(p.totalDed)}</b></td></tr></table></div></div>
-    <div class="card" style="margin:16px 0 8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><b>GAJI BERSIH</b>${p.paid?`<span class="tag ok" style="font-size:14px">&#10004; DIBAYAR ${ddmm(p.paid.date)}</span>`:'<span class="tag warn">Belum dibayar</span>'}<b style="font-size:22px">${rm(p.net)}</b></div>
-    <div class="muted" style="font-size:13px">Caruman majikan: KWSP ${rm(p.epfR)} · PERKESO ${rm(p.socR)} · SIP ${rm(p.eisR)}${p.unpaidDays?` · Cuti tanpa gaji: ${p.unpaidDays} hari`:''}${p.note?`<br>Catatan: ${esc(p.note)}`:''}</div>
-  </div>`; dlg.showModal();
+      ${line('Cuti berbayar',p.leavePay,p.paidLeaveDays+' hari')}${line(p.half?'Elaun (separuh bulan)':'Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}
+      ${p.otUnpaid>0.001?`<tr><td colspan="2" class="os-warn">&#9888; ${hrs(p.otUnpaid)} jam OT melebihi had, tidak dibayar</td></tr>`:''}
+      ${hasDed?'':'<tr><td>Potongan<small>Tiada potongan bagi tempoh ini</small></td><td class="n">–</td></tr>'}
+      <tr class="t"><td>JUMLAH PENDAPATAN</td><td class="n">${n2(p.gross)}</td></tr>`.replace(/<td class="n">RM /g,'<td class="n">');
+  const ded=`${line('KWSP pekerja ('+s.epfE+'%)',p.epfE)}${line('PERKESO',p.socE)}${line('SIP / EIS',p.eisE)}${line('PCB (cukai bulanan)',p.pcb)}${line('Potongan lain',p.ded,p.note?esc(p.note):'')}
+      ${p.half==2&&p.statBase&&(p.epfE||p.socE)?`<tr><td colspan="2"><small>Caruman dikira atas gaji sebulan ${rm(p.statBase)}</small></td></tr>`:''}
+      <tr class="t"><td>JUMLAH POTONGAN</td><td class="n">${n2(p.totalDed)}</td></tr>`;
+  const box=(h,rows,note)=>`<div class="os-bx"><h4>${h}</h4>${rows.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}${note?`<div class="os-sm">${note}</div>`:''}</div>`;
+  const boxes=[];
+  if(er>0) boxes.push(box('CARUMAN MAJIKAN',[['KWSP ('+s.epfR+'%)',n2(p.epfR)],['PERKESO',n2(p.socR)],['SIP',n2(p.eisR)]],'Dibayar majikan, tidak ditolak dari gaji'));
+  const att=[['Hari bekerja',p.days]]; if(!p.monthly&&p.hN) att.push(['Jam biasa',hm(p.hN)]); if(p.hOT) att.push(['Jam OT',hm(p.hOT)]);
+  if(p.paidLeaveDays) att.push(['Cuti berbayar',p.paidLeaveDays+' hari']); if(p.unpaidDays) att.push(['Cuti tanpa gaji',p.unpaidDays+' hari']);
+  if(typeof leaveUsed==='function'){const u=leaveUsed(e.id,m.slice(0,4)); if(+e.al) att.push(['Baki cuti tahunan',(e.al-u.AL)+' / '+e.al]);}
+  boxes.push(box('KEHADIRAN',att));
+  const yr=[['Pendapatan',n2(Y.g)]]; if(Y.ep) yr.push(['KWSP pekerja',n2(Y.ep)]); if(Y.pc) yr.push(['PCB',n2(Y.pc)]); yr.push(['Gaji bersih',n2(Y.n)]);
+  boxes.push(box('TERKUMPUL '+m.slice(0,4),yr,'Untuk rujukan Borang EA'));
+  $('#dlgBody').innerHTML=`<div class="slip">
+    <div class="noprint row" style="justify-content:flex-end;margin-bottom:12px">${p.paid?`<span class="tag ok" style="margin-right:auto">&#10004; Dibayar ${ddmm(p.paid.date)}</span>`:'<span class="tag warn" style="margin-right:auto">Belum dibayar</span>'}<button class="btn" onclick="print()">Cetak</button><button class="btn" onclick="dlg.close()">Tutup</button></div>
+    <div class="os"><div class="os-wm">ALFAZ</div>
+    <div class="os-hd"><div class="os-co"><img src="icons/logo.png" alt=""><div><h1>${esc((s.company||'').toUpperCase())}</h1><div>${s.coSSM?`No. SSM: <b>${esc(s.coSSM)}</b><br>`:''}${s.coAddr?esc(s.coAddr)+'<br>':''}${s.coTel?'Tel: '+esc(s.coTel):''}</div></div></div>
+      <div class="os-tt"><div class="os-sulit">SULIT</div><h2>SLIP GAJI</h2><div class="os-en">PAYSLIP</div><table><tr><td>No. rujukan</td><td class="os-mono"><b>${ref}</b></td></tr><tr><td>Tempoh</td><td><b>${per}</b></td></tr><tr><td>Tarikh bayar</td><td><b>${p.paid?ddmm(p.paid.date):'–'}</b></td></tr></table></div></div>
+    <div class="os-bar"></div>
+    <div class="os-emp">${info.map(([k,v])=>`<div><span>${k}</span>${v}</div>`).join('')}</div>
+    <div class="os-cols${hasDed?'':' one'}"><div class="os-tb"><h3>PENDAPATAN</h3><table>${earn}</table></div>${hasDed?`<div class="os-tb d"><h3>POTONGAN</h3><table>${ded}</table></div>`:''}</div>
+    <div class="os-net"><div><div class="l">GAJI BERSIH</div><div class="w">${rmWords(p.net)}</div></div><div class="v">${rm(p.net)}</div></div>
+    <div class="os-c3" style="grid-template-columns:repeat(${boxes.length},1fr)">${boxes.join('')}</div>
+    <div class="os-ft"><div class="os-txt">Slip ini dijana oleh komputer dan sah dengan cop syarikat.<br>Sebarang pertanyaan berkenaan gaji, sila hubungi majikan dalam tempoh 7 hari.<br><span class="os-mono">Kod pengesahan: ${slipCode(ref+e.id+p.net+p.gross)} · Dijana ${now}</span></div>${copHTML()}</div>
+    </div></div>`; dlg.showModal();
 }
 function exportCSV(){
   const m=$('#payMonth').value;
@@ -998,7 +1080,7 @@ async function loadPH(){
 /* ---------- Tetapan ---------- */
 function saveSettings(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
-  Object.keys(f).forEach(k=>db.settings[k]=k==='company'?f[k]:+f[k]); save(); render(); alert('Tetapan disimpan.');
+  Object.keys(f).forEach(k=>db.settings[k]=['company','coSSM','coAddr','coTel'].includes(k)?f[k]:+f[k]); save(); render(); alert('Tetapan disimpan.');
 }
 function addHoliday(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
