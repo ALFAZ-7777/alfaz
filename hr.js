@@ -350,7 +350,8 @@ window.addEventListener('alfaz:owner',()=>{
   const rr=()=>{ const b=$('#hrBox'); if(!b||$('#t-hr').classList.contains('hide')) return; if(b.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select')) return; render(); };
   fs.collection('profile').onSnapshot(q=>{ PROF={}; q.docs.forEach(d=>PROF[d.id]=d.data()); profLoaded=true; applyProfiles(); schedMirror(); dashAlert(); },()=>{});
   { const os=window.save; if(typeof os==='function') window.save=function(){ const r=os.apply(this,arguments); schedMirror(); return r; }; }
-  fs.collection('hrlog').onSnapshot(q=>{ LOG=q.docs.map(d=>({id:d.id,...d.data()})); rr(); },()=>{});
+  window.hrDisLog=(emp,from,to)=>LOG.filter(x=>x.emp===emp&&x.date>=from&&x.date<=to&&x.type!=='baik'); // untuk elaun kehadiran penuh
+  fs.collection('hrlog').onSnapshot(q=>{ LOG=q.docs.map(d=>({id:d.id,...d.data()})); rr(); if(!$('#t-pay').classList.contains('hide')&&typeof window.renderPay==='function') window.renderPay(); },()=>{});
   fs.collection('loanreq').onSnapshot(q=>{ REQ=q.docs.map(d=>({id:d.id,...d.data()})); rr(); reqBadge(); },()=>{});
   ['markPaid','unmarkPaid','markAllPaid'].forEach(n=>{ const o=window[n]; if(typeof o!=='function') return; window[n]=async function(){ const r=await o.apply(this,arguments); schedulePub(); return r; }; });
   setTimeout(schedulePub,4000);
