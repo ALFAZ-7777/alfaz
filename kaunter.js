@@ -16,7 +16,7 @@ const r2=n=>Math.round((+n||0)*100)/100;
 const RM=n=>'RM '+(+n||0).toLocaleString('ms-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
 const N=v=>{ const x=parseFloat(v); return isFinite(x)&&x>0?x:0; };
 const DEN=[100,50,20,10,5,1];
-const DEF_M=['QR DuitNow / eWallet','Kad debit / kredit','GrabFood','Foodpanda'];
+const DEF_M=['QR DuitNow','Kad (chip)','ShopeeFood']; // diisi admin; cashier isi tunai sahaja
 const OCAT=['Bahan mentah','Gas','Pengangkutan','Peralatan','Lain-lain'];
 const TOL=5; // beza melebihi RM 5 → staff wajib tulis sebab
 const HARI=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
@@ -106,8 +106,9 @@ function makeForm(host,me,onDone){
     const v=ls.get('ktDraft:'+S.d)||{};
     return `<div class="kt-hd"><h3>💵 Closing cashier</h3>
         <select data-day style="width:auto">${dates.map(d=>`<option value="${d}" ${d===S.d?'selected':''}>${dlab(d)}${d===bday(Date.now())?' (hari ini)':''}</option>`).join('')}</select></div>
-      <div class="kt-sec"><div class="kt-h">1. Jualan hari ini <small>dari buku bil / resit</small></div>
-        ${methods().map(m=>`<label class="kt-r"><span>${E(m)}</span><input data-s="${E(m)}" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${v.s&&v.s[m]?E(v.s[m]):''}"></label>`).join('')}
+      <div class="kt-sec"><div class="kt-h">1. ${me.full?'Jualan hari ini':'Jualan tunai hari ini'} <small>dari buku bil / resit</small></div>
+        ${(me.full?methods():['Tunai']).map(m=>`<label class="kt-r"><span>${E(m)}</span><input data-s="${E(m)}" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${v.s&&v.s[m]?E(v.s[m]):''}"></label>`).join('')}
+        ${me.full?'':'<div class="muted" style="font-size:12px">QR, kad &amp; ShopeeFood diisi oleh admin.</div>'}
         <div class="kt-tot"><span>Jumlah jualan</span><span data-o="sales">RM 0.00</span></div>
         <div class="kt-pic"><label class="btn sm" style="cursor:pointer">📷 Gambar buku bil / resit<input type="file" accept="image/*" data-pic hidden></label><span data-pv class="muted">pilihan</span></div></div>
       <div class="kt-sec"><div class="kt-h">2. Duit keluar dari laci <button type="button" class="btn sm" data-addo>+ Tambah</button></div>
@@ -206,7 +207,7 @@ function makeForm(host,me,onDone){
 function resHTML(rec){
   const c=diffCls(rec.diff);
   return `<div class="kt-res ${c}">✔ Closing ${E(dlab(rec.date))} dihantar.<b>${diffTxt(rec.diff)}</b>
-    <span style="font-size:13px">Jualan ${RM(rec.total)} · Dalam laci ${RM(rec.counted)} · Serah ${RM(rec.hand)}${rec.to?' kepada '+E(rec.to):''}</span></div>`;
+    <span style="font-size:13px">Jualan tunai ${RM((rec.sales||{}).Tunai||0)} · Dalam laci ${RM(rec.counted)} · Serah ${RM(rec.hand)}${rec.to?' kepada '+E(rec.to):''}</span></div>`;
 }
 
 /* ---------- Kad staff ---------- */
@@ -252,11 +253,17 @@ function waText(r){
   L.push('',`Tinggal modal: ${RM(r.keep)}`,`Serah / bank-in: ${RM(r.hand)}${r.to?' kepada '+r.to:''}`);
   return L.join('\n');
 }
+const others=r=>{ const L=methods().filter(m=>m!=='Tunai'); Object.keys(r.sales||{}).forEach(k=>{ if(k!=='Tunai'&&!L.includes(k)) L.push(k); }); return L; };
+const pending=r=>!Object.keys(r.sales||{}).some(k=>k!=='Tunai');
 function detHTML(r){
   const l=(a,b)=>`<div class="l"><span>${a}</span><b>${b}</b></div>`;
   const im=imgs.get(r.date);
   return `<div class="kt-det" data-det>
-    <h4>Jualan</h4>${Object.entries(r.sales||{}).map(([k,v])=>l(E(k),RM(v))).join('')||'<div class="muted">Tiada</div>'}${l('<b>Jumlah</b>',RM(r.total))}
+    <h4>Jualan tunai (cashier)</h4>${l('Tunai',RM((r.sales||{}).Tunai||0))}
+    <h4>Jualan lain (isi oleh admin)</h4>
+    ${others(r).map(m=>`<label class="kt-r"><span>${E(m)}</span><input data-ks="${E(m)}" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${(r.sales||{})[m]?E(r.sales[m]):''}"></label>`).join('')}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><button type="button" class="btn sm pri" data-kss>Simpan jualan</button><span data-kmsg class="muted"></span></div>
+    ${l('<b>Jumlah jualan</b>',RM(r.total))}
     ${(r.out||[]).length?`<h4>Duit keluar dari laci</h4>${r.out.map(o=>l(`${E(o.note)} <span class="muted">· ${E(o.cat)}</span>`,RM(o.amt))).join('')}`:''}
     <h4>Duit dalam laci</h4>${DEN.filter(n=>r.den&&r.den[n]).map(n=>l(`RM ${n} × ${r.den[n]}`,RM(n*r.den[n]))).join('')}${r.coin?l('Syiling',RM(r.coin)):''}
     <h4>Kiraan</h4>${l('Modal awal',RM(r.float))}${l('+ Jualan tunai',RM((r.sales||{}).Tunai||0))}${l('− Duit keluar',RM(r.outT))}${l('Sepatutnya ada',RM(r.expect))}${l('Dikira',RM(r.counted))}${l('<b>Beza</b>',diffTxt(r.diff))}
@@ -289,7 +296,7 @@ function renderA(){
     ${ms.length?`<div class="kt-bar">${ms.map(([k,v],i)=>`<i style="width:${v/mt*100}%;background:${COL[i%COL.length]}"></i>`).join('')}</div>
       <div class="kt-leg">${ms.map(([k,v],i)=>`<span><i style="background:${COL[i%COL.length]}"></i>${E(k)} ${Math.round(v/mt*100)}% · ${RM(v)}</span>`).join('')}</div>`:''}
     ${R.length?`<div class="kt-list">${R.map(r=>`<div class="kt-day" data-kd="${r.date}"><b>${dlab(r.date)} · ${RM(r.total)}</b><span class="kt-tag ${r.ok&&Math.abs(r.diff)>TOL?'ok':diffCls(r.diff)}">${diffTxt(r.diff)}</span>
-        <span class="m">${E(r.by)} · ${fmtT(r.at)}${r.reason?` · “${E(r.reason)}”`:''}${r.img?' · 📷':''}</span>${exp===r.date?detHTML(r):''}</div>`).join('')}</div>`
+        <span class="m">${pending(r)?'<span style="color:var(--warn)">● Belum isi QR / kad / ShopeeFood</span> · ':''}${E(r.by)} · ${fmtT(r.at)}${r.reason?` · “${E(r.reason)}”`:''}${r.img?' · 📷':''}</span>${exp===r.date?detHTML(r):''}</div>`).join('')}</div>`
       :`<div class="kt-empty">${okRows?'Tiada closing cashier untuk bulan ini.':'Memuatkan…'}</div>`}`;
 }
 async function loadImg(d){
@@ -298,7 +305,7 @@ async function loadImg(d){
   renderA();
 }
 function wireA(box){
-  const F=makeForm(box,{name:'Admin',emp:''},rec=>{ aMode='list'; exp=rec.date; month=rec.date.slice(0,7); renderA(); });
+  const F=makeForm(box,{name:'Admin',emp:'',full:true},rec=>{ aMode='list'; exp=rec.date; month=rec.date.slice(0,7); renderA(); });
   box.addEventListener('change',e=>{ if(aMode==='list'&&e.target.matches('[data-km]')){ month=e.target.value||bday(Date.now()).slice(0,7); exp=''; renderA(); } });
   box.addEventListener('click',async e=>{
     if(aMode!=='list') return;
@@ -314,6 +321,12 @@ function wireA(box){
       const t=bday(Date.now()), todo=[t,prevD(t)].filter(d=>!rows.has(d));
       if(!todo.length){ alert('Closing hari ini dan semalam sudah ada. Padam rekod jika mahu buat semula.'); return; }
       aMode='form'; F.open(todo,()=>{ aMode='list'; renderA(); });
+    }
+    else if(b.dataset.kss!=null&&r){
+      const s={}; if((r.sales||{}).Tunai) s.Tunai=r.sales.Tunai;
+      box.querySelectorAll('[data-ks]').forEach(i=>{ const x=r2(N(i.value)); if(x) s[i.dataset.ks]=x; });
+      const total=r2(Object.values(s).reduce((a,b)=>a+b,0)); b.disabled=true;
+      try{ await fs.doc('kaunter/'+r.date).update({sales:s,total}); }catch(err){ b.disabled=false; alert('Gagal simpan: '+errTxt(err)); }
     }
     else if(b.dataset.kok!=null&&r){ await fs.doc('kaunter/'+r.date).update({ok:true}).catch(err=>alert(errTxt(err))); }
     else if(b.dataset.kwa!=null&&r){ window.open('https://wa.me/?text='+encodeURIComponent(waText(r)),'_blank'); }
