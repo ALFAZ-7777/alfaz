@@ -88,6 +88,7 @@ css.textContent=`
 .kt-det img{max-width:100%;max-height:320px;border-radius:8px;border:1px solid var(--line);margin-top:6px}
 .kt-set{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--bg)}
 .kt-set .full{grid-column:1/-1}
+.kt-acc>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line);font-size:14px}.kt-acc>div:first-child{border-top:0}.kt-acc select{width:auto;max-width:58%}
 .kt-flt{border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);background:var(--warn-soft);border-radius:12px;padding:10px 12px;margin-bottom:10px}
 .kt-flt .kt-h{color:var(--warn)} .kt-flt .kt-h b{white-space:nowrap}
 .kt-fg{border-top:1px solid color-mix(in srgb,var(--warn) 25%,transparent);padding-top:8px;margin-top:8px}
@@ -230,9 +231,11 @@ function resHTML(rec){
 /* ---------- Kad staff ---------- */
 let stUnsub=null;
 window.addEventListener('alfaz:staff',e=>{
-  const me=e.detail||{};
+  const me=e.detail||{}, lv=+me.kt||0;
   fs=fs||firebase.firestore();
-  let c=$('#ktBoxM'); if(c&&document.body.contains(c)) return;
+  let c=$('#ktBoxM');
+  if(lv<1){ if(c){ c.remove(); if(stUnsub){ stUnsub(); stUnsub=null; } } mgrOff(); return; } // tiada akses Closing cashier
+  if(c&&document.body.contains(c)){ if(lv>=2) mgrView(c); else mgrOff(); return; }
   const host=$('#pIn')&&$('#pIn').closest('.card'); if(!host) return;
   c=document.createElement('div'); c.className='card'; c.id='ktBoxM'; host.after(c);
   const F=makeForm(c,{name:me.name,emp:me.empId},rec=>{ last=rec; mode='list'; draw(); });
@@ -255,7 +258,7 @@ window.addEventListener('alfaz:staff',e=>{
   },err=>{ c.innerHTML=`<h3>💵 Closing cashier</h3><div class="err">${E(errTxt(err))}</div>`; });
   draw();
   setInterval(()=>{ if(mode==='list') draw(); },60000);
-  if(me.manager) mgrView(c);
+  if(lv>=2) mgrView(c);
 });
 
 /* ---------- Manager: lihat rekod closing (baca sahaja) ---------- */
@@ -271,8 +274,10 @@ function mgrDet(r,im){
     ${r.img?`<h4>Gambar buku bil</h4>${im?`<a href="${im}" target="_blank" rel="noopener"><img src="${im}" alt="Gambar buku bil"></a>`:im===''?'<div class="muted">Tiada gambar</div>':'<div class="muted">Memuatkan…</div>'}`:''}
     ${r.ok?'<div class="muted" style="margin-top:6px">✔ Disemak oleh admin</div>':''}</div>`;
 }
+function mgrOff(){ const b=$('#ktMgr'); if(b) b.remove(); if(mgUnsub){ mgUnsub(); mgUnsub=null; } }
 function mgrView(card){
   let box=card.parentNode.querySelector('#ktMgr');
+  if(box&&mgUnsub) return;
   if(!box){ box=document.createElement('div'); box.className='card'; box.id='ktMgr'; card.after(box); }
   let R=[], open='', err=''; const pic=new Map();
   const draw=()=>{
@@ -333,6 +338,9 @@ function detHTML(r){
     <div class="row">${Math.abs(ed(r))>TOL&&!r.ok?'<button type="button" class="btn sm ok" data-kok>✔ Tanda disemak</button>':''}
       <button type="button" class="btn sm" data-kwa>📲 WhatsApp</button><button type="button" class="btn sm bad" data-krm>🗑 Padam</button></div></div>`;
 }
+const accHTML=()=>{ const L=(db.employees||[]).filter(e=>!e.end);
+  if(!L.length) return '<div class="muted" style="font-size:13px">Tiada staff.</div>';
+  return `<div class="kt-acc">${L.map(e=>`<div><span>${E(e.name)}${e.uid?'':' <small class="muted">· tiada akaun app</small>'}</span><select data-ka="${E(e.id)}">${[['0','Tiada akses'],['1','Boleh closing'],['2','Closing + lihat rekod']].map(([v,t])=>`<option value="${v}" ${String(ktLvl(e))===v?'selected':''}>${t}</option>`).join('')}</select></div>`).join('')}</div>`; };
 const fltPend=()=>{ const L=[]; rows.forEach(r=>Object.entries(r.sales||{}).forEach(([k,v])=>{ if(+v>0&&isFlt(k)&&!(r.rcv||{})[k]) L.push({date:r.date,m:k,amt:r2(v)}); })); return L.sort((a,b)=>a.date.localeCompare(b.date)); };
 function fltHTML(){
   const P=fltPend(); if(!P.length) return '';
@@ -362,6 +370,7 @@ function renderA(){
       <div class="full"><label>Cara bayaran selain Tunai (satu setiap baris)</label><textarea data-sm rows="4">${E((DEF.methods||[]).join('\n'))}</textarea></div>
       <div class="full"><label>Lambat masuk bank (floating) — admin tanda sendiri bila duit masuk</label><div data-sfl>${fltBoxes(DEF.methods||[])}</div></div>
       <div class="full"><label>Hari kedai tutup (tiada closing)</label><div>${['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'].map((h,i)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 14px 4px 0;color:var(--text)"><input type="checkbox" data-cd value="${i}" style="width:auto" ${closedDays().includes(i)?'checked':''}> ${h}</label>`).join('')}</div></div>
+      <div class="full"><label>Siapa boleh guna Closing cashier</label>${accHTML()}</div>
       <div class="full" style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="btn pri" data-ksave>Simpan</button><button type="button" class="btn" data-kset>Tutup</button></div></div>`:''}
     <div class="kt-kpi"><div><small>Jualan ${E(monthLabel(month))}</small><b>${RM(tot)}</b></div><div><small>Purata sehari</small><b>${RM(R.length?tot/R.length:0)}</b></div>
       <div><small>Beza terkumpul</small><b style="color:${dsum<-0.004?'var(--bad)':dsum>0.004?'var(--warn)':'inherit'}">${dsum<-0.004?'− '+RM(-dsum):dsum>0.004?'+ '+RM(dsum):RM(0)}</b></div>
@@ -393,6 +402,7 @@ function wireA(box){
       const keep=r2(N(box.querySelector('[data-sk]').value)), m=box.querySelector('[data-sm]').value.split('\n').map(x=>x.trim()).filter(x=>x&&x.toLowerCase()!=='tunai').slice(0,10);
       const flt=[...box.querySelectorAll('[data-fl]:checked')].map(i=>i.value).filter(x=>m.includes(x));
       const closed=[...box.querySelectorAll('[data-cd]:checked')].map(i=>+i.value);
+      box.querySelectorAll('[data-ka]').forEach(x=>{ const e=(db.employees||[]).find(y=>y.id===x.dataset.ka); if(e) e.ktAcc=x.value; }); save();
       try{ await fs.doc('kaunterf/_def').set({keep,methods:m,flt,closed}); DEF={keep,methods:m,flt,closed}; dashAlert(); setOpen=false; renderA(); syncCash(); }catch(err){ alert('Gagal simpan: '+errTxt(err)); }
     }
     else if(b.dataset.knew!=null){

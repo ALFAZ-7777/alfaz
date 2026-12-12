@@ -281,7 +281,7 @@ const pubObj=()=>({company:db.settings.company||'',restDay:+db.settings.restDay,
 const mgrObj=()=>({emps:Object.fromEntries(db.employees.map(e=>[e.id,{name:e.name,al:+e.al||0,sl:+e.sl||0,alFrom:e.alFrom||''}]))});
 function staffDocs(){
   const m=new Map();
-  db.employees.filter(e=>e.uid&&e.access!==false).forEach(e=>m.set(e.uid,{empId:e.id,name:e.name,login:e.login||'',al:+e.al||0,sl:+e.sl||0,hours:+e.hours||8,alFrom:e.alFrom||'',manager:e.role==='manager',shop:e.role==='manager'||e.shopAcc!=='0',close:e.role==='manager'||e.closeAcc!=='0'}));
+  db.employees.filter(e=>e.uid&&e.access!==false).forEach(e=>m.set(e.uid,{empId:e.id,name:e.name,login:e.login||'',al:+e.al||0,sl:+e.sl||0,hours:+e.hours||8,alFrom:e.alFrom||'',manager:e.role==='manager',shop:e.role==='manager'||e.shopAcc!=='0',close:e.role==='manager'||e.closeAcc!=='0',kt:ktLvl(e)}));
   return m;
 }
 window.allowOpenTime=true; // admin boleh simpan rekod tanpa masa keluar (staff punch keluar kemudian)

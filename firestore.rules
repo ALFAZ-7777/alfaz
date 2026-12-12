@@ -13,6 +13,7 @@ service cloud.firestore {
     // Pemilik: akaun pertama yang menuntut sistem ini. Hanya boleh dicipta sekali.
     function isManager() { return isStaff() && get(staffDoc()).data.get('manager', false) == true; }
     function canShop() { return isStaff() && (get(staffDoc()).data.get('manager', false) == true || get(staffDoc()).data.get('shop', true) != false); }
+    function ktLvl() { return get(staffDoc()).data.get('kt', 0); }
     function canClose() { return isStaff() && (get(staffDoc()).data.get('manager', false) == true || get(staffDoc()).data.get('close', true) != false); }
 
     // Senarai barang perlu dibeli: admin & semua staff.
@@ -50,25 +51,25 @@ service cloud.firestore {
 
     // Closing cashier: semua staff boleh hantar sekali sehari (tidak boleh ubah); admin baca, semak & padam.
     match /kaunter/{d} {
-      allow read: if isManager();
+      allow read: if isStaff() && ktLvl() >= 2;
       allow read, update, delete: if isOwner();
-      allow create: if (isOwner() || isStaff())
+      allow create: if (isOwner() || (isStaff() && ktLvl() >= 1))
         && d.size() == 10 && request.resource.data.date == d
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['date', 'uid', 'by', 'emp', 'at', 'sales', 'total', 'out', 'outT', 'den', 'coin', 'counted', 'float', 'expect', 'diff', 'keep', 'hand', 'to', 'note', 'reason', 'tries', 'img'])
         && request.resource.data.sales is map && request.resource.data.out is list && request.resource.data.den is map;
     }
     match /kaunterf/{d} {
-      allow read: if isOwner() || isStaff();
+      allow read: if isOwner() || (isStaff() && ktLvl() >= 1);
       allow write: if isOwner();
-      allow create: if isStaff() && d.size() == 10 && request.resource.data.date == d
+      allow create: if isStaff() && ktLvl() >= 1 && d.size() == 10 && request.resource.data.date == d
         && request.resource.data.keys().hasOnly(['date', 'keep', 'by', 'at'])
         && existsAfter(/databases/$(database)/documents/kaunter/$(d));
     }
     match /kaunterimg/{d} {
-      allow read: if isManager();
+      allow read: if isStaff() && ktLvl() >= 2;
       allow read, delete: if isOwner();
-      allow create: if (isOwner() || isStaff())
+      allow create: if (isOwner() || (isStaff() && ktLvl() >= 1))
         && request.resource.data.keys().hasOnly(['data', 'type', 'at'])
         && existsAfter(/databases/$(database)/documents/kaunter/$(d));
     }

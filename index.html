@@ -195,6 +195,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Peranan</label><select name="role"><option value="">Staff</option><option value="manager">Manager (urus cuti, wastage &amp; bahan closing)</option></select></div>
       <div class="online-only" hidden><label>Boleh guna Senarai barang</label><select name="shopAcc"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
       <div class="online-only" hidden><label>Boleh guna Closing kedai</label><select name="closeAcc"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
+      <div class="online-only" hidden><label>Closing cashier</label><select name="ktAcc"><option value="0">Tiada akses</option><option value="1">Boleh buat closing</option><option value="2">Closing + lihat rekod</option></select></div>
       <div><label>Kekerapan bayaran</label><select name="freq"><option value="half">Setiap 15 hari</option><option value="monthly">Sebulan sekali</option></select></div>
       <div><label>Caruman KWSP/PERKESO</label><select name="statutory"><option value="1">Ya</option><option value="0">Tidak</option></select></div>
       <div><label>No. pekerja</label><input name="empNo" placeholder="Kosong = auto (AHE-001)"></div>
@@ -490,6 +491,8 @@ function earnings(empId,month,half){
     allow,bonus,ded,pcb,note:a.note||'',gross:r2(gross)};
 }
 /* Pendahuluan / pinjaman (e.loans): potongan ikut tempoh gaji */
+// Akses Closing cashier: 0 tiada, 1 boleh closing, 2 closing + lihat rekod (lalai: manager 2, staff 0)
+const ktLvl=e=>e.ktAcc!=null&&e.ktAcc!==''?+e.ktAcc:(e.role==='manager'?2:0);
 const addM=(m,n)=>{const [y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
 function loanSched(e,L){
   const out={}, mon=e.freq==='monthly'; let rem=r2(L.amt), m=L.sm, h=mon?0:(+L.sh||1), n=0;
@@ -538,14 +541,14 @@ $('#nav').addEventListener('click',ev=>{
 /* ---------- Pekerja ---------- */
 function saveEmp(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
-  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,alFrom:f.alFrom||'',start:f.start||'',bank:f.bank,freq:f.freq,role:f.role||'',statutory:f.statutory,empNo:(f.empNo||'').trim(),epfNo:(f.epfNo||'').trim(),socsoNo:(f.socsoNo||'').trim(),shopAcc:f.shopAcc==='0'?'0':'1',closeAcc:f.closeAcc==='0'?'0':'1',att:f.att==='0'?'0':'1'};
+  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,alFrom:f.alFrom||'',start:f.start||'',bank:f.bank,freq:f.freq,role:f.role||'',statutory:f.statutory,empNo:(f.empNo||'').trim(),epfNo:(f.epfNo||'').trim(),socsoNo:(f.socsoNo||'').trim(),shopAcc:f.shopAcc==='0'?'0':'1',closeAcc:f.closeAcc==='0'?'0':'1',ktAcc:String(+f.ktAcc||0),att:f.att==='0'?'0':'1'};
   const i=db.employees.findIndex(e=>e.id===rec.id); i>=0?db.employees[i]={...db.employees[i],...rec}:db.employees.push(rec); // kekalkan akaun (uid, ID, PIN, telefon)
   save(); resetEmpForm(); render();
 }
 function editEmp(id){
   const e=emp(id), f=$('#empForm');
   Object.entries(e).forEach(([k,v])=>{if(f.elements[k]) f.elements[k].value=v??'';});
-  f.elements.shopAcc.value=e.shopAcc==='0'?'0':'1'; f.elements.closeAcc.value=e.closeAcc==='0'?'0':'1'; f.elements.att.value=e.att==='0'?'0':'1';
+  f.elements.shopAcc.value=e.shopAcc==='0'?'0':'1'; f.elements.closeAcc.value=e.closeAcc==='0'?'0':'1'; f.elements.ktAcc.value=String(ktLvl(e)); f.elements.att.value=e.att==='0'?'0':'1';
   if(!e.payType) f.elements.payType.value='hourly'; if(!e.freq) f.elements.freq.value='half'; payTypeUI(f);
   $('#empFormTitle').textContent='Kemaskini pekerja'; f.scrollIntoView({behavior:'smooth'});
 }
