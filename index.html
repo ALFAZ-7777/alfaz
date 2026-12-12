@@ -462,6 +462,24 @@ function earnings(empId,month,half){
   return {e,monthly,basic,unpaidDed,hr:r2(hourlyRate(e)),days:ts.length,hN,hOT,otUnpaid,normalPay:r2(normalPay),otPay:r2(otPay),paidLeaveDays,unpaidDays,leavePay:r2(leavePay),
     allow,bonus,ded,pcb,note:a.note||'',gross:r2(gross)};
 }
+/* Pendahuluan / pinjaman (e.loans): potongan ikut tempoh gaji */
+const addM=(m,n)=>{const [y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
+function loanSched(e,L){
+  const out={}, mon=e.freq==='monthly'; let rem=r2(L.amt), m=L.sm, h=mon?0:(+L.sh||1), n=0;
+  const per=L.kind==='adv'?rem:(+L.per||rem);
+  while(rem>0.004&&n<240&&m){ const d=r2(Math.min(per,rem)); out[m+'#'+h]=d; rem=r2(rem-d); if(mon) m=addM(m,1); else if(h===1) h=2; else { h=1; m=addM(m,1); } n++; }
+  return out;
+}
+function loanDed(e,month,h){
+  if(!e||!Array.isArray(e.loans)||!e.loans.length) return {amt:0,bal:0,items:[]};
+  if(e.freq!=='monthly'&&!h){ const a=loanDed(e,month,1), b=loanDed(e,month,2); return {amt:r2(a.amt+b.amt),bal:b.bal,items:[...a.items,...b.items]}; }
+  const k=month+'#'+h; let amt=0, bal=0; const items=[];
+  e.loans.forEach(L=>{ const S=loanSched(e,L), keys=Object.keys(S).sort(), d=S[k]||0;
+    const upto=keys.filter(x=>x<=k).reduce((t,x)=>t+S[x],0), b=r2(L.amt-upto);
+    if(d){ amt+=d; items.push({kind:L.kind,amt:d,bal:b,note:L.note||'',n:keys.indexOf(k)+1,of:keys.length}); }
+    if(keys.some(x=>x<=k)) bal+=b; });
+  return {amt:r2(amt),bal:r2(bal),items};
+}
 function payroll(empId,month,half=0){
   const s=db.settings, e=emp(empId), h=e.freq==='monthly'?0:+half;
   const p=earnings(empId,month,h);
@@ -474,8 +492,9 @@ function payroll(empId,month,half=0){
   const socE=stat?r2(socBase*s.socsoE/100):0, socR=stat?r2(socBase*s.socsoR/100):0;
   const eisE=stat?r2(socBase*s.eisE/100):0, eisR=stat?r2(socBase*s.eisR/100):0;
   const pcb=h===1?0:p.pcb;
-  const totalDed=epfE+socE+eisE+pcb+p.ded;
-  return {...p,half:h,month,statBase:h===2?r2(base.gross):0,pcb,epfE,epfR,socE,socR,eisE,eisR,totalDed:r2(totalDed),net:r2(p.gross-totalDed),
+  const ln=loanDed(e,month,h);
+  const totalDed=epfE+socE+eisE+pcb+p.ded+ln.amt;
+  return {...p,loan:ln.amt,loanItems:ln.items,half:h,month,statBase:h===2?r2(base.gross):0,pcb,epfE,epfR,socE,socR,eisE,eisR,totalDed:r2(totalDed),net:r2(p.gross-totalDed),
     paid:db.paid[adjKey(empId,month,h)]||null};
 }
 
@@ -901,7 +920,7 @@ function slip(empId,half){
       ${p.otUnpaid>0.001?`<tr><td colspan="2" class="os-warn">&#9888; ${hrs(p.otUnpaid)} jam OT melebihi had, tidak dibayar</td></tr>`:''}
       ${hasDed?'':'<tr><td>Potongan<small>Tiada potongan bagi tempoh ini</small></td><td class="n">–</td></tr>'}
       <tr class="t"><td>JUMLAH PENDAPATAN</td><td class="n">${n2(p.gross)}</td></tr>`.replace(/<td class="n">RM /g,'<td class="n">');
-  const ded=`${line('KWSP pekerja ('+s.epfE+'%)',p.epfE)}${line('PERKESO',p.socE)}${line('SIP / EIS',p.eisE)}${line('PCB (cukai bulanan)',p.pcb)}${line('Potongan lain',p.ded,p.note?esc(p.note):'')}
+  const ded=`${line('KWSP pekerja ('+s.epfE+'%)',p.epfE)}${line('PERKESO',p.socE)}${line('SIP / EIS',p.eisE)}${line('PCB (cukai bulanan)',p.pcb)}${line('Potongan lain',p.ded,p.note?esc(p.note):'')}${(p.loanItems||[]).map(i=>line(i.kind==='adv'?'Ambil gaji awal':`Pinjaman (${i.n}/${i.of})`,i.amt,(i.note?esc(i.note)+' · ':'')+'Baki RM '+n2(i.bal))).join('')}
       ${p.half==2&&p.statBase&&(p.epfE||p.socE)?`<tr><td colspan="2"><small>Caruman dikira atas gaji sebulan ${rm(p.statBase)}</small></td></tr>`:''}
       <tr class="t"><td>JUMLAH POTONGAN</td><td class="n">${n2(p.totalDed)}</td></tr>`;
   const box=(h,rows,note)=>`<div class="os-bx"><h4>${h}</h4>${rows.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}${note?`<div class="os-sm">${note}</div>`:''}</div>`;

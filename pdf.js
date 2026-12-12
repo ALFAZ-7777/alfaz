@@ -68,6 +68,8 @@ async function sharePDF(r){
   window.open('https://wa.me/'+(r.phone||'')+'?text='+encodeURIComponent(r.text+'\n(Slip PDF dilampirkan)'),'_blank','noopener');
   return 'download';
 }
+window.slipHTMLFor=function(empId,m,h){ const pm=$('#payMonth'), o=pm.value; pm.value=m;
+  try{ const d=document.createElement('div'); d.innerHTML=slipHTML(empId,h); d.querySelectorAll('.noprint').forEach(x=>x.remove()); return d.innerHTML; } finally{ pm.value=o; } };
 window.pdfFromHTML=pdfFromHTML; window.sharePDF=sharePDF; window.phoneWA=phoneWA; window.pdfSafe=safe;
 const DONE={shared:'✔ Dikongsi',download:'✔ PDF dimuat turun — lampirkan di WhatsApp',cancel:'Dibatalkan'};
 

@@ -1,6 +1,10 @@
 /* Alfaz Sistem — HR (admin): Fail pekerja, Dokumen KKM.
    Maklumat peribadi disimpan dalam rekod pekerja (state/main): dob, addr, shirt, ekName, ekRel, ekPhone, fhExp, tyExp.
    Firestore hrdoc/{id} = {emp, kind, name, data (dataURL), type, at}  — pemilik sahaja.
+   Fasa 2: hrlog/{id} = {emp, date, type, note, at} (disiplin, pemilik sahaja);
+   pinjaman dalam rekod pekerja e.loans = [{id, kind:'adv'|'loan', amt, per, sm, sh, note, date}] (dipotong dalam payroll);
+   loanreq/{id} = {emp, name, amt, note, status P|A|R, at} (staff mohon ambil gaji awal);
+   stdoc/{id} = {emp, kind:'slip'|'surat', title, html, net, at} — staff baca dokumen sendiri (slip diterbit bila tanda dibayar).
  */
 (function(){
 'use strict';
@@ -21,7 +25,7 @@ const WARN_DAYS=30;
 const css=document.createElement('style');
 css.textContent=`
 #hrBox h2{margin:0}
-.hr-seg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:10px 0 14px}
+.hr-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 14px}
 .hr-seg button{padding:9px 4px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;cursor:pointer}
 .hr-seg button.on{background:var(--pri);border-color:var(--pri);color:#fff}
 .hr-it{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 2px;cursor:pointer}
@@ -38,10 +42,21 @@ css.textContent=`
 .hr-alert.ok{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
 .hr-k{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 2px;cursor:pointer}
 .hr-k:first-child{border-top:0}.hr-k .sb{font-size:12.5px;color:var(--muted)}
-@media (max-width:560px){.hr-f{grid-template-columns:1fr}}`;
+.hr-sum{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 2px;flex-wrap:wrap}
+.hr-sum:first-of-type{border-top:0}.hr-sum .ch{display:flex;gap:4px;flex-wrap:wrap}
+.hr-hero{background:#0a5430;color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}.hr-hero .big{font-size:26px;font-weight:800}
+.hr-bar{height:7px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:5px;max-width:240px}.hr-bar i{display:block;height:100%;background:var(--pri)}
+.hr-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hr-sug{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:6px 10px;font-size:12.5px;margin-top:4px;width:100%}
+.sd-it{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0}
+.sd-it:first-of-type{border-top:0}
+@media (max-width:560px){.hr-f{grid-template-columns:1fr}.hr-seg{grid-template-columns:repeat(2,1fr)}}`;
 document.head.appendChild(css);
 
-let fs=null, view='emp', cur=null, docs=[], docsFor=null;
+let fs=null, view='emp', cur=null, docs=[], docsFor=null, LOG=[], REQ=[], dfil='';
+const DT={lewat:['Lewat','warn'],ponteng:['Tidak hadir','bad'],amaran:['Amaran','bad'],salah:['Salah laku','bad'],baik:['Pujian','ok']};
+const ym=()=>todayS().slice(0,7);
+const empOf=id=>(db.employees||[]).find(x=>x.id===id);
 const emps=()=>(db.employees||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
 const ini=n=>String(n||'?').trim().split(/\s+/).filter(w=>!/^(bin|binti|bt|b)$/i.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 function tenure(s){ if(!s) return ''; let m=(new Date().getFullYear()-+s.slice(0,4))*12+(new Date().getMonth()+1-+s.slice(5,7)); if(new Date().getDate()<+s.slice(8,10)) m--; if(m<0) return 'belum mula'; const y=Math.floor(m/12); return (y?y+' thn ':'')+(m%12)+' bln'; }
@@ -54,8 +69,8 @@ window.hrKkmIssues=kkmIssues;
 /* ---------- Paparan utama ---------- */
 function render(){
   const box=$('#hrBox'); if(!box) return;
-  const top=`<h2>👥 HR</h2><div class="hr-seg">${[['emp','Fail pekerja'],['kkm','Dokumen KKM']].map(([k,n])=>`<button type="button" data-v="${k}" class="${view===k?'on':''}">${n}</button>`).join('')}</div>`;
-  box.innerHTML=top+(view==='emp'?(cur?profHTML():empListHTML()):kkmHTML())+'<div class="note" data-msg></div>';
+  const top=`<h2>👥 HR</h2><div class="hr-seg">${[['emp','Fail pekerja'],['kkm','Dokumen KKM'],['dis','Disiplin'],['loan','Pinjaman']].map(([k,n])=>`<button type="button" data-v="${k}" class="${view===k?'on':''}">${n}</button>`).join('')}</div>`;
+  box.innerHTML=top+(view==='emp'?(cur?profHTML():empListHTML()):view==='kkm'?kkmHTML():view==='dis'?disHTML():loanHTML())+'<div class="note" data-msg></div>';
   if(view==='emp'&&cur) loadDocs(cur);
 }
 function msg(t,bad){ const m=$('#hrBox [data-msg]'); if(m){ m.textContent=t; m.style.color=bad?'var(--bad)':'var(--ok)'; clearTimeout(msg.t); msg.t=setTimeout(()=>{ if(m.isConnected) m.textContent=''; },4000);} }
@@ -95,7 +110,18 @@ function profHTML(){
   </form>
   <div class="hr-sec"><h3>Dokumen disimpan</h3><div id="hrDocs"><div class="muted">Memuatkan…</div></div>
     <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px"><select id="hrKind" style="width:auto;flex:1;min-width:180px">${Object.entries(KIND).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><button class="btn" data-a="up">📷 Muat naik</button></div>
-    <div class="note">Gambar dikecilkan automatik. JPG/PNG atau PDF kecil.</div></div>`;
+    <div class="note">Gambar dikecilkan automatik. JPG/PNG atau PDF kecil.</div></div>
+  ${profExtra(e)}`;
+}
+function profExtra(e){
+  const lg=LOG.filter(x=>x.emp===e.id).sort((a,b)=>b.date.localeCompare(a.date)), y=todayS().slice(0,4);
+  const c=t=>lg.filter(x=>x.type===t&&x.date.startsWith(y)).length;
+  const act=(e.loans||[]).map(L=>({L,...loanState(e,L)})).filter(x=>x.bal>0.004);
+  return `<div class="hr-sec"><h3>Disiplin ${y}</h3><div class="hr-tools">${Object.entries(DT).map(([k,[n,cl]])=>c(k)?`<span class="tag ${cl}">${n} ${c(k)}</span>`:'').join('')||'<span class="muted">Tiada rekod.</span>'}</div>
+    ${lg.slice(0,5).map(x=>`<div class="hr-doc"><div><b>${DT[x.type]?DT[x.type][0]:E(x.type)}</b> <span class="muted">${dmy(x.date)}</span><div class="muted" style="font-size:12px">${E(x.note||'')}</div></div></div>`).join('')}
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-a="dadd" data-e="${e.id}">+ Rekod disiplin</button></div></div>
+  <div class="hr-sec"><h3>Pinjaman / ambil gaji awal</h3>${act.length?act.map(x=>`<div class="hr-doc"><div><b>${x.L.kind==='adv'?'Ambil gaji awal':'Pinjaman'} ${rm(x.L.amt)}</b><div class="muted" style="font-size:12px">Baki ${rm(x.bal)}${x.next?' · potong '+rm(x.next.amt)+' pada gaji '+x.next.lab:''}</div></div></div>`).join(''):'<div class="muted">Tiada baki.</div>'}
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-a="ladd" data-e="${e.id}">+ Pinjaman / ambil awal</button></div></div>`;
 }
 function loadDocs(id){
   const box=$('#hrDocs'); if(!box) return;
@@ -122,6 +148,114 @@ function kkmHTML(){
   <div class="note">Tekan nama staff untuk kemas kini tarikh tamat &amp; simpan gambar sijil.</div>`;
 }
 
+/* ---------- Disiplin ---------- */
+function disHTML(){
+  const L=emps(); if(!L.length) return '<div class="empty">Tiada pekerja.</div>';
+  const y=todayS().slice(0,4), m=ym();
+  const sum=L.map(e=>{ const lg=LOG.filter(x=>x.emp===e.id&&x.date.startsWith(y)), c=t=>lg.filter(x=>x.type===t).length;
+    const lm=lg.filter(x=>x.type==='lewat'&&x.date.startsWith(m)).length, am=lg.filter(x=>x.type==='amaran').length, amM=lg.some(x=>x.type==='amaran'&&x.date.startsWith(m));
+    const chips=Object.entries(DT).map(([k,[n,cl]])=>c(k)?`<span class="tag ${cl}">${n} ${c(k)}</span>`:'').join('');
+    return `<div class="hr-sum"><b>${E(e.name)}</b><div class="ch">${chips||'<span class="muted" style="font-size:12.5px">Tiada rekod</span>'}</div>
+      ${lm>=3&&!amM?`<div class="hr-sug">💡 Lewat ${lm} kali bulan ini. <a href="#" data-sur="${e.id}|${lm}|${am}">Buat surat amaran ${['pertama','kedua','akhir'][Math.min(am,2)]}</a></div>`:''}</div>`; }).join('');
+  const H=LOG.filter(x=>!dfil||x.emp===dfil).sort((a,b)=>b.date.localeCompare(a.date)||(b.at||0)-(a.at||0)).slice(0,80);
+  return `<div class="hr-tools"><button class="btn pri" data-a="dadd">+ Tambah rekod</button><select data-dfil style="width:auto;flex:1;min-width:150px"><option value="">Semua staff</option>${L.map(e=>`<option value="${e.id}"${e.id===dfil?' selected':''}>${E(e.name)}</option>`).join('')}</select></div>
+  <div class="hr-sec"><h3>Ringkasan ${y}</h3>${sum}</div>
+  <div class="hr-sec"><h3>Sejarah</h3>${H.length?H.map(x=>`<div class="hr-doc"><div><span class="tag ${(DT[x.type]||['','gr'])[1]}">${(DT[x.type]||[x.type])[0]}</span> <b>${E((empOf(x.emp)||{}).name||'?')}</b> <span class="muted">${dmy(x.date)}</span>${x.note?`<div class="muted" style="font-size:12.5px;margin-top:2px">${E(x.note)}</div>`:''}</div><button class="btn sm bad" data-dellog="${x.id}">Padam</button></div>`).join(''):'<div class="muted">Belum ada rekod.</div>'}</div>
+  <div class="note">Surat amaran yang disimpan di tab Surat direkod di sini secara automatik.</div>`;
+}
+function disDlg(empId){
+  const dlg=$('#dlg');
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">Rekod disiplin</h2><form class="form" id="hrDisF">
+    <div><label>Pekerja</label><select name="emp" required>${emps().map(e=>`<option value="${e.id}"${e.id===(empId||dfil)?' selected':''}>${E(e.name)}</option>`).join('')}</select></div>
+    <div><label>Tarikh</label><input type="date" name="date" value="${todayS()}" required></div>
+    <div><label>Jenis</label><select name="type">${Object.entries(DT).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join('')}</select></div>
+    <div style="grid-column:1/-1"><label>Catatan</label><input name="note" maxlength="200" placeholder="Contoh: Lewat 25 minit, tiada sebab"></div>
+    <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="dlg.close()">Batal</button></div></form>`;
+  dlg.showModal();
+  $('#hrDisF').onsubmit=async ev=>{ ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
+    try{ await fs.collection('hrlog').add({emp:f.emp,date:f.date,type:f.type,note:String(f.note||'').trim(),at:Date.now()}); dlg.close(); msg('✓ Rekod disimpan.'); }
+    catch(e){ alert('Gagal simpan: '+(e.code==='permission-denied'?'kemas kini Rules Firestore dahulu':e.message)); } };
+}
+
+/* ---------- Pinjaman ---------- */
+const perLab=(m,h)=>h?periodLabel(m,h):monthLabel(m);
+function curPer(e){ const m=ym(); return e.freq==='monthly'?[m,0]:[m,new Date().getDate()<=15?1:2]; }
+function nextPer(e,m,h){ if(e.freq==='monthly') return [addM(m,1),0]; return h===1?[m,2]:[addM(m,1),1]; }
+// tempoh gaji pertama yang belum ditanda dibayar
+function openPer(e){ let [m,h]=curPer(e); for(let i=0;i<6&&db.paid[adjKey(e.id,m,h)];i++) [m,h]=nextPer(e,m,h); return [m,h]; }
+function loanState(e,L){
+  const S=loanSched(e,L), keys=Object.keys(S).sort(), [om,oh]=openPer(e), ok=om+'#'+oh;
+  const done=keys.filter(k=>k<ok).reduce((t,k)=>t+S[k],0), bal=Math.round((L.amt-done)*100)/100;
+  const nk=keys.find(k=>k>=ok); let next=null;
+  if(nk){ const [m,h]=nk.split('#'); next={amt:S[nk],lab:perLab(m,+h)}; }
+  return {bal,done,pct:L.amt?Math.min(100,done/L.amt*100):0,next,n:keys.length};
+}
+function loanHTML(){
+  const L=emps(); if(!L.length) return '<div class="empty">Tiada pekerja.</div>';
+  const all=[]; L.forEach(e=>(e.loans||[]).forEach(x=>all.push({e,L:x,...loanState(e,x)})));
+  const act=all.filter(x=>x.bal>0.004), done=all.filter(x=>x.bal<=0.004), tot=act.reduce((t,x)=>t+x.bal,0);
+  const req=REQ.filter(r=>r.status==='P').sort((a,b)=>(a.at||0)-(b.at||0));
+  const row=x=>`<div class="hr-doc"><div style="min-width:0;flex:1"><b>${E(x.e.name)} · ${x.L.kind==='adv'?'Ambil gaji awal':'Pinjaman'}</b>
+      <div class="muted" style="font-size:12.5px">${rm(x.L.amt)}${x.L.kind==='loan'?' · potong '+rm(x.L.per)+' / gaji':''}${x.L.note?' · '+E(x.L.note):''} · diberi ${dmy(x.L.date)}</div>
+      ${x.bal>0.004?`<div class="hr-bar"><i style="width:${x.pct}%"></i></div><div class="muted" style="font-size:12px">${x.next?'Potongan seterusnya '+rm(x.next.amt)+' · gaji '+x.next.lab:''}</div>`:''}</div>
+    <div style="text-align:right">${x.bal>0.004?`<span class="tag warn">Baki ${rm(x.bal)}</span>`:'<span class="tag ok">Selesai</span>'}<div style="margin-top:6px"><button class="btn sm bad" data-delloan="${x.e.id}|${x.L.id}">Padam</button></div></div></div>`;
+  return `<div class="hr-hero"><div style="opacity:.85;font-size:13px">Jumlah belum dibayar balik</div><div class="big">${rm(tot)}</div><div style="opacity:.85;font-size:13px">${new Set(act.map(x=>x.e.id)).size} staff</div></div>
+  <div class="hr-tools"><button class="btn pri" data-a="ladd">+ Pinjaman / ambil gaji awal</button></div>
+  ${req.length?`<div class="hr-sec"><h3>Permohonan staff (${req.length})</h3>${req.map(r=>`<div class="hr-doc"><div><b>${E((empOf(r.emp)||{}).name||r.name||'?')} · ${rm(r.amt)}</b><div class="muted" style="font-size:12.5px">${r.note?'"'+E(r.note)+'" · ':''}${new Date(r.at).toLocaleDateString('ms-MY')}</div></div><div class="row" style="gap:6px"><button class="btn sm ok" data-req="A|${r.id}">Lulus</button><button class="btn sm bad" data-req="R|${r.id}">Tolak</button></div></div>`).join('')}</div>`:''}
+  <div class="hr-sec"><h3>Aktif</h3>${act.length?act.map(row).join(''):'<div class="muted">Tiada pinjaman aktif.</div>'}</div>
+  ${done.length?`<details class="hr-sec"><summary><b>Selesai (${done.length})</b></summary>${done.map(row).join('')}</details>`:''}
+  <div class="note">Potongan masuk ke gaji &amp; slip secara automatik pada tempoh yang ditetapkan. Ambil gaji awal dipotong penuh pada satu gaji.</div>`;
+}
+function loanDlg(empId){
+  const dlg=$('#dlg');
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">Pinjaman / ambil gaji awal</h2><form class="form" id="hrLoanF">
+    <div><label>Pekerja</label><select name="emp" required>${emps().map(e=>`<option value="${e.id}"${e.id===empId?' selected':''}>${E(e.name)}</option>`).join('')}</select></div>
+    <div><label>Jenis</label><select name="kind"><option value="adv">Ambil gaji awal (potong sekali)</option><option value="loan">Pinjaman (ansuran)</option></select></div>
+    <div><label>Jumlah (RM)</label><input name="amt" type="number" step="0.01" min="1" required></div>
+    <div data-per hidden><label>Ansuran setiap gaji (RM)</label><input name="per" type="number" step="0.01" min="1"></div>
+    <div><label>Mula potong pada gaji</label><select name="start"></select></div>
+    <div style="grid-column:1/-1"><label>Catatan</label><input name="note" maxlength="100" placeholder="Contoh: Yuran sekolah anak"></div>
+    <div class="note" data-pv style="grid-column:1/-1"></div>
+    <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="dlg.close()">Batal</button></div></form>`;
+  dlg.showModal();
+  const f=$('#hrLoanF');
+  const opts=()=>{ const e=empOf(f.emp.value); if(!e) return; let [m,h]=openPer(e); const o=[]; for(let i=0;i<5;i++){ o.push(`<option value="${m}#${h}">${perLab(m,h)}</option>`); [m,h]=nextPer(e,m,h); } f.start.innerHTML=o.join(''); };
+  const pv=()=>{ const loan=f.kind.value==='loan'; f.querySelector('[data-per]').hidden=!loan; const a=+f.amt.value||0, p=+f.per.value||0;
+    f.querySelector('[data-pv]').textContent=a?(loan?(p?`${Math.ceil(a/p)} kali potongan`:'Isi ansuran setiap gaji.'):`RM ${a.toFixed(2)} dipotong penuh pada gaji ${f.start.selectedOptions[0]?.textContent||''}.`):''; };
+  opts(); pv(); f.emp.onchange=()=>{opts();pv();}; f.oninput=pv;
+  f.onsubmit=ev=>{ ev.preventDefault(); const e=empOf(f.emp.value), amt=Math.round((+f.amt.value||0)*100)/100, loan=f.kind.value==='loan', per=loan?Math.round((+f.per.value||0)*100)/100:amt;
+    if(!e||amt<=0) return; if(loan&&(per<=0||per>amt)){ alert('Ansuran mesti antara RM 1 dan jumlah pinjaman.'); return; }
+    const [sm,sh]=f.start.value.split('#');
+    e.loans=(e.loans||[]).concat({id:nid(),kind:loan?'loan':'adv',amt,per,sm,sh:+sh,note:String(f.note.value||'').trim(),date:todayS()});
+    save(); if(typeof window.render==='function') window.render(); dlg.close(); render(); msg('✓ Disimpan. Potongan masuk gaji secara automatik.'); };
+}
+async function decideReq(st,id){
+  const r=REQ.find(x=>x.id===id); if(!r) return; const e=empOf(r.emp);
+  if(st==='A'){ if(!e){ alert('Pekerja tiada.'); return; } const [m,h]=openPer(e);
+    if(!confirm(`Luluskan ${rm(r.amt)} untuk ${e.name}? Dipotong penuh pada gaji ${perLab(m,h)}.`)) return;
+    e.loans=(e.loans||[]).concat({id:nid(),kind:'adv',amt:+r.amt,per:+r.amt,sm:m,sh:h,note:r.note||'Permohonan staff',date:todayS()}); save(); if(typeof window.render==='function') window.render(); }
+  else if(!confirm('Tolak permohonan ini?')) return;
+  try{ await fs.doc('loanreq/'+id).update({status:st,decAt:Date.now()}); }catch(e){ alert('Gagal: '+e.message); }
+  render();
+}
+
+/* ---------- Slip ke app staff (diterbit bila tanda dibayar) ---------- */
+let IDX=null, pubT=null;
+function schedulePub(){ clearTimeout(pubT); pubT=setTimeout(()=>publishSlips().catch(e=>console.warn('Terbit slip:',e.message)),1200); }
+async function publishSlips(){
+  if(!fs||typeof window.slipHTMLFor!=='function') return;
+  if(!IDX){ const s=await fs.doc('state/stidx').get(); IDX=(s.data()||{}).k||{}; }
+  const min=addM(ym(),-6), want={};
+  Object.entries(db.paid||{}).forEach(([k,v])=>{ const m=/^(\d{4}-\d{2})(?:#(\d))?_(.+)$/.exec(k); if(!m||m[1]<min||!empOf(m[3])) return; want[k]={m:m[1],h:+(m[2]||0),e:m[3],net:v.net,date:v.date}; });
+  let ch=false;
+  for(const [k,w] of Object.entries(want)){ const sig=w.net+'|'+w.date; if(IDX[k]===sig) continue;
+    const html=window.slipHTMLFor(w.e,w.m,w.h);
+    await fs.doc('stdoc/s_'+k.replace('#','-')).set({emp:w.e,kind:'slip',title:perLab(w.m,w.h),month:w.m,half:w.h,net:w.net,html,at:Date.now()});
+    IDX[k]=sig; ch=true; }
+  for(const k of Object.keys(IDX)) if(!want[k]&&k.slice(0,7)>=min){ await fs.doc('stdoc/s_'+k.replace('#','-')).delete().catch(()=>{}); delete IDX[k]; ch=true; }
+  if(ch) await fs.doc('state/stidx').set({k:IDX});
+}
+
 /* ---------- Tindakan ---------- */
 function wire(box){
   box.addEventListener('click',async ev=>{
@@ -129,8 +263,16 @@ function wire(box){
     const em=ev.target.closest('[data-emp]'); if(em){ view='emp'; cur=em.dataset.emp; docsFor=null; render(); box.scrollIntoView({block:'start'}); return; }
     const dv=ev.target.closest('[data-doc]'); if(dv){ const d=docs.find(x=>x.id===dv.dataset.doc); if(d) viewDoc(d); return; }
     const dd=ev.target.closest('[data-deldoc]'); if(dd){ if(!confirm('Padam dokumen ini?')) return; try{ await fs.doc('hrdoc/'+dd.dataset.deldoc).delete(); docs=docs.filter(x=>x.id!==dd.dataset.deldoc); loadDocs(cur); }catch(e){ alert('Gagal padam: '+e.message);} return; }
+    const dl=ev.target.closest('[data-dellog]'); if(dl){ if(!confirm('Padam rekod ini?')) return; fs.doc('hrlog/'+dl.dataset.dellog).delete().catch(e=>alert('Gagal: '+e.message)); return; }
+    const sr=ev.target.closest('[data-sur]'); if(sr){ ev.preventDefault(); const [id,n,am]=sr.dataset.sur.split('|'); const tah=['Pertama','Kedua','Akhir'][Math.min(+am,2)];
+      if(window.suratPreset) window.suratPreset({type:'amaran',emp:id,fields:{tahap:tah,kdate:todayS(),salah:`Lewat hadir kerja sebanyak ${n} kali dalam bulan ${monthLabel(ym())}.`}}); return; }
+    const dlo=ev.target.closest('[data-delloan]'); if(dlo){ const [eid,lid]=dlo.dataset.delloan.split('|'), e=empOf(eid); if(!e||!confirm('Padam rekod pinjaman ini? Potongan dalam gaji yang belum dibayar akan dibuang.')) return;
+      e.loans=(e.loans||[]).filter(x=>x.id!==lid); save(); if(typeof window.render==='function') window.render(); render(); return; }
+    const rq=ev.target.closest('[data-req]'); if(rq){ const [st,id]=rq.dataset.req.split('|'); decideReq(st,id); return; }
     const a=ev.target.closest('[data-a]'); if(!a) return; const k=a.dataset.a;
     if(k==='back'){ cur=null; render(); }
+    if(k==='dadd') disDlg(a.dataset.e);
+    if(k==='ladd') loanDlg(a.dataset.e||cur);
     if(k==='up'){ const kind=$('#hrKind').value, id=cur, inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,application/pdf';
       inp.onchange=async()=>{ const f=inp.files[0]; if(!f) return; a.disabled=true; a.textContent='Memuat naik…';
         try{ const m=await window.mcPrep(f); const ref=fs.collection('hrdoc').doc(); const rec={emp:id,kind,name:f.name.slice(0,80),...m,at:Date.now()}; await ref.set(rec); docs.push({id:ref.id,...rec}); msg('✓ Dokumen disimpan.'); }
@@ -138,6 +280,7 @@ function wire(box){
         a.disabled=false; a.textContent='📷 Muat naik'; loadDocs(id); };
       inp.click(); }
   });
+  box.addEventListener('change',ev=>{ if(ev.target.matches('[data-dfil]')){ dfil=ev.target.value; render(); } });
   box.addEventListener('submit',ev=>{
     if(ev.target.id!=='hrProf') return; ev.preventDefault();
     const f=Object.fromEntries(new FormData(ev.target)), e=db.employees.find(x=>x.id===cur); if(!e) return;
@@ -146,6 +289,13 @@ function wire(box){
   });
 }
 
+function reqBadge(){
+  const n=REQ.filter(r=>r.status==='P').length, host=$('#t-dash'); if(!host) return; let c=$('#hrReq');
+  if(!n){ if(c) c.remove(); return; }
+  if(!c){ c=document.createElement('div'); c.id='hrReq'; c.className='hr-alert'; c.style.cssText='cursor:pointer;margin-bottom:12px;background:var(--warn-soft);color:var(--warn);border-color:transparent'; host.prepend(c);
+    c.onclick=()=>{ view='loan'; cur=null; const b=$('#nav [data-t="hr"]'); b&&b.click(); }; }
+  c.innerHTML=`💵 <b>${n} permohonan ambil gaji awal</b> menunggu kelulusan — <u>semak</u>`;
+}
 /* ---------- Dashboard: amaran KKM ---------- */
 function dashAlert(){
   const host=$('#t-dash'); if(!host) return;
@@ -163,10 +313,48 @@ window.addEventListener('alfaz:owner',()=>{
   const sec=document.createElement('section'); sec.id='t-hr'; sec.className='hide'; sec.innerHTML='<div class="card" id="hrBox"></div>';
   $('main').appendChild(sec); wire($('#hrBox'));
   nav&&nav.addEventListener('click',ev=>{ if(ev.target.closest('[data-t="hr"]')) render(); });
+  const rr=()=>{ const b=$('#hrBox'); if(!b||$('#t-hr').classList.contains('hide')) return; if(b.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select')) return; render(); };
+  fs.collection('hrlog').onSnapshot(q=>{ LOG=q.docs.map(d=>({id:d.id,...d.data()})); rr(); },()=>{});
+  fs.collection('loanreq').onSnapshot(q=>{ REQ=q.docs.map(d=>({id:d.id,...d.data()})); rr(); reqBadge(); },()=>{});
+  ['markPaid','unmarkPaid','markAllPaid'].forEach(n=>{ const o=window[n]; if(typeof o!=='function') return; window[n]=async function(){ const r=await o.apply(this,arguments); schedulePub(); return r; }; });
+  setTimeout(schedulePub,4000);
   render();
   if(typeof window.renderDash==='function'){ const o=window.renderDash; window.renderDash=function(){ const r=o.apply(this,arguments); try{dashAlert();}catch(_){} return r; }; }
   dashAlert();
   if(location.hash==='#hr'){ const b=$('#nav [data-t="hr"]'); b&&b.click(); }
 });
 
+/* ---------- Portal staff: slip, surat, mohon ambil gaji awal ---------- */
+let sReady=false;
+window.addEventListener('alfaz:staff',ev=>{
+  const me=ev.detail||{}; if(sReady||!me.empId) return; sReady=true;
+  const f=firebase.firestore(); let D=[], R=[];
+  const host=()=>{ const b=$('#stBal'); return b&&b.closest('.card'); };
+  const mk=(id,after)=>{ let c=document.getElementById(id); if(c) return c; const h=after||host(); if(!h) return null; c=document.createElement('div'); c.className='card'; c.id=id; h.after(c); return c; };
+  const drawD=()=>{ const c=mk('sdDocs'); if(!c) return; const L=D.slice().sort((a,b)=>(b.at||0)-(a.at||0));
+    const sl=L.filter(x=>x.kind==='slip').sort((a,b)=>(b.month+(b.half||0)).localeCompare(a.month+(a.half||0))), lt=L.filter(x=>x.kind!=='slip');
+    c.innerHTML=`<h2>💰 Slip gaji &amp; surat</h2>${sl.length?sl.map(x=>`<div class="sd-it"><span>${E(x.title)}</span><span class="row" style="gap:8px;flex-wrap:nowrap"><b>${rm(x.net)}</b><button class="btn sm" data-sd="${x.id}">Lihat</button></span></div>`).join(''):'<div class="muted">Slip akan muncul di sini selepas gaji dibayar.</div>'}
+      ${lt.length?`<h3 style="margin:14px 0 4px;font-size:15px">📄 Surat saya</h3>${lt.map(x=>`<div class="sd-it"><span>${E(x.title)}<div class="muted" style="font-size:12px">${new Date(x.at).toLocaleDateString('ms-MY')}</div></span><button class="btn sm" data-sd="${x.id}">Lihat</button></div>`).join('')}`:''}`;
+    c.onclick=e=>{ const b=e.target.closest('[data-sd]'); if(b){ const d=D.find(x=>x.id===b.dataset.sd); if(d) openSd(d); } }; };
+  const openSd=d=>{ const dlg=$('#dlg'); if(!dlg) return;
+    $('#dlgBody').innerHTML=`<div class="row" style="justify-content:flex-end;gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="btn pri" data-pdf>📤 Simpan PDF</button><button class="btn" onclick="dlg.close()">Tutup</button><div class="note" data-pm style="width:100%;margin:0"></div></div>${d.html}`;
+    dlg.showModal(); let ready=null; const b=$('#dlgBody [data-pdf]'), pm=$('#dlgBody [data-pm]');
+    b.onclick=async()=>{ if(ready){ const s=await window.sharePDF(ready); pm.textContent=s==='download'?'✔ PDF dimuat turun':s==='shared'?'✔ Dikongsi':''; return; }
+      if(!window.pdfFromHTML){ pm.textContent='Alat PDF tiada.'; return; } b.disabled=true; b.textContent='Menyediakan…';
+      try{ const file=await window.pdfFromHTML(d.html,(d.kind==='slip'?'Slip-Gaji-':'Surat-')+window.pdfSafe(d.title)+'.pdf'); ready={file,text:d.title,phone:''}; b.textContent='📤 Kongsi / simpan'; pm.textContent='PDF sedia.'; }
+      catch(e){ b.textContent='📤 Simpan PDF'; pm.textContent=e.message||String(e); } b.disabled=false; }; };
+  const drawR=()=>{ const c=mk('sdLoan',document.getElementById('sdDocs')); if(!c) return;
+    const L=R.slice().sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,5), ST={P:['Menunggu','warn'],A:['Diluluskan','ok'],R:['Ditolak','bad']};
+    c.innerHTML=`<h2>💵 Mohon ambil gaji awal</h2><form class="form" id="sdLf"><div><label>Jumlah (RM)</label><input name="amt" type="number" min="1" max="5000" step="1" required></div>
+      <div><label>Sebab</label><input name="note" maxlength="200" placeholder="Contoh: Bayar yuran anak"></div><div><button class="btn pri">Hantar permohonan</button></div><div data-lm class="note" style="grid-column:1/-1;margin:0"></div></form>
+      ${L.length?L.map(r=>`<div class="sd-it"><span><b>${rm(r.amt)}</b> <span class="muted" style="font-size:12.5px">${E(r.note||'')}</span></span><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="tag ${ST[r.status][1]}">${ST[r.status][0]}</span>${r.status==='P'?`<button class="btn sm" data-cx="${r.id}">Batal</button>`:''}</span></div>`).join(''):''}
+      <div class="note">Jika diluluskan, jumlah ini ditolak daripada gaji anda yang seterusnya.</div>`;
+    c.querySelector('#sdLf').onsubmit=async e=>{ e.preventDefault(); const fm=e.target, amt=Math.round(+fm.amt.value||0), lm=fm.querySelector('[data-lm]');
+      if(amt<1) return; fm.querySelector('button').disabled=true;
+      try{ await f.collection('loanreq').add({emp:me.empId,name:me.name||'',amt,note:String(fm.note.value||'').trim(),status:'P',at:Date.now()}); fm.reset(); }
+      catch(err){ lm.textContent='Gagal: '+(err.code==='permission-denied'?'tiada kebenaran':err.message); } fm.querySelector('button').disabled=false; };
+    c.onclick=async e=>{ const b=e.target.closest('[data-cx]'); if(b&&confirm('Batal permohonan ini?')) await f.doc('loanreq/'+b.dataset.cx).delete().catch(err=>alert(err.message)); }; };
+  f.collection('stdoc').where('emp','==',me.empId).onSnapshot(q=>{ D=q.docs.map(d=>({id:d.id,...d.data()})); drawD(); drawR(); },()=>{ drawD(); drawR(); });
+  f.collection('loanreq').where('emp','==',me.empId).onSnapshot(q=>{ R=q.docs.map(d=>({id:d.id,...d.data()})); drawR(); },()=>{});
+});
 })();

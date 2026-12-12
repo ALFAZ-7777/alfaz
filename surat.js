@@ -216,7 +216,7 @@ function openLetter(r,saved){
   const dlg=$('#dlg'), body=$('#dlgBody');
   body.innerHTML=`<div class="slip"><div class="noprint row" style="justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:12px">
     ${saved?'':'<span class="tag warn" style="margin-right:auto">Pratonton · belum disimpan</span>'}
-    ${saved?'<button class="btn pri" data-lp>📤 Hantar PDF</button>':''}<button class="btn" onclick="print()">Cetak</button>${saved?'<button class="btn" data-lc>Salin ke borang</button><button class="btn bad" data-ld>Padam</button>':''}<button class="btn" onclick="dlg.close()">Tutup</button>
+    ${saved?'<button class="btn pri" data-lp>📤 Hantar PDF</button>':''}${saved&&r.emp?`<button class="btn" data-pub>${r.pub?'✓ Dalam app staff · tarik balik':'📲 Terbit ke app staff'}</button>`:''}<button class="btn" onclick="print()">Cetak</button>${saved?'<button class="btn" data-lc>Salin ke borang</button><button class="btn bad" data-ld>Padam</button>':''}<button class="btn" onclick="dlg.close()">Tutup</button>
     <div class="note" data-lm style="width:100%;margin:0"></div></div>${letterHTML(r)}</div>`;
   const pb=body.querySelector('[data-lp]'), lm=body.querySelector('[data-lm]');
   let ready=null;
@@ -232,6 +232,10 @@ function openLetter(r,saved){
     }catch(err){ pb.textContent='📤 Hantar PDF'; lm.textContent=err.message||String(err); }
     pb.disabled=false;
   };
+  const pu=body.querySelector('[data-pub]'); if(pu) pu.onclick=async()=>{ pu.disabled=true;
+    try{ if(r.pub){ await fs.doc('stdoc/l_'+r.id).delete(); r.pub=false; } else { await fs.doc('stdoc/l_'+r.id).set({emp:r.emp,kind:'surat',title:r.title||((T[r.type]||{}).nm)||'Surat',ref:r.ref,html:letterHTML(r),at:Date.now()}); r.pub=true; }
+      const x=L.find(y=>y.id===r.id); if(x) x.pub=r.pub; persist(); openLetter(r,true); }
+    catch(e){ pu.disabled=false; lm.textContent='Gagal: '+(e.code==='permission-denied'?'kemas kini Rules Firestore dahulu':e.message); } };
   const lc=body.querySelector('[data-lc]'); if(lc) lc.onclick=()=>{ F={...F,type:r.type,emp:r.emp,to:r.to,sal:r.sal,title:r.title,body:r.body,date:todayS()}; edited=true; dlg.close(); render(); $('#suratBox').scrollIntoView({behavior:'smooth'}); msg('Disalin ke borang — ubah dan simpan sebagai surat baru.'); };
   const ld=body.querySelector('[data-ld]'); if(ld) ld.onclick=()=>{ if(!confirm('Padam surat '+r.ref+'?')) return; L=L.filter(x=>x.id!==r.id); persist(); dlg.close(); render(); };
   if(!dlg.open) dlg.showModal();
@@ -284,6 +288,7 @@ function wire(box){
         if(!r.body.trim()){ msg('Kandungan surat kosong.',true); return; }
         if(!SIGN.name.trim()&&!confirm('Nama penandatangan kosong. Teruskan?')) return;
         r.id=nid(); r.ref=nextRef(r.date); r.at=Date.now(); L.push(r); persist();
+        if(r.type==='amaran'&&r.emp) fs.collection('hrlog').add({emp:r.emp,date:r.date,type:'amaran',note:(r.title||'Surat amaran')+' · '+r.ref,at:Date.now()}).catch(()=>{});
         F=null; blank('sah'); render(); msg('✓ Surat '+r.ref+' disimpan.'); openLetter(r,true);
       }
       return; }
@@ -304,6 +309,10 @@ function wire(box){
   });
 }
 
+window.suratPreset=function(o){
+  F=null; blank(o.type||'sah'); F.emp=o.emp||''; fillEmp(); Object.assign(F,o.fields||{}); edited=false; regen();
+  const b=$('#nav [data-t="surat"]'); if(b) b.click(); render(); const x=$('#suratBox'); if(x) x.scrollIntoView({block:'start'});
+};
 let ready=false;
 window.addEventListener('alfaz:owner',()=>{
   if(ready) return; ready=true; fs=firebase.firestore();
