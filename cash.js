@@ -18,6 +18,7 @@ css.textContent=`
 .ca-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .ca-top h2{margin:0;flex:1;min-width:140px}
 .ca-hero{background:var(--brand,#0a5430);color:#fff;border-radius:14px;padding:16px;display:grid;gap:10px;margin-bottom:12px}
+.ca-hero.neg{background:#a32020}
 .ca-hero .lbl{font-size:13px;opacity:.85}
 .ca-hero .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
 .ca-hero .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,.2);padding-top:10px}
@@ -77,7 +78,8 @@ function render(){
   const co=byCat('out'), ci=byCat('in'), mx=Math.max(1,...co.map(x=>x[1]),...ci.map(x=>x[1]));
   const days={}; R.forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
   const keepForm=form&&box.querySelector('[data-caf]');
-  const body=`<div class="ca-hero"><div><div class="lbl">Baki ${E(monthLabel(month))}</div><div class="big">${RM(tin-tout)}</div></div>
+  const bal=tin-tout;
+  const body=`<div class="ca-hero${bal<-0.004?' neg':''}"><div><div class="lbl">Baki ${E(monthLabel(month))}${bal<-0.004?' · ⚠ defisit':''}</div><div class="big">${bal<-0.004?'−'+RM(-bal):RM(bal)}</div></div>
       <div class="two"><div><b>${RM(tin)}</b><span>⬆ Masuk</span></div><div><b>${RM(tout)}</b><span>⬇ Keluar</span></div></div></div>
     ${co.length||ci.length?`<div class="ca-cats">${co.map(([c,v])=>`<div class="ca-cat"><span>${E(c)}</span><div class="bar"><i style="width:${v/mx*100}%"></i></div><b>${RM(v)}</b></div>`).join('')}
       ${ci.map(([c,v])=>`<div class="ca-cat in"><span>⬆ ${E(c)}</span><div class="bar"><i style="width:${v/mx*100}%"></i></div><b>${RM(v)}</b></div>`).join('')}</div>`:''}
