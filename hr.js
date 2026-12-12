@@ -25,7 +25,7 @@ const WARN_DAYS=30;
 const css=document.createElement('style');
 css.textContent=`
 #hrBox h2{margin:0}
-.hr-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 14px}
+.hr-seg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0 14px}
 .hr-seg button{padding:9px 4px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;cursor:pointer}
 .hr-seg button.on{background:var(--pri);border-color:var(--pri);color:#fff}
 .hr-it{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 2px;cursor:pointer}
@@ -50,7 +50,7 @@ css.textContent=`
 .hr-sug{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:6px 10px;font-size:12.5px;margin-top:4px;width:100%}
 .sd-it{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0}
 .sd-it:first-of-type{border-top:0}
-@media (max-width:560px){.hr-f{grid-template-columns:1fr}.hr-seg{grid-template-columns:repeat(2,1fr)}}`;
+@media (max-width:560px){.hr-f{grid-template-columns:1fr}.hr-seg{grid-template-columns:repeat(6,1fr)}.hr-seg button{grid-column:span 2}.hr-seg button:nth-child(n+4){grid-column:span 3}}`;
 document.head.appendChild(css);
 
 let fs=null, view='emp', cur=null, docs=[], docsFor=null, LOG=[], REQ=[], dfil='';
@@ -65,11 +65,13 @@ function age(s){ if(!s) return ''; const t=new Date(); let a=t.getFullYear()-+s.
 function kst(exp){ if(!exp) return ['bad','Tiada',0]; const d=daysTo(exp); if(d<0) return ['bad','Tamat '+(-d)+' hari',1]; if(d<=WARN_DAYS) return ['warn',d+' hari lagi',2]; return ['ok','Sah',3]; }
 function kkmIssues(){ let bad=0,warn=0; emps().forEach(e=>['fhExp','tyExp'].forEach(k=>{const c=kst(e[k])[0]; if(c==='bad') bad++; else if(c==='warn') warn++;})); return {bad,warn}; }
 window.hrKkmIssues=kkmIssues;
+window.hrOpen=function(v){ view=v; cur=null; const b=$('#nav [data-t="hr"]'); if(b) b.click(); else render(); };
 
 /* ---------- Paparan utama ---------- */
 function render(){
   const box=$('#hrBox'); if(!box) return;
-  const top=`<h2>👥 HR</h2><div class="hr-seg">${[['emp','Fail pekerja'],['kkm','Dokumen KKM'],['dis','Disiplin'],['loan','Pinjaman']].map(([k,n])=>`<button type="button" data-v="${k}" class="${view===k?'on':''}">${n}</button>`).join('')}</div>`;
+  const top=`<h2>👥 HR</h2><div class="hr-seg">${[['emp','Fail pekerja'],['kkm','Dokumen KKM'],['dis','Disiplin'],['loan','Pinjaman'],['surat','Surat']].map(([k,n])=>`<button type="button" data-v="${k}" class="${view===k?'on':''}">${n}</button>`).join('')}</div>`;
+  if(view==='surat'){ box.innerHTML=top+'<div id="hrSurat"></div>'; if(window.suratBox){ $('#hrSurat').appendChild(window.suratBox); window.suratRender&&window.suratRender(); } else $('#hrSurat').innerHTML='<div class="empty">Surat tidak tersedia.</div>'; return; }
   box.innerHTML=top+(view==='emp'?(cur?profHTML():empListHTML()):view==='kkm'?kkmHTML():view==='dis'?disHTML():loanHTML())+'<div class="note" data-msg></div>';
   if(view==='emp'&&cur) loadDocs(cur);
 }

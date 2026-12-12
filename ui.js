@@ -119,7 +119,7 @@ function openMenu(){
   sh.innerHTML=`<div class="in" role="dialog" aria-label="Menu"><div class="grab"></div>
   <button type="button" data-g="cal">${svg('cal')}Kalender</button>
   <button type="button" data-g="emp">${svg('users')}Pekerja &amp; akaun staff</button>
-  ${nav.querySelector('[data-t="hr"]')?`<button type="button" data-g="hr">${svg('users')}HR (fail pekerja &amp; KKM)</button>`:''}
+  ${nav.querySelector('[data-t="hr"]')?`<button type="button" data-g="hr">${svg('users')}HR (pekerja, disiplin, pinjaman, surat)</button>`:''}
   ${nav.querySelector('[data-t="shop"]')?`<button type="button" data-g="shop">${svg('cart')}Senarai barang</button>`:''}
   ${nav.querySelector('[data-t="closing"]')?`<button type="button" data-g="closing">${svg('box')}Closing kedai</button>`:''}
   ${nav.querySelector('[data-t="waste"]')?`<button type="button" data-g="waste">${svg('trash')}Wastage</button>`:''}
@@ -127,7 +127,6 @@ function openMenu(){
   ${nav.querySelector('[data-t="zakat"]')?`<button type="button" data-g="zakat">${svg('moon')}Zakat perniagaan</button>`:''}
   ${nav.querySelector('[data-t="menu"]')?`<button type="button" data-g="menu">${svg('list')}Senarai Menu</button>`:''}
   ${nav.querySelector('[data-t="kos"]')?`<button type="button" data-g="kos">${svg('tag')}Kira Kos &amp; Untung</button>`:''}
-  ${nav.querySelector('[data-t="surat"]')?`<button type="button" data-g="surat">${svg('mail')}Surat</button>`:''}
   <button type="button" data-g="set">${svg('gear')}Tetapan</button><hr>
   <button type="button" data-a="save">${svg('save')}Simpan backup</button>
   <button type="button" data-a="load">${svg('load')}Muat backup</button><hr>

@@ -153,6 +153,7 @@ Sekian, terima kasih.`};
 }
 
 /* ---------- Data ---------- */
+let BOX=null;
 let fs=null, L=[], SIGN={name:'',pos:'Pemilik'}, loaded=false;
 let F=null, edited=false;
 function blank(type){
@@ -175,7 +176,7 @@ function nextRef(date){
 }
 let dirty=false, saveT=null;
 function persist(){ dirty=true; clearTimeout(saveT); saveT=setTimeout(()=>{ fs.doc('state/surat').set(JSON.parse(JSON.stringify({list:L,sign:SIGN}))).then(()=>{dirty=false;}).catch(e=>{dirty=false; msg('Gagal simpan: '+(e.code==='permission-denied'?'tiada kebenaran':e.message),true);}); },200); }
-function msg(t,bad){ const m=$('#suratBox [data-msg]'); if(m){ m.textContent=t; m.style.color=bad?'var(--bad)':'var(--ok)'; clearTimeout(msg.t); msg.t=setTimeout(()=>{ if(m.isConnected) m.textContent=''; },5000); } }
+function msg(t,bad){ const m=(BOX&&BOX.querySelector('[data-msg]')); if(m){ m.textContent=t; m.style.color=bad?'var(--bad)':'var(--ok)'; clearTimeout(msg.t); msg.t=setTimeout(()=>{ if(m.isConnected) m.textContent=''; },5000); } }
 
 /* ---------- Surat (HTML) ---------- */
 function bodyHTML(txt){
@@ -236,7 +237,7 @@ function openLetter(r,saved){
     try{ if(r.pub){ await fs.doc('stdoc/l_'+r.id).delete(); r.pub=false; } else { await fs.doc('stdoc/l_'+r.id).set({emp:r.emp,kind:'surat',title:r.title||((T[r.type]||{}).nm)||'Surat',ref:r.ref,html:letterHTML(r),at:Date.now()}); r.pub=true; }
       const x=L.find(y=>y.id===r.id); if(x) x.pub=r.pub; persist(); openLetter(r,true); }
     catch(e){ pu.disabled=false; lm.textContent='Gagal: '+(e.code==='permission-denied'?'kemas kini Rules Firestore dahulu':e.message); } };
-  const lc=body.querySelector('[data-lc]'); if(lc) lc.onclick=()=>{ F={...F,type:r.type,emp:r.emp,to:r.to,sal:r.sal,title:r.title,body:r.body,date:todayS()}; edited=true; dlg.close(); render(); $('#suratBox').scrollIntoView({behavior:'smooth'}); msg('Disalin ke borang — ubah dan simpan sebagai surat baru.'); };
+  const lc=body.querySelector('[data-lc]'); if(lc) lc.onclick=()=>{ F={...F,type:r.type,emp:r.emp,to:r.to,sal:r.sal,title:r.title,body:r.body,date:todayS()}; edited=true; dlg.close(); render(); BOX.scrollIntoView({behavior:'smooth'}); msg('Disalin ke borang — ubah dan simpan sebagai surat baru.'); };
   const ld=body.querySelector('[data-ld]'); if(ld) ld.onclick=()=>{ if(!confirm('Padam surat '+r.ref+'?')) return; L=L.filter(x=>x.id!==r.id); persist(); dlg.close(); render(); };
   if(!dlg.open) dlg.showModal();
 }
@@ -251,7 +252,7 @@ function fieldHTML([k,lab,spec]){
   return `<div class="${k==='title'?'w':''}"><label>${lab}</label><input data-k="${k}" value="${E(v)}"></div>`;
 }
 function render(){
-  const box=$('#suratBox'); if(!box) return;
+  const box=BOX; if(!box) return;
   if(!F) blank('sah');
   const t=T[F.type], emps=db.employees.slice().sort((a,b)=>a.name.localeCompare(b.name));
   box.innerHTML=`<h2>✉ Surat</h2><div class="su-sub">Surat rasmi dengan kepala surat dan cop Alfaz. Teks diisi automatik — boleh diubah sebelum disimpan.</div>
@@ -311,21 +312,19 @@ function wire(box){
 
 window.suratPreset=function(o){
   F=null; blank(o.type||'sah'); F.emp=o.emp||''; fillEmp(); Object.assign(F,o.fields||{}); edited=false; regen();
-  const b=$('#nav [data-t="surat"]'); if(b) b.click(); render(); const x=$('#suratBox'); if(x) x.scrollIntoView({block:'start'});
+  if(window.hrOpen) window.hrOpen('surat'); render(); if(BOX) BOX.scrollIntoView({block:'start'});
 };
 let ready=false;
 window.addEventListener('alfaz:owner',()=>{
   if(ready) return; ready=true; fs=firebase.firestore();
-  const nav=$('#nav'); if(nav&&!nav.querySelector('[data-t="surat"]')){ const b=document.createElement('button'); b.dataset.t='surat'; b.textContent='Surat'; nav.querySelector('[data-t="set"]').before(b); }
-  const sec=document.createElement('section'); sec.id='t-surat'; sec.className='hide'; sec.innerHTML='<div class="card" id="suratBox"></div>';
-  $('main').appendChild(sec); wire($('#suratBox')); render();
-  nav&&nav.addEventListener('click',ev=>{ const b=ev.target.closest('[data-t="surat"]'); if(b) render(); });
+  // Surat dipaparkan di dalam tab HR (hr.js memindahkan BOX ke situ)
+  BOX=document.createElement('div'); BOX.id='suratBox'; window.suratBox=BOX; window.suratRender=render; wire(BOX); render();
   fs.doc('state/surat').onSnapshot(s=>{
     if(s.metadata.hasPendingWrites||dirty) return;
     const d=s.data()||{}; L=Array.isArray(d.list)?d.list:[]; if(d.sign) SIGN={name:d.sign.name||'',pos:d.sign.pos??'Pemilik'};
     const first=!loaded; loaded=true;
-    const box=$('#suratBox'); if(first||!(box&&box.contains(document.activeElement))) render();
-  },e=>{ const b=$('#suratBox'); if(b) b.innerHTML='<div class="err">Tidak dapat memuatkan Surat: '+E(e.message)+'</div>'; });
-  if(location.hash==='#surat'){ const b=$('#nav [data-t="surat"]'); b&&b.click(); }
+    if(first||!BOX.contains(document.activeElement)) render();
+  },e=>{ const b=BOX; if(b) b.innerHTML='<div class="err">Tidak dapat memuatkan Surat: '+E(e.message)+'</div>'; });
+  if(location.hash==='#surat'&&window.hrOpen) setTimeout(()=>window.hrOpen('surat'));
 });
 })();
