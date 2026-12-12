@@ -21,6 +21,7 @@ css.textContent=`#pdfDlg{border:1px solid var(--line);border-radius:12px;backgro
   --bg:#fff;--card:#fff;--text:#1d2330;--muted:#6b7280;--line:#e3e6eb;--pri:#0a5430;
   font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .pdfwork .noprint{display:none!important}
+.pdfwork .lt{border:0;border-radius:0;min-height:1123px;box-sizing:border-box}
 .pdfwork .os{border:0;border-radius:0;padding:40px 40px 34px;min-height:1123px;box-sizing:border-box}`;
 document.head.appendChild(css);
 
@@ -34,11 +35,10 @@ const phoneWA=p=>{ let n=String(p||'').replace(/\D/g,''); if(!n) return ''; if(n
 const safe=s=>String(s).replace(/[–—]/g,'-').normalize('NFKD').replace(/[^\w\s-]/g,'').trim().replace(/\s+/g,'-');
 
 // Jana PDF → {file, text, phone, name}
-async function makePDF(empId,half,html){
+async function pdfFromHTML(html,fname){
   await libs();
-  const m=$('#payMonth').value, p=payroll(empId,m,half), e=p.e, per=periodLabel(m,p.half);
   const box=document.createElement('div'); box.className='pdfwork';
-  box.innerHTML=html||slipHTML(empId,half);
+  box.innerHTML=html;
   document.body.appendChild(box);
   try{
     await Promise.all([...box.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
@@ -47,11 +47,14 @@ async function makePDF(empId,half,html){
     const W=210, H=c.height*W/c.width, pageH=297, img=c.toDataURL('image/jpeg',0.92);
     let y=0; pdf.addImage(img,'JPEG',0,0,W,H);
     while(H-y>pageH+2){ y+=pageH; pdf.addPage(); pdf.addImage(img,'JPEG',0,-y,W,H); }
-    const name=`Slip-Gaji-${safe(e.name)}-${safe(per)}.pdf`;
-    const file=new File([pdf.output('blob')],name,{type:'application/pdf'});
-    const text=`Slip gaji ${per} – ${e.name}\nGaji bersih: ${rm(p.net)}`;
-    return {file,text,phone:phoneWA(e.phone),name:e.name};
+    return new File([pdf.output('blob')],fname,{type:'application/pdf'});
   } finally{ box.remove(); }
+}
+async function makePDF(empId,half,html){
+  const m=$('#payMonth').value, p=payroll(empId,m,half), e=p.e, per=periodLabel(m,p.half);
+  const file=await pdfFromHTML(html||slipHTML(empId,half),`Slip-Gaji-${safe(e.name)}-${safe(per)}.pdf`);
+  const text=`Slip gaji ${per} – ${e.name}\nGaji bersih: ${rm(p.net)}`;
+  return {file,text,phone:phoneWA(e.phone),name:e.name};
 }
 function canShareFile(f){ try{ return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})); }catch(e){ return false; } }
 // Mesti dipanggil terus dari ketikan pengguna
@@ -65,6 +68,7 @@ async function sharePDF(r){
   window.open('https://wa.me/'+(r.phone||'')+'?text='+encodeURIComponent(r.text+'\n(Slip PDF dilampirkan)'),'_blank','noopener');
   return 'download';
 }
+window.pdfFromHTML=pdfFromHTML; window.sharePDF=sharePDF; window.phoneWA=phoneWA; window.pdfSafe=safe;
 const DONE={shared:'✔ Dikongsi',download:'✔ PDF dimuat turun — lampirkan di WhatsApp',cancel:'Dibatalkan'};
 
 /* Butang dalam slip */

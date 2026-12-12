@@ -87,6 +87,7 @@ load:'<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
 out:'<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h11"/>',
 trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>',
 box:'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
 moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
 list:'<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
 tag:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
@@ -102,7 +103,7 @@ bn.innerHTML=[['dash','Utama','home'],['time','Jam','clock'],['leave','Cuti','le
 document.body.appendChild(bn);
 function syncNav(){
   const c=cur();
-  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set','shop','cash','closing','waste','kos','menu','zakat'].includes(c))));
+  bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set','shop','cash','closing','waste','kos','menu','zakat','surat'].includes(c))));
 }
 bn.onclick=e=>{const b=e.target.closest('button'); if(!b) return; if(b.dataset.b==='more') return openMenu(); go(b.dataset.b); syncNav();};
 nav.addEventListener('click',()=>setTimeout(syncNav));
@@ -125,6 +126,7 @@ function openMenu(){
   ${nav.querySelector('[data-t="zakat"]')?`<button type="button" data-g="zakat">${svg('moon')}Zakat perniagaan</button>`:''}
   ${nav.querySelector('[data-t="menu"]')?`<button type="button" data-g="menu">${svg('list')}Senarai Menu</button>`:''}
   ${nav.querySelector('[data-t="kos"]')?`<button type="button" data-g="kos">${svg('tag')}Kira Kos &amp; Untung</button>`:''}
+  ${nav.querySelector('[data-t="surat"]')?`<button type="button" data-g="surat">${svg('mail')}Surat</button>`:''}
   <button type="button" data-g="set">${svg('gear')}Tetapan</button><hr>
   <button type="button" data-a="save">${svg('save')}Simpan backup</button>
   <button type="button" data-a="load">${svg('load')}Muat backup</button><hr>

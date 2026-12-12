@@ -188,6 +188,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Elaun tetap / bulan (RM)</label><input name="allow" type="number" step="0.01" min="0" value="0"></div>
       <div><label>Cuti tahunan (hari/tahun)</label><input name="al" type="number" min="0" value="8"></div>
       <div><label>Cuti sakit (hari/tahun)</label><input name="sl" type="number" min="0" value="14"></div>
+      <div><label>Tarikh mula kerja</label><input name="start" type="date"></div>
       <div><label>Cuti tahunan dibenarkan mulai</label><input name="alFrom" type="date" title="Kosong = sudah layak"></div>
       <div><label>Bank &amp; no. akaun</label><input name="bank"></div>
       <div><label>Peranan</label><select name="role"><option value="">Staff</option><option value="manager">Manager (urus cuti, wastage &amp; bahan closing)</option></select></div>
@@ -491,7 +492,7 @@ $('#nav').addEventListener('click',ev=>{
 /* ---------- Pekerja ---------- */
 function saveEmp(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
-  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,alFrom:f.alFrom||'',bank:f.bank,freq:f.freq,role:f.role||'',statutory:f.statutory,empNo:(f.empNo||'').trim(),epfNo:(f.epfNo||'').trim(),socsoNo:(f.socsoNo||'').trim(),shopAcc:f.shopAcc==='0'?'0':'1',closeAcc:f.closeAcc==='0'?'0':'1'};
+  const rec={id:f.id||uid(),name:f.name.trim(),ic:f.ic,pos:f.pos,payType:f.payType,rate:f.payType==='monthly'?0:+f.rate,basic:f.payType==='monthly'?+f.basic:0,hours:+f.hours,allow:+f.allow||0,al:+f.al||0,sl:+f.sl||0,alFrom:f.alFrom||'',start:f.start||'',bank:f.bank,freq:f.freq,role:f.role||'',statutory:f.statutory,empNo:(f.empNo||'').trim(),epfNo:(f.epfNo||'').trim(),socsoNo:(f.socsoNo||'').trim(),shopAcc:f.shopAcc==='0'?'0':'1',closeAcc:f.closeAcc==='0'?'0':'1'};
   const i=db.employees.findIndex(e=>e.id===rec.id); i>=0?db.employees[i]={...db.employees[i],...rec}:db.employees.push(rec); // kekalkan akaun (uid, ID, PIN, telefon)
   save(); resetEmpForm(); render();
 }
@@ -1164,6 +1165,7 @@ setTimeout(function(){
 <script src="mleave.js"></script>
 <script src="waste.js"></script>
 <script src="kos.js"></script>
+<script src="surat.js"></script>
 <script>/* skrin pembuka: buang selepas semua skrip siap (elak paparan lama berkelip) */
 (function(){var c=document.getElementById('bootCss');if(c)c.remove();if(!(window.firebase&&window.FIREBASE_CONFIG)){var b=document.getElementById('boot');if(b)b.remove();}})();</script>
 <!-- /ONLINE -->
