@@ -104,6 +104,10 @@ const methods=()=>['Tunai',...(DEF.methods||[]).filter(m=>m&&m!=='Tunai')];
 // Floating: duit lambat masuk bank (cth: kad/chip, ShopeeFood). Tidak masuk Kewangan sehingga admin tanda "dah masuk bank".
 const isFlt=m=>m!=='Tunai'&&(Array.isArray(DEF.flt)?DEF.flt.includes(m):!isQR(m));
 const FP=(...a)=>new firebase.firestore.FieldPath(...a);
+// Hari kedai tutup (tiada closing): lalai setiap Jumaat
+const closedDays=()=>Array.isArray(DEF.closed)?DEF.closed:[5];
+const isClosed=d=>closedDays().includes(new Date(d+'T00:00').getDay());
+const lastOpen=d=>{ let x=d; for(let i=0;i<7&&isClosed(x);i++) x=prevD(x); return x; };
 
 /* ---------- Borang closing (dikongsi staff & admin) ---------- */
 function makeForm(host,me,onDone){
@@ -236,15 +240,15 @@ window.addEventListener('alfaz:staff',e=>{
   const days=()=>{ const t=bday(Date.now()); return [t,prevD(t)]; };
   const draw=()=>{
     if(mode==='form') return;
-    const [t,y]=days(), todo=[t,y].filter(d=>!done[d]);
-    const line=(d,lbl)=>{ const x=done[d]; return `<div><span>${lbl} · ${dlab(d)}</span>${x?`<span style="color:var(--ok)">✔ ${E(x.by)} · ${fmtT(x.at)}</span>`:'<span class="muted">Belum</span>'}</div>`; };
+    const [t,y]=days(), todo=[t,y].filter(d=>!done[d]&&!isClosed(d));
+    const line=(d,lbl)=>{ const x=done[d]; return `<div><span>${lbl} · ${dlab(d)}</span>${x?`<span style="color:var(--ok)">✔ ${E(x.by)} · ${fmtT(x.at)}</span>`:isClosed(d)?'<span class="muted">Kedai tutup</span>':'<span class="muted">Belum</span>'}</div>`; };
     c.innerHTML=`<div class="kt-hd"><h3>💵 Closing cashier</h3></div>${last?resHTML(last):''}
       <div class="kt-stat">${line(t,'Hari ini')}${line(y,'Semalam')}</div>
       ${todo.length?`<button type="button" class="btn ok" data-start style="width:100%;padding:11px">Mula closing cashier</button>`:'<div class="muted" style="font-size:13px">Closing sudah lengkap. Terima kasih!</div>'}`;
     const b=c.querySelector('[data-start]'); if(b) b.onclick=async()=>{
-      if(!okDef){ try{ const d=await fs.doc('kaunterf/_def').get(); if(d.exists) DEF={...DEF,...d.data()}; }catch(_){} okDef=true; }
       mode='form'; last=null; F.open(todo,()=>{ mode='list'; draw(); }); c.scrollIntoView({behavior:'smooth',block:'start'}); };
   };
+  if(!okDef){ okDef=true; fs.doc('kaunterf/_def').get().then(d=>{ if(d.exists){ DEF={...DEF,...d.data()}; draw(); } }).catch(()=>{}); }
   if(stUnsub) stUnsub();
   stUnsub=fs.collection('kaunterf').where('date','>=',prevD(bday(Date.now()))).onSnapshot(s=>{
     done={}; s.forEach(d=>{ const x=d.data(); if(x.date) done[x.date]=x; }); draw();
@@ -309,7 +313,7 @@ function renderA(){
   const all=[...rows.values()].sort((a,b)=>b.date.localeCompare(a.date)), R=all.filter(r=>r.date.startsWith(month));
   const tot=R.reduce((a,r)=>a+(+r.total||0),0), dsum=R.reduce((a,r)=>a+ed(r),0);
   const first=all.length?all[all.length-1].date:'', yd=prevD(bday(Date.now()));
-  let miss=0; if(first){ for(let d=month+'-01'>first?month+'-01':first; d<=yd&&d.startsWith(month); d=(()=>{const x=new Date(d+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+1); return x.toISOString().slice(0,10);})()) if(!rows.has(d)) miss++; }
+  let miss=0; if(first){ for(let d=month+'-01'>first?month+'-01':first; d<=yd&&d.startsWith(month); d=(()=>{const x=new Date(d+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+1); return x.toISOString().slice(0,10);})()) if(!rows.has(d)&&!isClosed(d)) miss++; }
   const bym={}; R.forEach(r=>Object.entries(r.sales||{}).forEach(([k,v])=>bym[k]=(bym[k]||0)+v));
   const COL=['#22c55e','#5b9bff','#a78bfa','#10b981','#ec4899','#f59e0b','#06b6d4','#ef4444'];
   const ms=Object.entries(bym).sort((a,b)=>b[1]-a[1]), mt=ms.reduce((a,b)=>a+b[1],0)||1;
@@ -319,6 +323,7 @@ function renderA(){
       <div class="muted" style="font-size:12px;align-self:end">Digunakan jika tiada closing sebelumnya. Selepas itu modal = "tinggal modal esok" semalam.</div>
       <div class="full"><label>Cara bayaran selain Tunai (satu setiap baris)</label><textarea data-sm rows="4">${E((DEF.methods||[]).join('\n'))}</textarea></div>
       <div class="full"><label>Lambat masuk bank (floating) — admin tanda sendiri bila duit masuk</label><div data-sfl>${fltBoxes(DEF.methods||[])}</div></div>
+      <div class="full"><label>Hari kedai tutup (tiada closing)</label><div>${['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'].map((h,i)=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 14px 4px 0;color:var(--text)"><input type="checkbox" data-cd value="${i}" style="width:auto" ${closedDays().includes(i)?'checked':''}> ${h}</label>`).join('')}</div></div>
       <div class="full" style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="btn pri" data-ksave>Simpan</button><button type="button" class="btn" data-kset>Tutup</button></div></div>`:''}
     <div class="kt-kpi"><div><small>Jualan ${E(monthLabel(month))}</small><b>${RM(tot)}</b></div><div><small>Purata sehari</small><b>${RM(R.length?tot/R.length:0)}</b></div>
       <div><small>Beza terkumpul</small><b style="color:${dsum<-0.004?'var(--bad)':dsum>0.004?'var(--warn)':'inherit'}">${dsum<-0.004?'− '+RM(-dsum):dsum>0.004?'+ '+RM(dsum):RM(0)}</b></div>
@@ -349,7 +354,8 @@ function wireA(box){
     else if(b.dataset.ksave!=null){
       const keep=r2(N(box.querySelector('[data-sk]').value)), m=box.querySelector('[data-sm]').value.split('\n').map(x=>x.trim()).filter(x=>x&&x.toLowerCase()!=='tunai').slice(0,10);
       const flt=[...box.querySelectorAll('[data-fl]:checked')].map(i=>i.value).filter(x=>m.includes(x));
-      try{ await fs.doc('kaunterf/_def').set({keep,methods:m,flt}); DEF={keep,methods:m,flt}; setOpen=false; renderA(); syncCash(); }catch(err){ alert('Gagal simpan: '+errTxt(err)); }
+      const closed=[...box.querySelectorAll('[data-cd]:checked')].map(i=>+i.value);
+      try{ await fs.doc('kaunterf/_def').set({keep,methods:m,flt,closed}); DEF={keep,methods:m,flt,closed}; dashAlert(); setOpen=false; renderA(); syncCash(); }catch(err){ alert('Gagal simpan: '+errTxt(err)); }
     }
     else if(b.dataset.knew!=null){
       const t=bday(Date.now()), todo=[t,prevD(t)].filter(d=>!rows.has(d));
@@ -409,13 +415,13 @@ function dashAlert(){
   const host=$('#t-dash'); if(!host||!okRows) return;
   const t=bday(Date.now()), y=prevD(t), lim=(()=>{ const x=new Date(t+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()-14); return x.toISOString().slice(0,10); })();
   const bad=[...rows.values()].filter(r=>r.date>=lim&&ed(r)<-TOL&&!r.ok).sort((a,b)=>b.date.localeCompare(a.date));
-  const missY=rows.size&&!rows.has(y), old=(()=>{ const x=new Date(t+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()-5); return x.toISOString().slice(0,10); })();
+  const yo=lastOpen(y), missY=rows.size&&!rows.has(yo), old=(()=>{ const x=new Date(t+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()-5); return x.toISOString().slice(0,10); })();
   const late=fltPend().filter(x=>x.date<old), lateT=late.reduce((a,x)=>a+x.amt,0);
   let c=$('#ktDash');
   if(!bad.length&&!missY&&!late.length){ if(c) c.remove(); return; }
   if(!c){ c=document.createElement('div'); c.id='ktDash'; c.className='hr-alert'; c.style.cssText='cursor:pointer;margin-bottom:12px'; host.prepend(c); }
   c.onclick=()=>{ exp=bad[0]?bad[0].date:''; month=(bad[0]?bad[0].date:t).slice(0,7); const b=$('#nav [data-t="cash"]'); b&&b.click(); renderA(); setTimeout(()=>{ const k=$('#ktBox'); k&&k.scrollIntoView({block:'start'}); },60); };
-  c.innerHTML=`💵 <b>Closing cashier:</b> ${bad.length?`duit kurang ${bad.map(r=>`${dlab(r.date)} (${RM(-ed(r))})`).join(', ')}`:''}${bad.length&&missY?' · ':''}${missY?`belum closing ${dlab(y)}`:''}${(bad.length||missY)&&late.length?' · ':''}${late.length?`${RM(lateT)} floating belum masuk bank lebih 5 hari`:''} — <u>semak</u>`;
+  c.innerHTML=`💵 <b>Closing cashier:</b> ${bad.length?`duit kurang ${bad.map(r=>`${dlab(r.date)} (${RM(-ed(r))})`).join(', ')}`:''}${bad.length&&missY?' · ':''}${missY?`belum closing ${dlab(yo)}`:''}${(bad.length||missY)&&late.length?' · ':''}${late.length?`${RM(lateT)} floating belum masuk bank lebih 5 hari`:''} — <u>semak</u>`;
 }
 let ready=false;
 window.addEventListener('alfaz:owner',()=>{
