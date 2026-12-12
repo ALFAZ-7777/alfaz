@@ -48,6 +48,29 @@ service cloud.firestore {
         && request.resource.data.counts is map;
     }
 
+    // Closing cashier: semua staff boleh hantar sekali sehari (tidak boleh ubah); admin baca, semak & padam.
+    match /kaunter/{d} {
+      allow read, update, delete: if isOwner();
+      allow create: if (isOwner() || isStaff())
+        && d.size() == 10 && request.resource.data.date == d
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['date', 'uid', 'by', 'emp', 'at', 'sales', 'total', 'out', 'outT', 'den', 'coin', 'counted', 'float', 'expect', 'diff', 'keep', 'hand', 'to', 'note', 'reason', 'tries', 'img'])
+        && request.resource.data.sales is map && request.resource.data.out is list && request.resource.data.den is map;
+    }
+    match /kaunterf/{d} {
+      allow read: if isOwner() || isStaff();
+      allow write: if isOwner();
+      allow create: if isStaff() && d.size() == 10 && request.resource.data.date == d
+        && request.resource.data.keys().hasOnly(['date', 'keep', 'by', 'at'])
+        && existsAfter(/databases/$(database)/documents/kaunter/$(d));
+    }
+    match /kaunterimg/{d} {
+      allow read, delete: if isOwner();
+      allow create: if (isOwner() || isStaff())
+        && request.resource.data.keys().hasOnly(['data', 'type', 'at'])
+        && existsAfter(/databases/$(database)/documents/kaunter/$(d));
+    }
+
     // Kewangan (duit masuk & keluar): admin sahaja.
     match /cash/{id} { allow read, write: if isOwner(); }
 

@@ -87,7 +87,7 @@ function render(){
       return `<div class="ca-day"><span>${dmy(d)}</span><span>${di?'+'+RM(di):''}${di&&dout?' · ':''}${dout?'−'+RM(dout):''}</span></div><div class="ca-list">${L.map(r=>`<div class="ca-it ${r.type}">
         <div class="ca-ic">${r.type==='in'?'⬆':'⬇'}</div><div class="ca-nm">${E(r.cat)}</div><div class="ca-amt">${r.type==='in'?'+':'−'}${RM(r.amt)}</div>
         <div class="ca-tools">${r.auto?'':`<button type="button" data-caed="${r.id}" aria-label="Edit">✎</button><button type="button" data-carm="${r.id}" aria-label="Padam">✕</button>`}</div>
-        <div class="ca-sub"><span>${METH[r.method]||''}</span>${r.note?`<span>“${E(r.note)}”</span>`:''}${r.auto?`<span class="tag pri">Auto · ${r.auto==='zakat'?'dari kiraan Zakat':'dari tab Gaji'}</span>`:''}</div></div>`).join('')}</div>`;}).join('')
+        <div class="ca-sub"><span>${METH[r.method]||''}</span>${r.note?`<span>“${E(r.note)}”</span>`:''}${r.auto?`<span class="tag pri">Auto · ${r.auto==='zakat'?'dari kiraan Zakat':r.auto==='kaunter'?'dari Closing cashier':'dari tab Gaji'}</span>`:''}</div></div>`).join('')}</div>`;}).join('')
       :'<div class="ca-empty">Tiada rekod untuk bulan ini. Tekan + Masuk atau − Keluar.</div>'}`;
   if(keepForm){ box.querySelector('.ca-body').innerHTML=body; return; }
   box.innerHTML=`<div class="ca-top"><h2>💰 Kewangan</h2><input type="month" id="caMonth" value="${month}" style="width:auto">
