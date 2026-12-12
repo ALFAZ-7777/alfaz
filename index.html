@@ -845,19 +845,15 @@ function normDetail(p){
   const [f,t]=periodRange(p.month,p.half);
   const G=payGroups(db.times.filter(x=>x.emp===p.e.id&&x.date>=f&&x.date<=t).map(timePay),'normal','normRate').filter(g=>g.rate>0);
   const L=p.monthly?{rest:'Kerja hari rehat (tambahan)',ph:'Kerja cuti umum (tambahan)',normal:'Kerja hari biasa'}:{normal:'Gaji jam hari biasa',rest:'Gaji jam hari rehat',ph:'Gaji jam cuti umum'};
-  return G.map(g=>`<tr><td>${L[g.type]} · ${hm(g.h)} × ${rm(g.rate)}</td><td class="n">${rm(g.amt)}</td></tr>`).join('');
+  return G.map(g=>`<tr><td>${L[g.type]}<small>${hm(g.h)} × ${rm(g.rate)}${g.days?' · '+g.days.length+' hari':''}</small></td><td class="n">${rm(g.amt)}</td></tr>`).join('');
 }
 // OT ringkas: satu baris setiap jenis hari (jam × kadar = amaun) + senarai tarikh kecil
 function otDetail(empId,month,half){
   const [f,t]=periodRange(month,half);
   const G=payGroups(db.times.filter(x=>x.emp===empId&&x.date>=f&&x.date<=t).map(timePay),'otPaid','otRate');
   if(!G.length) return '';
-  const hm2=h=>{const m=Math.round(h*60);return (m>=60?Math.floor(m/60)+'j':'')+(m%60?String(m%60)+'m':'');};
   const NM={normal:'hari biasa',rest:'hari rehat',ph:'cuti umum'};
-  const totH=G.reduce((a,g)=>a+g.h,0), tot=G.reduce((a,g)=>a+g.amt,0);
-  return G.map(g=>`<tr><td>OT ${NM[g.type]} (${g.mult}x) · ${hm(g.h)} × ${rm(g.rate)}
-      <div style="font-size:12px;color:var(--muted)">${g.days.sort((a,b)=>a[0].localeCompare(b[0])).map(([d,h])=>d.slice(8,10)+'/'+d.slice(5,7)+' '+hm2(h)).join(', ')}</div></td><td class="n">${rm(g.amt)}</td></tr>`).join('')
-    +(G.length>1?`<tr><td><b>Jumlah OT · ${hm(totH)}</b></td><td class="n"><b>${rm(tot)}</b></td></tr>`:'');
+  return G.map(g=>`<tr><td>Lebih masa (OT) ${NM[g.type]}<small>${hm(g.h)} × ${rm(g.rate)} (${g.mult}x) · ${g.days.length} hari</small></td><td class="n">${rm(g.amt)}</td></tr>`).join('');
 }
 /* ---------- Slip gaji rasmi ---------- */
 function rmWords(n){
