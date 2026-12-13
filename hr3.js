@@ -117,10 +117,10 @@ function presWire(el){
 }
 
 /* ================= 2. MASUK & BERHENTI ================= */
-const ONB=['Seragam / apron diberi','Kunci & akses kedai','Taklimat kebersihan & keselamatan makanan','Latihan kaunter / juruwang','Salinan IC & akaun bank','Sijil makanan & suntikan tifoid','Akaun app staff'];
+const ONB=['Seragam / apron diberi','Kunci & akses kedai','Taklimat kebersihan & keselamatan makanan','Latihan kaunter / juruwang','No. IC & akaun bank','Sijil makanan & suntikan tifoid','Akaun app staff'];
 const onbList=()=>Array.isArray(db.settings.onbList)&&db.settings.onbList.length?db.settings.onbList:ONB;
 const okKKM=x=>x&&x>=todayS();
-function onbAuto(e,it){ if(/akaun app/i.test(it)) return !!e.uid; if(/sijil makanan|tifoid/i.test(it)) return okKKM(e.fhExp)&&okKKM(e.tyExp); if(/IC.*bank|bank.*IC/i.test(it)) return !!(e.ic&&e.bank); return null; }
+function onbAuto(e,it){ if(/akaun app/i.test(it)) return !!e.uid; if(/sijil makanan|tifoid/i.test(it)) return !!e.fhExp&&e.fhExp!=='Belum ada'&&okKKM(e.tyExp); if(/IC.*bank|bank.*IC/i.test(it)) return !!(e.ic&&e.bank); return null; }
 const onbDone=(e,it)=>{ const a=onbAuto(e,it); return a!=null?a:!!(e.onb||{})[it]; };
 let mbAll=false, mbOpen='', mbSet=false, quit=null; // quit: {id, last, why, note, lvd, ln, acc}
 const WHY=['Letak jawatan','Tamat kontrak','Diberhentikan','Lain-lain'];

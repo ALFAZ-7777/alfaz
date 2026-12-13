@@ -74,7 +74,10 @@ function tenure(s){ if(!s) return ''; let m=(new Date().getFullYear()-+s.slice(0
 function age(s){ if(!s) return ''; const t=new Date(); let a=t.getFullYear()-+s.slice(0,4); if(t.getMonth()+1<+s.slice(5,7)||(t.getMonth()+1==+s.slice(5,7)&&t.getDate()<+s.slice(8,10))) a--; return a; }
 // status dokumen KKM: [kelas tag, label, susunan]
 function kst(exp){ if(!exp) return ['bad','Tiada',0]; const d=daysTo(exp); if(d<0) return ['bad','Tamat '+(-d)+' hari',1]; if(d<=WARN_DAYS) return ['warn',d+' hari lagi',2]; return ['ok','Sah',3]; }
-function kkmIssues(){ let bad=0,warn=0; emps().forEach(e=>['fhExp','tyExp'].forEach(k=>{const c=kst(e[k])[0]; if(c==='bad') bad++; else if(c==='warn') warn++;})); return {bad,warn}; }
+// Sijil Pengendali Makanan sah seumur hidup: fhExp = 'Ada' / 'Belum ada' (rekod lama: tarikh = ada)
+function fhSt(v){ if(!v) return ['bad','Tiada',0]; if(v==='Belum ada') return ['bad','Belum ada',0]; return ['ok','Ada · seumur hidup',3]; }
+const kS=(k,v)=>k==='fhExp'?fhSt(v):kst(v);
+function kkmIssues(){ let bad=0,warn=0; emps().forEach(e=>['fhExp','tyExp'].forEach(k=>{const c=kS(k,e[k])[0]; if(c==='bad') bad++; else if(c==='warn') warn++;})); return {bad,warn}; }
 window.hrKkmIssues=kkmIssues;
 window.hrOpen=function(v){ view=v; cur=null; const b=$('#nav [data-t="hr"]'); if(b) b.click(); else render(); };
 
@@ -108,7 +111,7 @@ function dgHTML(){
 }
 function empListHTML(){
   const L=emps(); if(!L.length) return '<div class="empty">Tiada pekerja. Tambah di tab Pekerja.</div>';
-  return `${dgHTML()}<div class="hr-list">${L.map(e=>{ const a=kst(e.fhExp), b=kst(e.tyExp), miss=[!e.ekPhone&&'waris',!e.addr&&'alamat'].filter(Boolean);
+  return `${dgHTML()}<div class="hr-list">${L.map(e=>{ const a=fhSt(e.fhExp), b=kst(e.tyExp), miss=[!e.ekPhone&&'waris',!e.addr&&'alamat'].filter(Boolean);
     return `<div class="hr-it" data-emp="${e.id}"><div class="hr-av">${E(ini(e.name))}</div><div style="min-width:0;flex:1"><div class="nm">${E(e.name)}</div>
       <div class="sb"><span>${E(e.pos||'—')}</span>${e.start?`<span>· ${tenure(e.start)}</span>`:''}
       ${a[0]!=='ok'?`<span class="tag ${a[0]}">Sijil makanan: ${a[1]}</span>`:''}${b[0]!=='ok'?`<span class="tag ${b[0]}">Tifoid: ${b[1]}</span>`:''}
@@ -116,7 +119,7 @@ function empListHTML(){
 }
 function profHTML(){
   const e=db.employees.find(x=>x.id===cur); if(!e){ cur=null; return empListHTML(); }
-  const v=k=>E(e[k]||''), a=kst(e.fhExp), b=kst(e.tyExp);
+  const v=k=>E(e[k]||''), a=fhSt(e.fhExp), b=kst(e.tyExp);
   return `<button class="btn sm" data-a="back">‹ Semua pekerja</button>
   <div class="hr-sec" style="display:flex;gap:12px;align-items:center"><div class="hr-av" style="width:54px;height:54px;font-size:20px">${E(ini(e.name))}</div>
     <div><b style="font-size:16px">${E(e.name)}</b><div class="muted">${E(typeof empNo==='function'?empNo(e):'')} · ${E(e.pos||'—')}</div>${e.start?`<span class="tag ok">Mula ${dmy(e.start)} · ${tenure(e.start)}</span>`:'<span class="tag warn">Tarikh mula belum diisi</span>'}</div></div>
@@ -136,9 +139,9 @@ function profHTML(){
     <div class="w"><label>Telefon waris</label><div class="row" style="flex-wrap:nowrap"><input name="ekPhone" type="tel" value="${v('ekPhone')}" style="flex:1">${e.ekPhone?`<a class="btn" href="tel:${E(String(e.ekPhone).replace(/[^\d+]/g,''))}">📞 Hubungi</a>`:''}</div></div>
   </div></div>
   <div class="hr-sec"><h3>Dokumen wajib KKM</h3><div class="hr-f">
-    <div><label>Sijil Pengendali Makanan — tamat <span class="tag ${a[0]}">${a[1]}</span></label><input type="date" name="fhExp" value="${v('fhExp')}"></div>
+    <div><label>Sijil Pengendali Makanan <span class="tag ${a[0]}">${a[1]}</span></label><select name="fhExp">${['','Ada','Belum ada'].map(o=>`<option value="${o}" ${(e.fhExp&&e.fhExp!=='Belum ada'?'Ada':e.fhExp||'')===o?'selected':''}>${o||'—'}</option>`).join('')}</select></div>
     <div><label>Suntikan anti-tifoid — tamat <span class="tag ${b[0]}">${b[1]}</span></label><input type="date" name="tyExp" value="${v('tyExp')}"></div>
-  </div><div class="note">Amaran keluar ${WARN_DAYS} hari sebelum tamat. Simpan gambar sijil di bahagian Dokumen di bawah.</div></div>
+  </div><div class="note">Sijil Pengendali Makanan sah seumur hidup. Amaran suntikan tifoid keluar ${WARN_DAYS} hari sebelum tamat.</div></div>
   <div class="row" style="margin-top:12px"><button class="btn pri">💾 Simpan</button></div>
   </form>
   <div class="hr-sec"><h3>Dokumen disimpan</h3><div id="hrDocs"><div class="muted">Memuatkan…</div></div>
@@ -174,11 +177,11 @@ function viewDoc(d){
 function kkmHTML(){
   const L=emps(); if(!L.length) return '<div class="empty">Tiada pekerja.</div>';
   const {bad,warn}=kkmIssues();
-  const list=(k,t)=>`<div class="hr-sec"><h3>${t}</h3>${L.map(e=>({e,s:kst(e[k])})).sort((a,b)=>a.s[2]-b.s[2]||a.e.name.localeCompare(b.e.name)).map(({e,s})=>
-    `<div class="hr-k" data-emp="${e.id}"><div><b>${E(e.name)}</b><div class="sb">${e[k]?'Tamat '+dmy(e[k]):'Belum direkod'}</div></div><span class="tag ${s[0]}">${s[1]}</span></div>`).join('')}</div>`;
+  const list=(k,t)=>`<div class="hr-sec"><h3>${t}</h3>${L.map(e=>({e,s:kS(k,e[k])})).sort((a,b)=>a.s[2]-b.s[2]||a.e.name.localeCompare(b.e.name)).map(({e,s})=>
+    `<div class="hr-k" data-emp="${e.id}"><div><b>${E(e.name)}</b><div class="sb">${k==='fhExp'?(e[k]?(e[k]==='Belum ada'?'Belum ada sijil':'Sah seumur hidup'):'Belum direkod'):e[k]?'Tamat '+dmy(e[k]):'Belum direkod'}</div></div><span class="tag ${s[0]}">${s[1]}</span></div>`).join('')}</div>`;
   return `${bad||warn?`<div class="hr-alert">⚠ ${bad?`<b>${bad} dokumen tamat / tiada</b>`:''}${bad&&warn?' & ':''}${warn?`<b>${warn} hampir tamat</b>`:''}. Kedai boleh disaman semasa pemeriksaan KKM.</div>`:'<div class="hr-alert ok">✔ Semua dokumen KKM staff sah.</div>'}
   ${list('fhExp','🍽 Sijil Pengendali Makanan')}${list('tyExp','💉 Suntikan anti-tifoid')}
-  <div class="note">Tekan nama staff untuk kemas kini tarikh tamat &amp; simpan gambar sijil.</div>`;
+  <div class="note">Tekan nama staff untuk kemas kini.</div>`;
 }
 
 /* ---------- Disiplin ---------- */
@@ -453,8 +456,8 @@ window.addEventListener('alfaz:staff',ev=>{
   /* Maklumat saya */
   const SF=[['Peribadi',[['ic','No. K/P','text'],['dob','Tarikh lahir','date'],['phone','Telefon','tel'],['shirt','Saiz baju','sel'],['addr','Alamat','area']]],
     ['Waris kecemasan',[['ekName','Nama waris','text'],['ekRel','Hubungan','text','Bapa / ibu / suami / isteri'],['ekPhone','Telefon waris','tel']]],
-    ['Bank & caruman',[['bank','Bank & no. akaun','text','Contoh: Maybank 1122 3344 5566'],['epfNo','No. KWSP','text'],['socsoNo','No. PERKESO','text','Biasanya sama dengan No. K/P']]],
-    ['Dokumen KKM (tarikh tamat)',[['fhExp','Sijil Pengendali Makanan','date'],['tyExp','Suntikan anti-tifoid','date']]]];
+    ['Bank & caruman',[['bank','Nama bank & no. akaun','text','Contoh: Maybank 1122 3344 5566'],['epfNo','No. KWSP','text'],['socsoNo','No. PERKESO','text','Biasanya sama dengan No. K/P']]],
+    ['Dokumen KKM',[['fhExp','Sijil Pengendali Makanan (sah seumur hidup)','fh'],['tyExp','Suntikan anti-tifoid — tarikh tamat','date']]]];
   let MP=null, MD=[], open=false;
   const LBL=Object.fromEntries(SF.flatMap(g=>g[1]).map(x=>[x[0],x[1]]));
   const dgStaff=(p,all,miss)=>{ if(!DG.gift) return '';
@@ -469,13 +472,10 @@ window.addEventListener('alfaz:staff',ev=>{
     const p=MP||{}, all=SF.flatMap(g=>g[1]).map(x=>x[0]), miss=all.filter(k=>!pfVal(p,k)).length;
     c.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">👤 Maklumat saya ${miss?`<span class="tag warn">${miss} belum diisi</span>`:'<span class="tag ok">Lengkap</span>'}</h2>${dgStaff(p,all,miss)}
       ${open?`<form id="sdPf" class="form">${SF.map(([t,fl])=>`<div style="grid-column:1/-1"><h3 style="margin:10px 0 0;font-size:15px">${t}</h3></div>${fl.map(([k,l,ty,ph])=>`<div${ty==='area'?' style="grid-column:1/-1"':''}><label>${l}</label>${
-        ty==='area'?`<textarea name="${k}" rows="2" maxlength="200">${E(p[k]||'')}</textarea>`:ty==='sel'?`<select name="${k}">${['','XS','S','M','L','XL','2XL','3XL'].map(s=>`<option${s===(p[k]||'')?' selected':''}>${s}</option>`).join('')}</select>`
+        ty==='area'?`<textarea name="${k}" rows="2" maxlength="200">${E(p[k]||'')}</textarea>`:ty==='fh'?`<select name="${k}">${['','Ada','Belum ada'].map(x=>`<option value="${x}"${x===(p[k]&&p[k]!=='Belum ada'?'Ada':p[k]||'')?' selected':''}>${x||'— Pilih —'}</option>`).join('')}</select>`:ty==='sel'?`<select name="${k}">${['','XS','S','M','L','XL','2XL','3XL'].map(s=>`<option${s===(p[k]||'')?' selected':''}>${s}</option>`).join('')}</select>`
         :`<input name="${k}" type="${ty}" maxlength="100" value="${E(p[k]||'')}"${ph?` placeholder="${E(ph)}"`:''}>`}</div>`).join('')}`).join('')}
-        <div style="grid-column:1/-1"><h3 style="margin:10px 0 0;font-size:15px">Gambar dokumen</h3><div class="note" style="margin-top:2px">IC, kad bank, sijil makanan, kad tifoid</div></div>
-        <div style="grid-column:1/-1" id="sdDocL">${MD.length?MD.map(d=>`<div class="sd-it"><span>${KIND[d.kind]||E(d.kind)}</span><span class="muted" style="font-size:12px">${new Date(d.at).toLocaleDateString('ms-MY')}</span></div>`).join(''):'<div class="muted">Belum ada.</div>'}</div>
-        <div style="grid-column:1/-1" class="row"><select id="sdKind" style="flex:1;width:auto">${Object.entries(KIND).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><button type="button" class="btn" id="sdUp">📷 Muat naik</button></div>
         <div style="grid-column:1/-1" class="row"><button class="btn pri">💾 Simpan</button><button type="button" class="btn" id="sdPx">Tutup</button></div><div id="sdPm" class="note" style="grid-column:1/-1;margin:0"></div></form>`
-      :`<div class="muted" style="font-size:13.5px">Sila lengkapkan maklumat peribadi, waris kecemasan, bank &amp; dokumen KKM. Maklumat ini dihantar terus kepada majikan.</div><div class="row" style="margin-top:10px"><button class="btn pri" id="sdPo">✏ ${miss?'Isi maklumat':'Kemas kini'}</button></div>`}`;
+      :`<div class="muted" style="font-size:13.5px">Sila lengkapkan maklumat peribadi, waris kecemasan, nama bank &amp; no. akaun, dan dokumen KKM. Tiada dokumen perlu dimuat naik. Maklumat ini dihantar terus kepada majikan.</div><div class="row" style="margin-top:10px"><button class="btn pri" id="sdPo">✏ ${miss?'Isi maklumat':'Kemas kini'}</button></div>`}`;
     const po=c.querySelector('#sdPo'); if(po) po.onclick=()=>{ open=true; drawP(); };
     const px=c.querySelector('#sdPx'); if(px) px.onclick=()=>{ open=false; drawP(); };
     const fm=c.querySelector('#sdPf'); if(!fm) return;
@@ -483,7 +483,7 @@ window.addEventListener('alfaz:staff',ev=>{
       const b=fm.querySelector('.pri'); b.disabled=true;
       try{ await f.doc('profile/'+me.empId).set(o); MP=o; open=false; drawP(); const m=document.querySelector('#sdProf .muted'); if(m) m.insertAdjacentHTML('beforebegin','<div class="okmsg" style="margin-bottom:6px">✔ Maklumat disimpan &amp; dihantar kepada majikan.</div>'); }
       catch(err){ b.disabled=false; c.querySelector('#sdPm').textContent='Gagal simpan: '+(err.code==='permission-denied'?'tiada kebenaran':err.message); } };
-    c.querySelector('#sdUp').onclick=()=>{ const kind=c.querySelector('#sdKind').value, inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,application/pdf';
+    if(c.querySelector('#sdUp')) c.querySelector('#sdUp').onclick=()=>{ const kind=c.querySelector('#sdKind').value, inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,application/pdf';
       inp.onchange=async()=>{ const fl=inp.files[0]; if(!fl) return; const pm=c.querySelector('#sdPm'), up=c.querySelector('#sdUp'); up.disabled=true; up.textContent='Memuat naik…';
         try{ const m=await window.mcPrep(fl); const rec={emp:me.empId,kind,name:fl.name.slice(0,80),...m,at:Date.now(),by:'staff'}; const ref=await f.collection('hrdoc').add(rec); MD.push({id:ref.id,kind,at:rec.at}); pm.textContent='✔ Gambar dihantar.';
           const L=c.querySelector('#sdDocL'); if(L) L.innerHTML=MD.map(d=>`<div class="sd-it"><span>${KIND[d.kind]||E(d.kind)}</span><span class="muted" style="font-size:12px">${new Date(d.at).toLocaleDateString('ms-MY')}</span></div>`).join(''); }
