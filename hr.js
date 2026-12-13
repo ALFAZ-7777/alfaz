@@ -96,7 +96,7 @@ function msg(t,bad){ const m=$('#hrBox [data-msg]'); if(m){ m.textContent=t; m.s
 
 /* Hadiah dokumen lengkap: hadiah barang / baucar, admin sahkan, sekali setiap staff */
 const PFL={ic:'No. IC',phone:'Telefon',dob:'Tarikh lahir',addr:'Alamat',shirt:'Saiz baju',ekName:'Nama waris',ekRel:'Hubungan waris',ekPhone:'Telefon waris',bank:'Bank & no. akaun',epfNo:'No. KWSP',socsoNo:'No. PERKESO',fhExp:'Sijil makanan',tyExp:'Tifoid'};
-const PFR=PF.filter(k=>k!=='epfNo'); // wajib untuk 'Lengkap' & hadiah (No. KWSP pilihan — staff belum mencarum)
+const PFO=['epfNo','socsoNo'], PFR=PF.filter(k=>!PFO.includes(k)); // wajib untuk 'Lengkap' & hadiah (No. KWSP & PERKESO pilihan)
 const pfDone=e=>PFR.filter(k=>pfVal(e,k)).length;
 function dgHTML(){
   const g=db.settings.dgGift||'', L=emps();
@@ -459,7 +459,7 @@ window.addEventListener('alfaz:staff',ev=>{
   /* Maklumat saya */
   const SF=[['Peribadi',[['ic','No. K/P','text'],['dob','Tarikh lahir','date'],['phone','Telefon','tel'],['shirt','Saiz baju','sel'],['addr','Alamat','area']]],
     ['Waris kecemasan',[['ekName','Nama waris','text'],['ekRel','Hubungan','text','Bapa / ibu / suami / isteri'],['ekPhone','Telefon waris','tel']]],
-    ['Bank & caruman',[['bank','Nama bank & no. akaun','text','Contoh: Maybank 1122 3344 5566'],['epfNo','No. KWSP (jika ada)','text'],['socsoNo','No. PERKESO','text','Biasanya sama dengan No. K/P']]],
+    ['Bank & caruman',[['bank','Nama bank & no. akaun','text','Contoh: Maybank 1122 3344 5566'],['epfNo','No. KWSP (jika ada)','text'],['socsoNo','No. PERKESO (jika ada)','text','Biasanya sama dengan No. K/P']]],
     ['Dokumen KKM',[['fhExp','Sijil Pengendali Makanan (sah seumur hidup)','fh'],['tyExp','Suntikan anti-tifoid — tarikh tamat','date']]]];
   let MP=null, MD=[], open=false;
   const LBL=Object.fromEntries(SF.flatMap(g=>g[1]).map(x=>[x[0],x[1]]));
@@ -472,7 +472,7 @@ window.addEventListener('alfaz:staff',ev=>{
   dgRedraw=()=>drawP();
   const drawP=()=>{ let c=document.getElementById('sdProf'); if(!c){ const h=$('#pIn')&&$('#pIn').closest('.card'); if(!h) return; c=document.createElement('div'); c.className='card'; c.id='sdProf'; h.after(c); }
     if(c.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select')) return;
-    const p=MP||{}, all=SF.flatMap(g=>g[1]).map(x=>x[0]).filter(k=>k!=='epfNo'), miss=all.filter(k=>!pfVal(p,k)).length;
+    const p=MP||{}, all=SF.flatMap(g=>g[1]).map(x=>x[0]).filter(k=>!PFO.includes(k)), miss=all.filter(k=>!pfVal(p,k)).length;
     c.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">👤 Maklumat saya ${miss?`<span class="tag warn">${miss} belum diisi</span>`:'<span class="tag ok">Lengkap</span>'}</h2>${dgStaff(p,all,miss)}
       ${open?`<form id="sdPf" class="form">${SF.map(([t,fl])=>`<div style="grid-column:1/-1"><h3 style="margin:10px 0 0;font-size:15px">${t}</h3></div>${fl.map(([k,l,ty,ph])=>`<div${ty==='area'?' style="grid-column:1/-1"':''}><label>${l}</label>${
         ty==='area'?`<textarea name="${k}" rows="2" maxlength="200">${E(p[k]||'')}</textarea>`:ty==='fh'?`<select name="${k}">${['','Ada','Belum ada'].map(x=>`<option value="${x}"${x===(p[k]&&p[k]!=='Belum ada'?'Ada':p[k]||'')?' selected':''}>${x||'— Pilih —'}</option>`).join('')}</select>`:ty==='sel'?`<select name="${k}">${['','XS','S','M','L','XL','2XL','3XL'].map(s=>`<option${s===(p[k]||'')?' selected':''}>${s}</option>`).join('')}</select>`
