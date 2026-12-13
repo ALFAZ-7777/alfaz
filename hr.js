@@ -96,18 +96,19 @@ function msg(t,bad){ const m=$('#hrBox [data-msg]'); if(m){ m.textContent=t; m.s
 
 /* Hadiah dokumen lengkap: hadiah barang / baucar, admin sahkan, sekali setiap staff */
 const PFL={ic:'No. IC',phone:'Telefon',dob:'Tarikh lahir',addr:'Alamat',shirt:'Saiz baju',ekName:'Nama waris',ekRel:'Hubungan waris',ekPhone:'Telefon waris',bank:'Bank & no. akaun',epfNo:'No. KWSP',socsoNo:'No. PERKESO',fhExp:'Sijil makanan',tyExp:'Tifoid'};
-const pfDone=e=>PF.filter(k=>pfVal(e,k)).length;
+const PFR=PF.filter(k=>k!=='epfNo'); // wajib untuk 'Lengkap' & hadiah (No. KWSP pilihan — staff belum mencarum)
+const pfDone=e=>PFR.filter(k=>pfVal(e,k)).length;
 function dgHTML(){
   const g=db.settings.dgGift||'', L=emps();
-  const st=e=>e.dg&&e.dg.given?'given':e.dg&&e.dg.ok?'ok':pfDone(e)===PF.length?'done':'no';
+  const st=e=>e.dg&&e.dg.given?'given':e.dg&&e.dg.ok?'ok':pfDone(e)===PFR.length?'done':'no';
   const grp={done:[],ok:[],given:[],no:[]}; L.forEach(e=>grp[st(e)].push(e));
   const row=(e,right,sub)=>`<div class="dg-r"><span><b>${E(e.name)}</b><small>${sub}</small></span>${right}</div>`;
   return `<div class="dg-box"><div class="dg-h"><b>🎁 Hadiah dokumen lengkap</b>${g?`<span class="tag ok">Aktif</span>`:'<span class="tag">Tidak aktif</span>'}</div>
     <div class="dg-set"><input data-dgg maxlength="60" placeholder="Hadiah, cth: Baucar makan RM 20" value="${E(g)}"><button type="button" class="btn sm pri" data-dgsave>Simpan</button></div>
-    ${g?`${grp.done.map(e=>row(e,`<button type="button" class="btn sm ok" data-dg="ok" data-id="${e.id}">✔ Sahkan</button>`,`${PF.length}/${PF.length} lengkap · semak maklumat dulu`)).join('')}
+    ${g?`${grp.done.map(e=>row(e,`<button type="button" class="btn sm ok" data-dg="ok" data-id="${e.id}">✔ Sahkan</button>`,`${PFR.length}/${PFR.length} lengkap · semak maklumat dulu`)).join('')}
     ${grp.ok.map(e=>row(e,`<button type="button" class="btn sm pri" data-dg="given" data-id="${e.id}">🎁 Sudah beri</button>`,`Layak · disahkan ${dmy(new Date(e.dg.ok).toISOString().slice(0,10))} · belum terima`)).join('')}
     ${grp.given.map(e=>row(e,`<span class="row" style="gap:6px;flex-wrap:nowrap"><span class="tag ok">Diterima</span><button type="button" class="btn sm" data-dg="undo" data-id="${e.id}" aria-label="Batal">↩</button></span>`,`Hadiah diberi ${dmy(new Date(e.dg.given).toISOString().slice(0,10))}`)).join('')}
-    ${grp.no.length?`<div class="dg-r" style="display:block"><b>Belum lengkap: ${grp.no.length} staff</b>${grp.no.sort((a,b)=>pfDone(b)-pfDone(a)).map(e=>`<div class="dg-m" data-emp="${e.id}"><span><b>${E(e.name)}</b> <span class="tag ${pfDone(e)>=PF.length-2?'warn':''}">${pfDone(e)}/${PF.length}</span></span><small>Belum: ${PF.filter(k=>!pfVal(e,k)).map(k=>PFL[k]).join(', ')}</small></div>`).join('')}</div>`:''}
+    ${grp.no.length?`<div class="dg-r" style="display:block"><b>Belum lengkap: ${grp.no.length} staff</b>${grp.no.sort((a,b)=>pfDone(b)-pfDone(a)).map(e=>`<div class="dg-m" data-emp="${e.id}"><span><b>${E(e.name)}</b> <span class="tag ${pfDone(e)>=PFR.length-2?'warn':''}">${pfDone(e)}/${PFR.length}</span></span><small>Belum: ${PFR.filter(k=>!pfVal(e,k)).map(k=>PFL[k]).join(', ')}</small></div>`).join('')}</div>`:''}
     <div class="muted" style="font-size:12px;margin-top:6px">Staff nampak hadiah ini dalam kad "Maklumat saya". Bila lengkap, semak maklumat mereka, tekan Sahkan, kemudian "Sudah beri" bila hadiah diserahkan.</div>`
     :'<div class="muted" style="font-size:12.5px;margin-top:6px">Tulis hadiah dan tekan Simpan untuk mulakan. Kosongkan untuk hentikan.</div>'}</div>`;
 }
@@ -458,7 +459,7 @@ window.addEventListener('alfaz:staff',ev=>{
   /* Maklumat saya */
   const SF=[['Peribadi',[['ic','No. K/P','text'],['dob','Tarikh lahir','date'],['phone','Telefon','tel'],['shirt','Saiz baju','sel'],['addr','Alamat','area']]],
     ['Waris kecemasan',[['ekName','Nama waris','text'],['ekRel','Hubungan','text','Bapa / ibu / suami / isteri'],['ekPhone','Telefon waris','tel']]],
-    ['Bank & caruman',[['bank','Nama bank & no. akaun','text','Contoh: Maybank 1122 3344 5566'],['epfNo','No. KWSP','text'],['socsoNo','No. PERKESO','text','Biasanya sama dengan No. K/P']]],
+    ['Bank & caruman',[['bank','Nama bank & no. akaun','text','Contoh: Maybank 1122 3344 5566'],['epfNo','No. KWSP (jika ada)','text'],['socsoNo','No. PERKESO','text','Biasanya sama dengan No. K/P']]],
     ['Dokumen KKM',[['fhExp','Sijil Pengendali Makanan (sah seumur hidup)','fh'],['tyExp','Suntikan anti-tifoid — tarikh tamat','date']]]];
   let MP=null, MD=[], open=false;
   const LBL=Object.fromEntries(SF.flatMap(g=>g[1]).map(x=>[x[0],x[1]]));
@@ -471,7 +472,7 @@ window.addEventListener('alfaz:staff',ev=>{
   dgRedraw=()=>drawP();
   const drawP=()=>{ let c=document.getElementById('sdProf'); if(!c){ const h=$('#pIn')&&$('#pIn').closest('.card'); if(!h) return; c=document.createElement('div'); c.className='card'; c.id='sdProf'; h.after(c); }
     if(c.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select')) return;
-    const p=MP||{}, all=SF.flatMap(g=>g[1]).map(x=>x[0]), miss=all.filter(k=>!pfVal(p,k)).length;
+    const p=MP||{}, all=SF.flatMap(g=>g[1]).map(x=>x[0]).filter(k=>k!=='epfNo'), miss=all.filter(k=>!pfVal(p,k)).length;
     c.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">👤 Maklumat saya ${miss?`<span class="tag warn">${miss} belum diisi</span>`:'<span class="tag ok">Lengkap</span>'}</h2>${dgStaff(p,all,miss)}
       ${open?`<form id="sdPf" class="form">${SF.map(([t,fl])=>`<div style="grid-column:1/-1"><h3 style="margin:10px 0 0;font-size:15px">${t}</h3></div>${fl.map(([k,l,ty,ph])=>`<div${ty==='area'?' style="grid-column:1/-1"':''}><label>${l}</label>${
         ty==='area'?`<textarea name="${k}" rows="2" maxlength="200">${E(p[k]||'')}</textarea>`:ty==='fh'?`<select name="${k}">${['','Ada','Belum ada'].map(x=>`<option value="${x}"${x===(p[k]&&p[k]!=='Belum ada'?'Ada':p[k]||'')?' selected':''}>${x||'— Pilih —'}</option>`).join('')}</select>`:ty==='sel'?`<select name="${k}">${['','XS','S','M','L','XL','2XL','3XL'].map(s=>`<option${s===(p[k]||'')?' selected':''}>${s}</option>`).join('')}</select>`
