@@ -3,6 +3,7 @@
    - Prestasi: db.adj[<tempoh akhir bulan>] = {..., pr:{b,l,t}, prn, pb}  (pb = bonus prestasi, masuk gaji)
    - Berhenti: e.end, e.endWhy, e.endNote, e.loanDue ('YYYY-MM#h' — baki pinjaman dipotong penuh), adj.lv/lvd (bayaran baki cuti)
    - Staff baru: e.onb = {item:true}; senarai semak: db.settings.onbList
+   - Baki cuti hujung tahun: adj.lv/lvd (tahunan) & adj.ls/lsd (MC) pada tempoh gaji akhir Disember; e.lvPay = {tahun:{al,sl,amt,at}}
    - Pengumuman: notice/{id} = {title, body, to:['all']|[empId], at}; noticeread/{id_emp} = {n, emp, name, at} */
 (function(){
 'use strict';
@@ -20,11 +21,14 @@ const emps=(d)=>(db.employees||[]).filter(e=>active(e,d||todayS())).sort((a,b)=>
 const adjOf=(e,m)=>db.adj[adjKey(e.id,m,fin(e))]||{};
 const setAdj=(e,m,o)=>{ const k=adjKey(e.id,m,fin(e)); db.adj[k]={...(db.adj[k]||{}),...o}; Object.keys(db.adj[k]).forEach(x=>{ if(db.adj[k][x]===undefined) delete db.adj[k][x]; }); };
 const paidFin=(e,m)=>!!db.paid[adjKey(e.id,m,fin(e))];
+const el0=el=>{ el.oninput=null; el.onchange=null; el.onclick=null; }; // elak pengendali dari paparan lain
 const refresh=()=>{ save(); if(typeof window.render==='function') window.render(); };
 let fs=null;
 
 const css=document.createElement('style');
 css.textContent=`
+.bc-g{display:grid;grid-template-columns:96px minmax(0,1fr) 72px;gap:8px;align-items:center;font-size:13.5px;padding:3px 0}.bc-g input{padding:6px 8px;text-align:right}
+.bc-pd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:14px}
 .x3-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .x3-top input,.x3-top select{width:auto}
 .x3-pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
@@ -315,8 +319,55 @@ function umumWire(el){
 
 /* ================= Daftar dalam tab HR ================= */
 let host=null, cur='';
-function draw(){ if(!host||!host.isConnected) return; const H={pres:[presHTML,presWire],mb:[mbHTML,mbWire],lap:[lapHTML,lapWire],umum:[umumHTML,umumWire]}[cur]; if(!H) return; host.innerHTML=H[0](); H[1](host); }
-window.HRX=[{k:'pres',n:'Prestasi'},{k:'mb',n:'Masuk & berhenti'},{k:'lap',n:'Laporan & EA'},{k:'umum',n:'Pengumuman'}].map(x=>({...x,render:el=>{ host=el; cur=x.k; draw(); }}));
+
+/* ---------- Bayar baki cuti hujung tahun (cuti tahunan + MC). Baki tidak dibayar hangus. ---------- */
+let bcY='', bcIn={};
+function bcCalc(e,y){
+  const a=lvCalc(e,y+'-12-31'), f=a.months/12, u=leaveUsed(e.id,y);
+  const slEnt=Math.floor((+e.sl||0)*f*2)/2;
+  return {al:a.ent,alU:a.used,alB:a.bal,sl:slEnt,slU:u.SL||0,slB:Math.max(0,slEnt-(u.SL||0)),rate:a.rate,months:a.months};
+}
+const n2=v=>Math.round(v*100)/100;
+function bcHTML(){
+  const y=bcY||(+todayS().slice(5,7)<=2?String(+todayS().slice(0,4)-1):todayS().slice(0,4)); bcY=y;
+  const L=emps(y+'-12-31'), ys=[...new Set([todayS().slice(0,4),String(+todayS().slice(0,4)-1)])];
+  let tot=0;
+  const rows=L.map(e=>{ const c=bcCalc(e,y), P=(e.lvPay||{})[y], k=adjKey(e.id,y+'-12',fin(e)), locked=!!db.paid[k];
+    const head=`<div class="x3-h" style="cursor:auto"><div class="x3-nm"><b>${E(e.name)}</b><span>${rm(c.rate)} sehari${c.months<12?` · ${c.months} bulan bekerja`:''}</span></div></div>`;
+    if(e.end) return `<div class="x3-row">${head}<div class="muted" style="font-size:13px">Proses berhenti kerja — baki cuti dikira di Masuk &amp; berhenti.</div></div>`;
+    if(P) return `<div class="x3-row">${head}<div class="bc-pd"><span>✔ Dibayar <b>${rm(P.amt)}</b> · ${P.al} hari tahunan + ${P.sl} hari MC</span>${locked?'<span class="muted" style="font-size:12px">slip sudah dibayar</span>':`<button type="button" class="btn sm" data-bcx="${e.id}">↩ Batal</button>`}</div></div>`;
+    const i=bcIn[e.id]||{}, da=i.a??c.alB, ds=i.s??c.slB, amt=n2((da+ds)*c.rate); tot+=amt;
+    return `<div class="x3-row" data-bce="${e.id}">${head}
+      <div class="bc-g"><span>Cuti tahunan</span><span class="muted" style="font-size:12.5px">${c.al} hak − ${c.alU} guna = <b>${c.alB}</b></span><input type="number" min="0" max="${c.alB}" step="0.5" data-bca value="${da}"></div>
+      <div class="bc-g"><span>Cuti sakit (MC)</span><span class="muted" style="font-size:12.5px">${c.sl} hak − ${c.slU} guna = <b>${c.slB}</b></span><input type="number" min="0" max="${c.slB}" step="0.5" data-bcs value="${ds}"></div>
+      <div class="bc-pd"><span>Bayar <b data-bct>${rm(amt)}</b>${c.alB+c.slB-da-ds>0?` <span class="muted" style="font-size:12px">· ${c.alB+c.slB-da-ds} hari hangus</span>`:''}</span>${locked?'<span class="muted" style="font-size:12px">Slip Dis sudah dibayar</span>':`<button type="button" class="btn sm pri" data-bcp="${e.id}" ${amt>0?'':'disabled'}>Bayar</button>`}</div></div>`; }).join('');
+  return `<div class="x3-top"><select data-bcy>${ys.map(v=>`<option ${v===y?'selected':''}>${v}</option>`).join('')}</select><button type="button" class="btn ok" data-bcall>Bayar semua</button></div>
+    <div class="note" style="margin-top:0">Pilih berapa hari dibayar untuk setiap staff. Baki yang tidak dibayar <b>hangus</b> (tidak dibawa ke tahun depan). Bayaran masuk slip gaji <b>Disember ${y}</b> (tempoh akhir bulan) dan tidak dikenakan KWSP.<br>Kadar sehari: gaji bulanan ÷ 26, atau jam sehari × kadar sejam. Hak dikira ikut bulan bekerja bagi staff yang mula tahun ini.</div>
+    <div class="hr-list">${rows||'<div class="empty">Tiada staff.</div>'}</div>`;
+}
+function bcPay(e){ const y=bcY, c=bcCalc(e,y), i=bcIn[e.id]||{};
+  const da=Math.min(c.alB,Math.max(0,+(i.a??c.alB)||0)), ds=Math.min(c.slB,Math.max(0,+(i.s??c.slB)||0));
+  if(db.paid[adjKey(e.id,y+'-12',fin(e))]||(e.lvPay||{})[y]||da+ds<=0) return false;
+  setAdj(e,y+'-12',{lv:n2(da*c.rate)||undefined,lvd:da||undefined,ls:n2(ds*c.rate)||undefined,lsd:ds||undefined});
+  e.lvPay={...(e.lvPay||{}),[y]:{al:da,sl:ds,amt:n2((da+ds)*c.rate),at:Date.now()}}; delete bcIn[e.id]; return true; }
+function bcWire(el){
+  el.oninput=ev=>{ const r=ev.target.closest('[data-bce]'); if(!r) return; const id=r.dataset.bce, e=emp(id), c=bcCalc(e,bcY);
+    const a=+r.querySelector('[data-bca]').value||0, s=+r.querySelector('[data-bcs]').value||0;
+    bcIn[id]={a:Math.min(c.alB,Math.max(0,a)),s:Math.min(c.slB,Math.max(0,s))};
+    r.querySelector('[data-bct]').textContent=rm(n2((bcIn[id].a+bcIn[id].s)*c.rate)); };
+  el.onchange=ev=>{ if(ev.target.matches('[data-bcy]')){ bcY=ev.target.value; bcIn={}; draw(); } else if(ev.target.closest('[data-bce]')) draw(); };
+  el.onclick=ev=>{ const t=ev.target;
+    const p=t.closest('[data-bcp]'); if(p){ const e=emp(p.dataset.bcp), c=bcCalc(e,bcY), i=bcIn[e.id]||{};
+      if(!confirm(`Bayar baki cuti ${e.name}: ${i.a??c.alB} hari tahunan + ${i.s??c.slB} hari MC? Baki lain hangus.`)) return;
+      if(bcPay(e)){ refresh(); draw(); } return; }
+    if(t.closest('[data-bcall]')){ const L=emps(bcY+'-12-31').filter(e=>!e.end&&!(e.lvPay||{})[bcY]); if(!L.length) return;
+      if(!confirm(`Bayar baki cuti untuk ${L.length} staff ikut hari yang dipilih? Baki lain hangus.`)) return;
+      let n=0; L.forEach(e=>{ if(bcPay(e)) n++; }); refresh(); draw(); alert(n+' staff dibayar. Semak slip gaji Disember.'); return; }
+    const x=t.closest('[data-bcx]'); if(x){ const e=emp(x.dataset.bcx); if(!confirm('Batalkan bayaran baki cuti '+e.name+'?')) return;
+      setAdj(e,bcY+'-12',{lv:undefined,lvd:undefined,ls:undefined,lsd:undefined}); const o={...(e.lvPay||{})}; delete o[bcY]; e.lvPay=o; refresh(); draw(); } };
+}
+function draw(){ if(!host||!host.isConnected) return; const H={pres:[presHTML,presWire],mb:[mbHTML,mbWire],bc:[bcHTML,bcWire],lap:[lapHTML,lapWire],umum:[umumHTML,umumWire]}[cur]; el0(host); if(!H) return; host.innerHTML=H[0](); H[1](host); }
+window.HRX=[{k:'pres',n:'Prestasi'},{k:'mb',n:'Masuk & berhenti'},{k:'bc',n:'Baki cuti'},{k:'lap',n:'Laporan & EA'},{k:'umum',n:'Pengumuman'}].map(x=>({...x,render:el=>{ host=el; cur=x.k; draw(); }}));
 
 window.addEventListener('alfaz:owner',()=>{
   fs=firebase.firestore();

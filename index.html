@@ -484,10 +484,10 @@ function earnings(empId,month,half){
   const A=(!half&&e.freq!=='monthly')?[getAdj(empId,month,1),getAdj(empId,month,2)]:[getAdj(empId,month,half)];
   const a=A[A.length-1], sumA=k=>A.reduce((t,x)=>t+(+x[k]||0),0);
   const allow=r2((+e.allow||0)*part), bonus=sumA('bonus'), ded=sumA('ded'), pcb=sumA('pcb');
-  const pb=r2(sumA('pb')), lvPay=r2(sumA('lv')), lvDays=sumA('lvd'); // bonus prestasi; bayaran baki cuti (staff berhenti, tiada KWSP)
+  const pb=r2(sumA('pb')), lvPay=r2(sumA('lv')), lvDays=sumA('lvd'), lsPay=r2(sumA('ls')), lsDays=sumA('lsd'); // ls = bayaran baki cuti sakit (MC) // bonus prestasi; bayaran baki cuti (staff berhenti, tiada KWSP)
   const attI=+half===1?null:attEval(e,month), att=attI?attI.amt:0;
-  const gross=basic-unpaidDed+normalPay+otPay+leavePay+allow+bonus+att+pb+lvPay;
-  return {att,attI,pb,lvPay,lvDays,noEpf:lvPay,e,monthly,basic,unpaidDed,hr:r2(hourlyRate(e)),days:ts.length,hN,hOT,otUnpaid,normalPay:r2(normalPay),otPay:r2(otPay),paidLeaveDays,unpaidDays,leavePay:r2(leavePay),
+  const gross=basic-unpaidDed+normalPay+otPay+leavePay+allow+bonus+att+pb+lvPay+lsPay;
+  return {att,attI,pb,lvPay,lvDays,lsPay,lsDays,noEpf:r2(lvPay+lsPay),e,monthly,basic,unpaidDed,hr:r2(hourlyRate(e)),days:ts.length,hN,hOT,otUnpaid,normalPay:r2(normalPay),otPay:r2(otPay),paidLeaveDays,unpaidDays,leavePay:r2(leavePay),
     allow,bonus,ded,pcb,note:a.note||'',gross:r2(gross)};
 }
 /* Pendahuluan / pinjaman (e.loans): potongan ikut tempoh gaji */
@@ -843,7 +843,7 @@ function paidCell(p){
 }
 function payRows(P){
   return P.map(p=>`<tr><td><b>${esc(p.e.name)}</b><div class="muted" style="font-size:12px">${p.monthly?'Bulanan':'Per jam'}</div>${p.unpaidDays?`<div class="muted" style="font-size:12px">${p.unpaidDays} hari tanpa gaji</div>`:''}${p.otUnpaid>0.001?`<div style="font-size:12px;color:var(--warn)">&#9888; ${hrs(p.otUnpaid)} jam OT melebihi had</div>`:''}${p.attI?`<div style="font-size:12px;color:${p.attI.ok?'var(--ok)':'var(--muted)'};white-space:normal">${p.attI.ok?'&#11088; Kehadiran penuh +'+rm(p.attI.amt):'&#10007; Tiada elaun kehadiran'+(p.attI.why.length?': '+esc(p.attI.why.join(', ')):'')}${p.attI.ov?' (laras)':''}</div>`:''}</td>
-    <td>${p.half==1?'1–15':p.half==2?'16–'+lastDay(p.month):'1–'+lastDay(p.month)}</td><td class="n">${hrs(p.hN)}</td><td class="n">${hrs(p.hOT)}</td><td class="n">${rm(p.basic-p.unpaidDed+p.normalPay)}</td><td class="n">${rm(p.otPay)}</td><td class="n">${rm(p.leavePay)}</td><td class="n">${rm(p.allow+p.bonus+p.att+p.pb+p.lvPay)}</td><td class="n">${rm(p.gross)}</td><td class="n">${rm(p.totalDed)}</td><td class="n"><b>${rm(p.net)}</b></td>
+    <td>${p.half==1?'1–15':p.half==2?'16–'+lastDay(p.month):'1–'+lastDay(p.month)}</td><td class="n">${hrs(p.hN)}</td><td class="n">${hrs(p.hOT)}</td><td class="n">${rm(p.basic-p.unpaidDed+p.normalPay)}</td><td class="n">${rm(p.otPay)}</td><td class="n">${rm(p.leavePay)}</td><td class="n">${rm(p.allow+p.bonus+p.att+p.pb+p.lvPay+p.lsPay)}</td><td class="n">${rm(p.gross)}</td><td class="n">${rm(p.totalDed)}</td><td class="n"><b>${rm(p.net)}</b></td>
     <td>${paidCell(p)}</td><td><button class="btn sm" onclick="adjust('${p.e.id}',${p.half})">Laras</button> <button class="btn sm pri" onclick="slip('${p.e.id}',${p.half})">Slip</button></td></tr>`).join('');
 }
 // Pekerja aktif bagi tempoh: staff yang sudah berhenti (e.end) tidak muncul selepas tarikh akhir
@@ -954,7 +954,7 @@ function slip(empId,half){
   info.push(['Bank',esc(maskBank(e.bank))],[p.monthly?'Gaji pokok':'Kadar sejam',p.monthly?rm(e.basic)+' / bulan':rm(p.hr)]);
   const earn=`${line(p.half?'Gaji pokok (separuh bulan)':'Gaji pokok',p.basic)}${p.unpaidDed?`<tr><td>Cuti tanpa gaji<small>${p.unpaidDays} hari</small></td><td class="n">-${n2(p.unpaidDed)}</td></tr>`:''}
       ${p.normalPay?normDetail(p):''}${p.otPay?otDetail(empId,m,p.half):''}
-      ${line('Cuti berbayar',p.leavePay,p.paidLeaveDays+' hari')}${line(p.half?'Elaun (separuh bulan)':'Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}${line('Elaun kehadiran penuh',p.att)}${line('Bonus prestasi',p.pb)}${line('Bayaran baki cuti tahunan',p.lvPay,p.lvDays?p.lvDays+' hari':'')}
+      ${line('Cuti berbayar',p.leavePay,p.paidLeaveDays+' hari')}${line(p.half?'Elaun (separuh bulan)':'Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}${line('Elaun kehadiran penuh',p.att)}${line('Bonus prestasi',p.pb)}${line('Bayaran baki cuti tahunan',p.lvPay,p.lvDays?p.lvDays+' hari':'')}${line('Bayaran baki cuti sakit (MC)',p.lsPay,p.lsDays?p.lsDays+' hari':'')}
       ${p.otUnpaid>0.001?`<tr><td colspan="2" class="os-warn">&#9888; ${hrs(p.otUnpaid)} jam OT melebihi had, tidak dibayar</td></tr>`:''}
       ${hasDed?'':'<tr><td>Potongan<small>Tiada potongan bagi tempoh ini</small></td><td class="n">–</td></tr>'}
       <tr class="t"><td>JUMLAH PENDAPATAN</td><td class="n">${n2(p.gross)}</td></tr>`.replace(/<td class="n">RM /g,'<td class="n">');
@@ -986,7 +986,7 @@ function slip(empId,half){
 function exportCSV(){
   const m=$('#payMonth').value;
   const head=['Nama','No IC','Bank','Kekerapan','Tempoh','Jenis','Gaji pokok','Potongan cuti tanpa gaji','Jam biasa','Jam OT','Gaji jam / hari rehat & cuti umum','OT','Cuti berbayar','Elaun','Bonus','Elaun kehadiran','Bonus prestasi','Bayaran baki cuti','Kasar','KWSP pekerja','PERKESO pekerja','SIP pekerja','PCB','Potongan lain','Bersih','KWSP majikan','PERKESO majikan','SIP majikan','Status','Tarikh dibayar'];
-  const rows=curPay().map(p=>{const e=p.e;return [e.name,e.ic,e.bank,p.half?'15 hari':'Sebulan',periodLabel(m,p.half),p.monthly?'Bulanan':'Per jam',p.basic,p.unpaidDed,hrs(p.hN),hrs(p.hOT),p.normalPay,p.otPay,p.leavePay,p.allow,p.bonus,p.att,p.pb,p.lvPay,p.gross,p.epfE,p.socE,p.eisE,p.pcb,p.ded,p.net,p.epfR,p.socR,p.eisR,p.paid?'Dibayar':'Belum',p.paid?ddmm(p.paid.date):''];});
+  const rows=curPay().map(p=>{const e=p.e;return [e.name,e.ic,e.bank,p.half?'15 hari':'Sebulan',periodLabel(m,p.half),p.monthly?'Bulanan':'Per jam',p.basic,p.unpaidDed,hrs(p.hN),hrs(p.hOT),p.normalPay,p.otPay,p.leavePay,p.allow,p.bonus,p.att,p.pb,r2(p.lvPay+p.lsPay),p.gross,p.epfE,p.socE,p.eisE,p.pcb,p.ded,p.net,p.epfR,p.socR,p.eisR,p.paid?'Dibayar':'Belum',p.paid?ddmm(p.paid.date):''];});
   const csv=[head,...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
   download(`gaji-${m}.csv`,'﻿'+csv,'text/csv');
 }
