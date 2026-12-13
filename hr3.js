@@ -336,16 +336,16 @@ function bcHTML(){
     const head=`<div class="x3-h" style="cursor:auto"><div class="x3-nm"><b>${E(e.name)}</b><span>${rm(c.rate)} sehari${c.months<12?` · ${c.months} bulan bekerja`:''}</span></div></div>`;
     if(e.end) return `<div class="x3-row">${head}<div class="muted" style="font-size:13px">Proses berhenti kerja — baki cuti dikira di Masuk &amp; berhenti.</div></div>`;
     if(P) return `<div class="x3-row">${head}<div class="bc-pd"><span>✔ Dibayar <b>${rm(P.amt)}</b> · ${P.al} hari cuti tahunan</span>${locked?'<span class="muted" style="font-size:12px">slip sudah dibayar</span>':`<button type="button" class="btn sm" data-bcx="${e.id}">↩ Batal</button>`}</div></div>`;
-    const i=bcIn[e.id]||{}, da=i.a??c.alB, ds=0, amt=n2(da*c.rate); tot+=amt;
+    const i=bcIn[e.id]||{}, da=i.a??0, ds=0, amt=n2(da*c.rate); tot+=amt;
     return `<div class="x3-row" data-bce="${e.id}">${head}
       <div class="bc-g"><span>Cuti tahunan</span><span class="muted" style="font-size:12.5px">${c.al} hak − ${c.alU} guna = <b>${c.alB}</b></span><input type="number" min="0" max="${c.alB}" step="0.5" data-bca value="${da}"></div>
       <div class="bc-pd"><span>Bayar <b data-bct>${rm(amt)}</b>${c.alB-da>0?` <span class="muted" style="font-size:12px">· ${c.alB-da} hari hangus</span>`:''}</span>${locked?'<span class="muted" style="font-size:12px">Slip Dis sudah dibayar</span>':`<button type="button" class="btn sm pri" data-bcp="${e.id}" ${amt>0?'':'disabled'}>Bayar</button>`}</div></div>`; }).join('');
   return `<div class="x3-top"><select data-bcy>${ys.map(v=>`<option ${v===y?'selected':''}>${v}</option>`).join('')}</select><button type="button" class="btn ok" data-bcall>Bayar semua</button></div>
-    <div class="note" style="margin-top:0">Bayaran baki <b>cuti tahunan</b> sahaja (cuti sakit tidak dibayar). Pilih berapa hari dibayar untuk setiap staff. Baki yang tidak dibayar <b>hangus</b> (tidak dibawa ke tahun depan). Bayaran masuk slip gaji <b>Disember ${y}</b> (tempoh akhir bulan) dan tidak dikenakan KWSP.<br>Kadar sehari: gaji bulanan ÷ 26, atau jam sehari × kadar sejam. Hak dikira ikut bulan bekerja bagi staff yang mula tahun ini.</div>
+    <div class="note" style="margin-top:0">Bayaran baki <b>cuti tahunan</b> sahaja (cuti sakit tidak dibayar). Isi berapa hari dibayar untuk setiap staff (mula dengan 0). Baki yang tidak dibayar <b>hangus</b> (tidak dibawa ke tahun depan). Bayaran masuk slip gaji <b>Disember ${y}</b> (tempoh akhir bulan) dan tidak dikenakan KWSP.<br>Kadar sehari: gaji bulanan ÷ 26, atau jam sehari × kadar sejam. Hak dikira ikut bulan bekerja bagi staff yang mula tahun ini.</div>
     <div class="hr-list">${rows||'<div class="empty">Tiada staff.</div>'}</div>`;
 }
 function bcPay(e){ const y=bcY, c=bcCalc(e,y), i=bcIn[e.id]||{};
-  const da=Math.min(c.alB,Math.max(0,+(i.a??c.alB)||0)), ds=0;
+  const da=Math.min(c.alB,Math.max(0,+(i.a??0)||0)), ds=0;
   if(db.paid[adjKey(e.id,y+'-12',fin(e))]||(e.lvPay||{})[y]||da+ds<=0) return false;
   setAdj(e,y+'-12',{lv:n2(da*c.rate)||undefined,lvd:da||undefined,ls:n2(ds*c.rate)||undefined,lsd:ds||undefined});
   e.lvPay={...(e.lvPay||{}),[y]:{al:da,sl:ds,amt:n2((da+ds)*c.rate),at:Date.now()}}; delete bcIn[e.id]; return true; }
@@ -357,7 +357,7 @@ function bcWire(el){
   el.onchange=ev=>{ if(ev.target.matches('[data-bcy]')){ bcY=ev.target.value; bcIn={}; draw(); } else if(ev.target.closest('[data-bce]')) draw(); };
   el.onclick=ev=>{ const t=ev.target;
     const p=t.closest('[data-bcp]'); if(p){ const e=emp(p.dataset.bcp), c=bcCalc(e,bcY), i=bcIn[e.id]||{};
-      if(!confirm(`Bayar baki cuti tahunan ${e.name}: ${i.a??c.alB} hari? Baki lain hangus.`)) return;
+      if(!confirm(`Bayar baki cuti tahunan ${e.name}: ${i.a??0} hari? Baki lain hangus.`)) return;
       if(bcPay(e)){ refresh(); draw(); } return; }
     if(t.closest('[data-bcall]')){ const L=emps(bcY+'-12-31').filter(e=>!e.end&&!(e.lvPay||{})[bcY]); if(!L.length) return;
       if(!confirm(`Bayar baki cuti untuk ${L.length} staff ikut hari yang dipilih? Baki lain hangus.`)) return;
