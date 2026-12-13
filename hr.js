@@ -37,6 +37,7 @@ css.textContent=`
 .dg-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .dg-set{display:flex;gap:6px}.dg-set input{flex:1;min-width:0}
 .dg-r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid color-mix(in srgb,#f59e0b 30%,transparent);font-size:14px}
+.dg-m{padding:7px 0 0;cursor:pointer}.dg-m small{display:block;color:var(--muted);font-size:12px}
 .dg-r small{display:block;color:var(--muted);font-size:12px}
 .dg-st{border-radius:12px;padding:10px 12px;margin:6px 0 10px;font-size:13.5px;border:1px solid #fcd34d;background:color-mix(in srgb,#f59e0b 12%,transparent)}
 .dg-st.ok{border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:var(--ok-soft)}
@@ -94,6 +95,7 @@ function render(){
 function msg(t,bad){ const m=$('#hrBox [data-msg]'); if(m){ m.textContent=t; m.style.color=bad?'var(--bad)':'var(--ok)'; clearTimeout(msg.t); msg.t=setTimeout(()=>{ if(m.isConnected) m.textContent=''; },4000);} }
 
 /* Hadiah dokumen lengkap: hadiah barang / baucar, admin sahkan, sekali setiap staff */
+const PFL={ic:'No. IC',phone:'Telefon',dob:'Tarikh lahir',addr:'Alamat',shirt:'Saiz baju',ekName:'Nama waris',ekRel:'Hubungan waris',ekPhone:'Telefon waris',bank:'Bank & no. akaun',epfNo:'No. KWSP',socsoNo:'No. PERKESO',fhExp:'Sijil makanan',tyExp:'Tifoid'};
 const pfDone=e=>PF.filter(k=>pfVal(e,k)).length;
 function dgHTML(){
   const g=db.settings.dgGift||'', L=emps();
@@ -105,7 +107,7 @@ function dgHTML(){
     ${g?`${grp.done.map(e=>row(e,`<button type="button" class="btn sm ok" data-dg="ok" data-id="${e.id}">✔ Sahkan</button>`,`${PF.length}/${PF.length} lengkap · semak maklumat dulu`)).join('')}
     ${grp.ok.map(e=>row(e,`<button type="button" class="btn sm pri" data-dg="given" data-id="${e.id}">🎁 Sudah beri</button>`,`Layak · disahkan ${dmy(new Date(e.dg.ok).toISOString().slice(0,10))} · belum terima`)).join('')}
     ${grp.given.map(e=>row(e,`<span class="row" style="gap:6px;flex-wrap:nowrap"><span class="tag ok">Diterima</span><button type="button" class="btn sm" data-dg="undo" data-id="${e.id}" aria-label="Batal">↩</button></span>`,`Hadiah diberi ${dmy(new Date(e.dg.given).toISOString().slice(0,10))}`)).join('')}
-    ${grp.no.length?`<div class="dg-r"><span><b>Belum lengkap: ${grp.no.length} staff</b><small>${grp.no.map(e=>E(e.name.split(' ')[0])+' '+pfDone(e)+'/'+PF.length).join(' · ')}</small></span></div>`:''}
+    ${grp.no.length?`<div class="dg-r" style="display:block"><b>Belum lengkap: ${grp.no.length} staff</b>${grp.no.sort((a,b)=>pfDone(b)-pfDone(a)).map(e=>`<div class="dg-m" data-emp="${e.id}"><span><b>${E(e.name)}</b> <span class="tag ${pfDone(e)>=PF.length-2?'warn':''}">${pfDone(e)}/${PF.length}</span></span><small>Belum: ${PF.filter(k=>!pfVal(e,k)).map(k=>PFL[k]).join(', ')}</small></div>`).join('')}</div>`:''}
     <div class="muted" style="font-size:12px;margin-top:6px">Staff nampak hadiah ini dalam kad "Maklumat saya". Bila lengkap, semak maklumat mereka, tekan Sahkan, kemudian "Sudah beri" bila hadiah diserahkan.</div>`
     :'<div class="muted" style="font-size:12.5px;margin-top:6px">Tulis hadiah dan tekan Simpan untuk mulakan. Kosongkan untuk hentikan.</div>'}</div>`;
 }
