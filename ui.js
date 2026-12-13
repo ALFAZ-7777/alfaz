@@ -279,6 +279,7 @@ document.addEventListener('click',e=>{
     if(al) B.push(['Lulus sebagai tanpa gaji','',()=>approveUnpaid(l.id)]);
     B.push(['Tolak','bad',()=>setLeave(l.id,'R')]);
   }
+  B.push(['Edit cuti','',()=>editLeave(l.id)]);
   B.push(['Padam permohonan','',()=>delLeave(l.id)]);
   actionSheet(emp(l.emp)?.name||'?',`${LTYPE[l.type]||''} · ${dmy(l.from)}${l.to!==l.from?'–'+dmy(l.to):''} · ${l.days} hari${l.reason?' · '+esc(l.reason):''}`,B);
 });
