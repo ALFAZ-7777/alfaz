@@ -1,5 +1,5 @@
 /* Alfaz Sistem — SOP kedai.
-   sop/{id}     = {title, icon, body, ord, at}  body: satu baris satu langkah; baris bermula "#" = sub-tajuk
+   sop/{id}     = {title, icon, body, ord, at, on}  on: true = staff nampak (SOP baru / draf bermula off)  body: satu baris satu langkah; baris bermula "#" = sub-tajuk
    sopread/{id_emp} = {s, emp, name, at, v}     v = 'at' SOP semasa staff tekan Faham (SOP diubah → perlu Faham semula)
    Admin: HR → SOP (tambah, edit, susun, siapa sudah faham, PDF). Staff: kad "SOP kedai". */
 (function(){
@@ -138,16 +138,16 @@ function admHTML(){
       <label style="margin-top:8px">Langkah <span class="muted" style="font-weight:400">— satu baris satu langkah. Baris bermula dengan # menjadi sub-tajuk.</span></label>
       <textarea data-sb rows="16" maxlength="8000" style="font:13px/1.5 ui-monospace,Menlo,monospace">${E(s.body||'')}</textarea>
       <div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn pri" data-ssave>💾 Simpan</button><button type="button" class="btn" data-sx>Batal</button>${s.id?'<span style="flex:1"></span><button type="button" class="btn bad" data-sdel>🗑 Padam</button>':''}</div>
-      ${s.id?'<div class="note">Selepas disimpan, semua staff perlu tekan "Faham" semula untuk SOP ini.</div>':''}</div>`; }
+      ${s.id?'<div class="note">Selepas disimpan, semua staff perlu tekan "Faham" semula untuk SOP ini.</div>':'<div class="note">SOP baru bermula Off. Tekan On dalam senarai bila sedia untuk staff.</div>'}</div>`; }
   return `<div class="x3-top"><button type="button" class="btn pri" data-snew>+ SOP baru</button>${L.length?'<button type="button" class="btn" data-spdfall>🖨 Semua SOP (PDF)</button>':''}<span data-smsg class="muted" style="font-size:13px">${E(msg)}</span></div>
     ${L.length?`<div class="hr-list">${L.map((s,i)=>{ const ok=readers(s), n=A.filter(e=>ok.has(e.id)).length;
-      return `<div class="sp-it"><div class="sp-h" data-so="${s.id}"><span class="sp-ic">${E(s.icon||'📘')}</span><div style="flex:1;min-width:0"><b>${E(s.title)}</b><div class="muted" style="font-size:12.5px">${steps(s.body)} langkah · dikemas kini ${dd(s.at)}</div></div>
-        <span class="tag ${A.length&&n===A.length?'ok':'warn'}">Faham ${n}/${A.length}</span></div>
+      return `<div class="sp-it"><div class="sp-h" data-so="${s.id}"><span class="sp-ic">${E(s.icon||'📘')}</span><div style="flex:1;min-width:0"><b>${E(s.title)}</b><div class="muted" style="font-size:12.5px">${s.on!==false?'Staff nampak':'<b style="color:var(--warn)">Tersembunyi dari staff</b>'} · ${steps(s.body)} langkah · ${dd(s.at)}</div></div>
+        <div class="sp-r"><button type="button" class="sp-sw ${s.on!==false?'on':''}" data-son="${s.id}" aria-label="Staff nampak"><i></i><span>${s.on!==false?'On':'Off'}</span></button>${s.on!==false?`<span class="tag ${A.length&&n===A.length?'ok':'warn'}">Faham ${n}/${A.length}</span>`:''}</div></div>
         ${open===s.id?`<div class="sp-x"><div class="sp-who">${A.map(e=>`<span class="tag ${ok.has(e.id)?'ok':''}">${ok.has(e.id)?'✔ ':''}${E(e.name)}</span>`).join(' ')||'<span class="muted">Tiada staff ada akaun app.</span>'}</div>
           <div class="sp-body">${bodyHTML(s.body)}</div>
           <div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn sm" data-se="${s.id}">✏ Edit</button><button type="button" class="btn sm" data-spdf="${s.id}">🖨 PDF</button>
             <button type="button" class="btn sm" data-sup="${s.id}" ${i?'':'disabled'}>▲</button><button type="button" class="btn sm" data-sdn="${s.id}" ${i<L.length-1?'':'disabled'}>▼</button></div></div>`:''}</div>`; }).join('')}</div>`
-      :`<div class="empty">Belum ada SOP.<div style="margin-top:10px"><button type="button" class="btn ok" data-sdraf>📘 Guna draf 5 SOP ALFAZ</button></div><div class="muted" style="font-size:13px;margin-top:6px">Buka kedai · Tutup kedai &amp; closing · Kebersihan &amp; keselamatan makanan · Layanan pelanggan · Disiplin staff. Boleh diubah selepas itu.</div></div>`}`;
+      :`<div class="empty">Belum ada SOP.<div style="margin-top:10px"><button type="button" class="btn ok" data-sdraf>📘 Guna draf 5 SOP ALFAZ</button></div><div class="muted" style="font-size:13px;margin-top:6px">Buka kedai · Tutup kedai &amp; closing · Kebersihan &amp; keselamatan makanan · Layanan pelanggan · Disiplin staff. Semua bermula <b>Off</b> (staff belum nampak) — semak &amp; ubah dulu, kemudian tekan On.</div></div>`}`;
 }
 async function pdfOut(L,name){
   if(!window.pdfFromHTML){ alert('Alat PDF tiada.'); return; }
@@ -161,10 +161,10 @@ function wire(el){
     if(g('[data-snew]')){ edit={icon:'📘',title:'',body:''}; draw(); return; }
     if(g('[data-sx]')){ edit=null; draw(); return; }
     if(g('[data-sdraf]')){ const b=g('[data-sdraf]'); b.disabled=true; const bt=fs.batch(), now=Date.now();
-      DRAF.forEach((s,i)=>bt.set(fs.collection('sop').doc(),{...s,ord:i,at:now})); try{ await bt.commit(); }catch(e){ alert('Gagal: '+e.message); b.disabled=false; } return; }
+      DRAF.forEach((s,i)=>bt.set(fs.collection('sop').doc(),{...s,ord:i,at:now,on:false})); try{ await bt.commit(); }catch(e){ alert('Gagal: '+e.message); b.disabled=false; } return; }
     if(g('[data-ssave]')){ const title=el.querySelector('[data-st]').value.trim(), body=el.querySelector('[data-sb]').value.replace(/\r/g,'').trim(), icon=el.querySelector('[data-si]').value;
       if(!title||!body){ alert('Isi tajuk dan langkah.'); return; }
-      const o={title,body,icon,at:Date.now(),ord:edit.id?(edit.ord??99):SOP.length};
+      const o={title,body,icon,at:Date.now(),ord:edit.id?(edit.ord??99):SOP.length,on:edit.id?edit.on!==false:false};
       try{ if(edit.id) await fs.doc('sop/'+edit.id).set(o); else await fs.collection('sop').add(o); edit=null; msg='✔ SOP disimpan. Staff akan nampak dalam app.'; draw(); }catch(e){ alert('Gagal simpan: '+e.message); } return; }
     if(g('[data-sdel]')){ if(!confirm('Padam SOP "'+edit.title+'"?')) return; const id=edit.id;
       try{ const bt=fs.batch(); bt.delete(fs.doc('sop/'+id)); RD.filter(r=>r.s===id).forEach(r=>bt.delete(fs.doc('sopread/'+r.id))); await bt.commit(); edit=null; draw(); }catch(e){ alert('Gagal: '+e.message); } return; }
@@ -173,6 +173,8 @@ function wire(el){
     if(g('[data-spdfall]')){ pdfOut(sorted(),'SOP-Kedai'); return; }
     const mv=g('[data-sup]')||g('[data-sdn]'); if(mv){ const L=sorted(), i=L.findIndex(s=>s.id===(mv.dataset.sup||mv.dataset.sdn)), j=mv.dataset.sup?i-1:i+1; if(j<0||j>=L.length) return;
       [L[i],L[j]]=[L[j],L[i]]; const bt=fs.batch(); L.forEach((s,k)=>{ if(s.ord!==k) bt.update(fs.doc('sop/'+s.id),{ord:k}); }); try{ await bt.commit(); }catch(e){ alert('Gagal: '+e.message); } return; }
+    const sw=g('[data-son]'); if(sw){ const s=SOP.find(x=>x.id===sw.dataset.son); const on=s.on===false; sw.disabled=true;
+      try{ await fs.doc('sop/'+s.id).update({on}); msg=on?'✔ "'+s.title+'" kini dipaparkan kepada staff.':'"'+s.title+'" disembunyikan dari staff.'; }catch(e){ alert('Gagal: '+e.message); sw.disabled=false; } return; }
     const o=g('[data-so]'); if(o){ open=open===o.dataset.so?'':o.dataset.so; draw(); } };
 }
 function draw(){ if(!host||!host.isConnected) return; if(edit&&host.contains(document.activeElement)&&document.activeElement.matches('input,textarea')) return; host.innerHTML=admHTML(); wire(host); }
@@ -185,6 +187,11 @@ css.textContent=`.sp-it{border-top:1px solid var(--line)}.sp-it:first-child{bord
 .sp-body{border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:14px}
 .sp-sec{font-weight:700;color:var(--pri);margin:10px 0 2px;font-size:14.5px}
 .sp-ol{margin:2px 0;padding-left:24px}.sp-ol li{margin:5px 0}
+.sp-sw{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:3px 9px 3px 3px;font:700 12px/1 inherit;color:var(--muted);cursor:pointer;flex:none}
+.sp-sw i{width:30px;height:18px;border-radius:99px;background:color-mix(in srgb,var(--muted) 45%,transparent);position:relative;transition:.15s}
+.sp-sw i::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.15s}
+.sp-sw.on{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}.sp-sw.on i{background:var(--ok)}.sp-sw.on i::after{left:14px}
+.sp-r{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
 .sp-f{display:flex;gap:8px}.sp-f select{width:auto}
 #sdSop .sp-h{padding:9px 0}#sdSop .sp-it .sp-body{border:0;padding:0 2px}`;
 document.head.appendChild(css);
@@ -196,7 +203,7 @@ window.HRX.push({k:'sop',n:'SOP',render:el=>{ host=el; edit=null; draw(); }});
 let ready=false;
 window.addEventListener('alfaz:owner',()=>{
   if(ready) return; ready=true; fs=firebase.firestore();
-  fs.collection('sop').onSnapshot(q=>{ SOP=q.docs.map(d=>({id:d.id,...d.data()})); if(!edit) draw(); },()=>{});
+  fs.collection('sop').onSnapshot(q=>{ SOP=q.docs.map(d=>({id:d.id,...d.data()})); SOP.filter(s=>s.on===undefined).forEach(s=>fs.doc('sop/'+s.id).update({on:true}).catch(()=>{})); if(!edit) draw(); },()=>{});
   fs.collection('sopread').onSnapshot(q=>{ RD=q.docs.map(d=>({id:d.id,...d.data()})); if(!edit) draw(); },()=>{});
 });
 
@@ -218,7 +225,7 @@ window.addEventListener('alfaz:staff',ev=>{
         try{ await f.doc('sopread/'+s.id+'_'+me.empId).set({s:s.id,emp:me.empId,name:me.name||'',at:Date.now(),v:s.at||0}); R.set(s.id,s.at||0); op=''; draw(); }
         catch(err){ b.disabled=false; alert('Gagal: '+(err.code==='permission-denied'?'tiada kebenaran':err.message)); } return; }
       const h=e.target.closest('[data-o]'); if(h){ op=op===h.dataset.o?'':h.dataset.o; draw(); if(op) h.scrollIntoView({block:'nearest'}); } }; };
-  f.collection('sop').onSnapshot(q=>{ L=q.docs.map(d=>({id:d.id,...d.data()})); draw(); },()=>{});
+  f.collection('sop').where('on','==',true).onSnapshot(q=>{ L=q.docs.map(d=>({id:d.id,...d.data()})); draw(); },()=>{});
   f.collection('sopread').where('emp','==',me.empId).onSnapshot(q=>{ R=new Map(q.docs.map(d=>[d.data().s,d.data().v||0])); draw(); },()=>{});
 });
 })();

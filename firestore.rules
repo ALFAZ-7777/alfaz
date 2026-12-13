@@ -151,7 +151,7 @@ service cloud.firestore {
     // SOP kedai: admin urus, staff baca & tanda faham sendiri.
     match /sop/{id} {
       allow read, write: if isOwner();
-      allow read: if isStaff();
+      allow read: if isStaff() && resource.data.on == true;
     }
     match /sopread/{id} {
       allow read, delete: if isOwner();
