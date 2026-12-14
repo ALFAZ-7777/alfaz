@@ -287,7 +287,7 @@ function mgrView(card){
     const bad=R.filter(r=>ed(r)<-TOL&&!r.ok).length;
     box.innerHTML=`<div class="kt-hd"><h3>📋 Rekod closing cashier</h3></div>
       <div class="muted" style="font-size:13px;margin-bottom:8px">14 hari terakhir · paparan sahaja${bad?` · <b style="color:var(--bad)">${bad} kurang belum disemak</b>`:''}</div>
-      ${err?`<div class="err">${E(err)}</div>`:R.length?`<div class="kt-list">${R.map(r=>`<div class="kt-day" data-md="${r.date}"><b>${dlab(r.date)} · ${RM(r.total)}</b><span class="kt-tag ${r.ok&&Math.abs(ed(r))>TOL?'ok':diffCls(ed(r))}">${diffTxt(ed(r))}</span>
+      ${err?`<div class="err">${E(err)}</div>`:R.length?`<div class="kt-list">${R.map(r=>`<div class="kt-day" data-md="${r.date}"><b>${dlab(r.date)} · ${RM(r.total)}</b><span class="kt-tag ${diffCls(ed(r))}">${diffTxt(ed(r))}</span>
         <span class="m">${E(r.by)} · ${fmtT(r.at)} · dikira ${RM(r.counted)}</span><span></span>${open===r.date?mgrDet(r,pic.get(r.date)):''}</div>`).join('')}</div>`:'<div class="kt-empty">Belum ada rekod.</div>'}`;
   };
   box.onclick=async ev=>{
@@ -381,8 +381,8 @@ function renderA(){
     ${fltHTML()}
     ${ms.length?`<div class="kt-bar">${ms.map(([k,v],i)=>`<i style="width:${v/mt*100}%;background:${COL[i%COL.length]}"></i>`).join('')}</div>
       <div class="kt-leg">${ms.map(([k,v],i)=>`<span><i style="background:${COL[i%COL.length]}"></i>${E(k)} ${Math.round(v/mt*100)}% · ${RM(v)}</span>`).join('')}</div>`:''}
-    ${R.length?`<div class="kt-list">${R.map(r=>`<div class="kt-day" data-kd="${r.date}"><b>${dlab(r.date)} · ${RM(r.total)}</b><span class="kt-tag ${r.ok&&Math.abs(ed(r))>TOL?'ok':diffCls(ed(r))}">${diffTxt(ed(r))}${r.adj?' ✎':''}</span>
-        <span class="m">${pending(r)?'<span style="color:var(--warn)">● Belum isi QR / kad / ShopeeFood</span> · ':''}${E(r.by)} · ${fmtT(r.at)}${r.reason?` · “${E(r.reason)}”`:''}${r.img?' · 📷':''}</span>${exp===r.date?detHTML(r):''}</div>`).join('')}</div>`
+    ${R.length?`<div class="kt-list">${R.map(r=>`<div class="kt-day" data-kd="${r.date}"><b>${dlab(r.date)} · ${RM(r.total)}</b><span class="kt-tag ${diffCls(ed(r))}">${diffTxt(ed(r))}${r.adj?' ✎':''}</span>
+        <span class="m">${pending(r)?'<span style="color:var(--warn)">● Belum isi QR / kad / ShopeeFood</span> · ':''}${E(r.by)} · ${fmtT(r.at)}${r.reason?` · “${E(r.reason)}”`:''}${r.img?' · 📷':''}${r.ok?' · <span style="color:var(--ok)">✔ Disemak</span>':''}</span>${exp===r.date?detHTML(r):''}</div>`).join('')}</div>`
       :`<div class="kt-empty">${okRows?'Tiada closing cashier untuk bulan ini.':'Memuatkan…'}</div>`}`;
 }
 async function loadImg(d){
