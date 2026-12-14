@@ -63,6 +63,7 @@ css.textContent=`
 .kt-pic img{height:52px;border-radius:6px;border:1px solid var(--line)}
 .kt-warn{border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--warn-soft);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);font-size:14px}
 .kt-warn textarea{margin-top:8px;color:var(--text)}
+.kt-fl{border-radius:10px;padding:8px 10px;margin:4px 0 8px;font-size:13.5px;background:color-mix(in srgb,#3b82f6 12%,transparent);border:1px solid color-mix(in srgb,#3b82f6 35%,transparent)}
 .kt-act{display:grid;grid-template-columns:2fr 1fr;gap:8px}
 .kt-act .btn{padding:11px 6px}
 .kt-res{border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px;border:1px solid var(--line)}
@@ -134,6 +135,7 @@ function makeForm(host,me,onDone){
         <div class="muted" data-noout style="font-size:13px">${(v.o||[]).length?'':'Tiada. Tekan + Tambah jika ada bayar guna duit laci (cth: ikan, gas).'}</div>
         <div class="kt-tot"><span>Jumlah keluar</span><span data-o="out">RM 0.00</span></div></div>
       <div class="kt-sec"><div class="kt-h">3. Kira duit dalam laci <small>semua duit, termasuk modal</small></div>
+        <div class="kt-fl" data-fl0>💡 Laci bermula dengan <b>modal awal <span data-o="fl">…</span></b>. Kira <b>SEMUA</b> duit dalam laci, termasuk modal ini.</div>
         ${DEN.map(n=>`<div class="kt-den"><span>RM ${n}</span><input data-n="${n}" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${v.n&&v.n[n]?E(v.n[n]):''}"><small>keping</small><b data-o="n${n}">0.00</b></div>`).join('')}
         <div class="kt-den"><span>Syiling</span><input data-coin type="number" min="0" step="0.05" inputmode="decimal" placeholder="RM" value="${v.coin?E(v.coin):''}"><small>jumlah RM</small><b data-o="coin">0.00</b></div>
         <div class="kt-tot"><span>Jumlah dalam laci</span><span data-o="cnt">RM 0.00</span></div></div>
@@ -161,6 +163,7 @@ function makeForm(host,me,onDone){
     set('sales',RM(t.sales)); set('out',RM(t.out)); set('cnt',RM(t.cnt)); set('hand',RM(t.hand)); set('coin',v.coin.toFixed(2));
     DEN.forEach(n=>set('n'+n,(n*(v.n[n]||0)).toFixed(2)));
     const k=q('[data-keep]'); if(k&&k.value==='') k.placeholder=(S.fl??0).toFixed(2);
+    set('fl',S.fl==null?'…':RM(S.fl));
     const no=q('[data-noout]'); if(no) no.hidden=!!qa('.kt-o').length;
     const {reason,...keep}=v; ls.set(key(),keep);
   }
