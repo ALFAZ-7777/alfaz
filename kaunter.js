@@ -33,7 +33,7 @@ const meth=m=>m==='Tunai'?'cash':isQR(m)?'qr':'bank';
 // Beza selepas pelarasan admin (cth: duit kurang yang kemudian dijumpai)
 const ed=r=>r2((+r.diff||0)+(r.adj?+r.adj.amt||0:0));
 const diffTxt=d=>Math.abs(d)<0.005?'Tepat':d>0?'Lebih '+RM(d):'Kurang '+RM(-d);
-const diffCls=d=>Math.abs(d)<0.005?'ok':Math.abs(d)<=TOL?'w':'b';
+const diffCls=d=>Math.abs(d)<0.005?'ok':d>0?'u':Math.abs(d)<=TOL?'w':'b';
 const ls={ get(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(_){ return null; } },
   set(k,v){ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v)); }catch(_){} } };
 
@@ -67,7 +67,7 @@ css.textContent=`
 .kt-act{display:grid;grid-template-columns:2fr 1fr;gap:8px}
 .kt-act .btn{padding:11px 6px}
 .kt-res{border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px;border:1px solid var(--line)}
-.kt-res.ok{background:var(--ok-soft);color:var(--ok)} .kt-res.w{background:var(--warn-soft);color:var(--warn)} .kt-res.b{background:var(--bad-soft);color:var(--bad)}
+.kt-res.ok{background:var(--ok-soft);color:var(--ok)} .kt-res.w{background:var(--warn-soft);color:var(--warn)} .kt-res.b{background:var(--bad-soft);color:var(--bad)} .kt-res.u{background:#e0ecff;color:#1d5fd1}
 .kt-res b{font-size:18px;display:block;margin-top:2px}
 .kt-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .kt-kpi div{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg)}
@@ -80,7 +80,9 @@ css.textContent=`
 .kt-day:first-child{border-top:0}
 .kt-day .m{color:var(--muted);font-size:12px}
 .kt-tag{font-size:12px;padding:2px 9px;border-radius:99px;font-weight:700;white-space:nowrap;align-self:center}
-.kt-tag.ok{background:var(--ok-soft);color:var(--ok)}.kt-tag.w{background:var(--warn-soft);color:var(--warn)}.kt-tag.b{background:var(--bad-soft);color:var(--bad)}
+.kt-tag.ok{background:var(--ok-soft);color:var(--ok)}.kt-tag.w{background:var(--warn-soft);color:var(--warn)}.kt-tag.b{background:var(--bad-soft);color:var(--bad)}.kt-tag.u{background:#e0ecff;color:#1d5fd1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.kt-tag,.kt-res).u{background:#1e3a66;color:#9cc3ff}}
+:root[data-theme="dark"] :is(.kt-tag,.kt-res).u{background:#1e3a66;color:#9cc3ff}
 .kt-det{grid-column:1/-1;margin-top:8px;font-size:13px;cursor:auto}
 .kt-det .l{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
 .kt-det .l b{font-variant-numeric:tabular-nums}
