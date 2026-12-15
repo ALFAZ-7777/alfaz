@@ -1003,8 +1003,6 @@ function slip(empId,half){
   const earn=`${line(p.half?'Gaji pokok (separuh bulan)':'Gaji pokok',p.basic)}${p.unpaidDed?`<tr><td>Cuti tanpa gaji<small>${p.unpaidDays} hari</small></td><td class="n">-${n2(p.unpaidDed)}</td></tr>`:''}
       ${p.normalPay?normDetail(p):''}${p.otPay-p.otxPay>0.004?otDetail(empId,m,p.half):''}${p.otxPay?`<tr><td>OT tambahan (admin)<small>${hm(p.otx)} × ${rm(p.otxRate)}</small></td><td class="n">${n2(p.otxPay)}</td></tr>`:''}
       ${line('Cuti berbayar',p.leavePay,p.paidLeaveDays+' hari')}${line(p.half?'Elaun (separuh bulan)':'Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}${line('Elaun kehadiran penuh',p.att)}${line('Bonus prestasi',p.pb)}${line('Bayaran baki cuti tahunan',p.lvPay,p.lvDays?p.lvDays+' hari':'')}${line('Bayaran baki cuti sakit (MC)',p.lsPay,p.lsDays?p.lsDays+' hari':'')}
-      ${p.long.length?`<tr><td colspan="2" class="os-warn">&#9888; Kerja lebih ${LONG_H} jam sehari: ${p.long.map(ddmm).join(', ')}</td></tr>`:''}
-      ${p.otUnpaid>0.001?`<tr><td colspan="2" class="os-warn">&#9888; ${hrs(p.otUnpaid)} jam OT melebihi had, tidak dibayar</td></tr>`:''}
       ${hasDed?'':'<tr><td>Potongan<small>Tiada potongan bagi tempoh ini</small></td><td class="n">–</td></tr>'}
       <tr class="t"><td>JUMLAH PENDAPATAN</td><td class="n">${n2(p.gross)}</td></tr>`.replace(/<td class="n">RM /g,'<td class="n">');
   const ded=`${line('KWSP pekerja ('+s.epfE+'%)',p.epfE)}${line('PERKESO',p.socE)}${line('SIP / EIS',p.eisE)}${line('PCB (cukai bulanan)',p.pcb)}${line('Potongan lain',p.ded,p.note?esc(p.note):'')}${(p.loanItems||[]).map(i=>line(i.kind==='adv'?'Ambil gaji awal':`Pinjaman (${i.n}/${i.of})`,i.amt,(i.note?esc(i.note)+' · ':'')+'Baki RM '+n2(i.bal))).join('')}
