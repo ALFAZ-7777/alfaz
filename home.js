@@ -31,6 +31,17 @@ css.textContent=`
 .hm-chip.out{color:var(--muted)}.hm-chip.out:before{content:"✓ "}
 .hm-chip.no{color:var(--muted)}.hm-chip.no:before{content:"○ "}
 .hm-chip.lv{color:var(--pri)}.hm-chip.lv:before{content:"🏖 "}
+.hm-ch{margin-top:12px;background:var(--bg);border-radius:12px;padding:10px 10px 6px}
+.hm-ch-h{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}
+.hm-ch-p{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end}
+.hm-ch-p u{position:absolute;left:0;right:0;border-top:1px dashed var(--muted);opacity:.6;text-decoration:none;pointer-events:none}
+.hm-ch-c{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer;min-width:0}
+.hm-ch-c i{display:block;width:62%;max-width:26px;background:var(--pri);opacity:.45;border-radius:4px 4px 0 0}
+.hm-ch-c.y i{opacity:1}.hm-ch-c.sel i{opacity:1;outline:2px solid var(--card);box-shadow:0 0 0 4px var(--pri)}
+.hm-ch-c small{font-size:11px;color:var(--text);font-weight:600;height:15px;line-height:15px;font-variant-numeric:tabular-nums}
+.hm-ch-c em{font-style:normal;font-size:10.5px;color:var(--muted)}
+.hm-ch-x{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;border-top:1px solid var(--line);margin-top:2px;padding-top:4px}
+.hm-ch-x span{text-align:center;font-size:11.5px;color:var(--muted)}.hm-ch-x span.y{color:var(--text);font-weight:700}
 .hm-bar{height:12px;border-radius:99px;background:var(--bg);position:relative;margin:12px 0 6px;overflow:hidden}
 .hm-bar i{position:absolute;top:0;bottom:0;left:0;border-radius:99px}
 .hm-bar u{position:absolute;top:0;bottom:0;border-left:2px dashed var(--ok);text-decoration:none}
@@ -68,6 +79,20 @@ function count(){
   const all=[...($('#hmActL')?.children||[]),...($('#hmOwn')?.children||[])]; all.forEach((x,i)=>x.classList.toggle('first',i===0));
 }
 
+/* Graf jualan 7 hari (berakhir semalam). Satu siri, bar nipis; tekan bar untuk lihat nilai. */
+const kf=n=>n>=10000?Math.round(n/1000)+'k':Math.round(n).toLocaleString('en-MY');
+const DS=['Ahd','Isn','Sel','Rab','Kha','Jum','Sab'];
+function chart(K,y){
+  const rows=K.rows(), D=[]; for(let i=6;i>=0;i--){ const d=addD(y,-i), r=rows.get(d); D.push({d,v:r?+r.total||0:null,cl:K.isClosed(d)}); }
+  const V=D.filter(x=>x.v!=null); if(V.length<2) return '';
+  const mx=Math.max(...V.map(x=>x.v)), avg=V.reduce((a,x)=>a+x.v,0)/V.length, best=V.reduce((a,x)=>x.v>a.v?x:a);
+  const H=96, h=v=>Math.max(3,Math.round(v/mx*H));
+  return `<div class="hm-ch"><div class="hm-ch-h"><span class="hm-m">Jualan 7 hari</span><span class="hm-m" data-chcap>Purata ${RM0(avg)}</span></div>
+    <div class="hm-ch-p" style="height:${H+16}px"><u style="bottom:${h(avg)+16}px" title="Purata ${RM0(avg)}"></u>${D.map(x=>`<div class="hm-ch-c${x.d===y?' y':''}" data-chd="${x.d}" data-chv="${x.v??''}" data-chcl="${x.cl?1:''}">
+      <small>${x.v!=null&&(x===best||x.d===y)?kf(x.v):''}</small>${x.v!=null?`<i style="height:${h(x.v)}px"></i>`:`<em>${x.cl?'tutup':'–'}</em>`}</div>`).join('')}</div>
+    <div class="hm-ch-x">${D.map(x=>`<span${x.d===y?' class="y"':''}>${DS[new Date(x.d+'T00:00').getDay()]}</span>`).join('')}</div></div>`;
+}
+
 /* ① Hari ini */
 function today(){
   const el=$('#hmToday'); if(!el) return;
@@ -83,6 +108,7 @@ function today(){
         <div class="hm-tags">${tag}${rv}${avg?`<span class="hm-m">· purata 7 hari ${RM0(avg)}</span>`:''}</div>`; }
     else sales=`<div class="hm-m">Jualan semalam (${dl(y)})</div><div class="hm-big" style="color:var(--warn)">Belum closing</div>`;
     const st=S&&S.ready()?(S.has(y)?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum kira</b>'):'<b class="hm-m">…</b>';
+    sales+=chart(K,y);
     sales+=`<div class="hm-g2"><div class="hm-mini" data-go="kt"><span class="hm-m">Closing cashier semalam</span>${r?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum</b>'}</div>
       <div class="hm-mini" data-go="closing"><span class="hm-m">Stok harian semalam</span>${st}</div></div>`;
   }
@@ -98,7 +124,9 @@ function today(){
     on.map(e=>`<span class="hm-chip on">${nm(e)}</span>`).join('')+out.map(e=>`<span class="hm-chip out">${nm(e)} · balik</span>`).join('')+
     no.map(e=>`<span class="hm-chip no">${nm(e)}</span>`).join('')+lv.map(e=>`<span class="hm-chip lv">${nm(e)} · cuti</span>`).join('')}</div>`:'';
   el.innerHTML=`<div class="hm-h"><h2>☀️ Hari ini · ${dl(td)}</h2></div>${sales}${ppl}`;
-  el.onclick=e=>{ const g=e.target.closest('[data-go]'); if(g) goT(g.dataset.go); };
+  el.onclick=e=>{ const g=e.target.closest('[data-go]'); if(g) return goT(g.dataset.go);
+    const c=e.target.closest('[data-chd]'); if(c){ el.querySelectorAll('.hm-ch-c.sel').forEach(x=>x.classList.remove('sel')); c.classList.add('sel');
+      const cap=el.querySelector('[data-chcap]'); if(cap) cap.innerHTML=`<b style="color:var(--text)">${dl(c.dataset.chd)}</b> · ${c.dataset.chv?RM(c.dataset.chv):c.dataset.chcl?'Kedai tutup':'Tiada closing'}`; } };
 }
 
 /* ② Kos gaji vs jualan */
