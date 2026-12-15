@@ -995,7 +995,7 @@ function slip(empId,half){
   const [f,t]=periodRange(m,p.half), dd=d=>+d.slice(8,10);
   const per=`${dd(f)} – ${dd(t)} ${monthLabel(m)}`;
   const ref=`AHE-${m.slice(2,4)}${m.slice(5,7)}${p.half?'-'+(p.half===1?'A':'B'):''}-${String(db.employees.indexOf(e)+1).padStart(3,'0')}`;
-  const stat=e.statutory!=='0', hasDed=p.totalDed>0, er=p.epfR+p.socR+p.eisR, Y=yearTot(empId,m,p.half);
+  const stat=e.statutory!=='0', hasDed=p.totalDed>0, er=p.epfR+p.socR+p.eisR;
   const now=new Date().toLocaleString('ms-MY',{timeZone:'Asia/Kuala_Lumpur',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
   const info=[['Nama',`<b>${esc(e.name)}</b>`],['No. pekerja',esc(empNo(e))],['No. K/P',esc(e.ic||'–')],['Jawatan',esc(e.pos||'–')]];
   if(stat&&(e.epfNo||e.socsoNo)) info.push(['No. KWSP',esc(e.epfNo||'–')],['No. PERKESO',esc(e.socsoNo||e.ic||'–')]);
@@ -1015,8 +1015,6 @@ function slip(empId,half){
   if(p.paidLeaveDays) att.push(['Cuti berbayar',p.paidLeaveDays+' hari']); if(p.unpaidDays) att.push(['Cuti tanpa gaji',p.unpaidDays+' hari']);
   if(typeof leaveUsed==='function'){const u=leaveUsed(e.id,m.slice(0,4)); if(+e.al) att.push(['Baki cuti tahunan',(e.al-u.AL)+' / '+e.al]);}
   boxes.push(box('KEHADIRAN',att));
-  const yr=[['Pendapatan',n2(Y.g)]]; if(Y.ep) yr.push(['KWSP pekerja',n2(Y.ep)]); if(Y.pc) yr.push(['PCB',n2(Y.pc)]); yr.push(['Gaji bersih',n2(Y.n)]);
-  boxes.push(box('TERKUMPUL '+m.slice(0,4),yr,'Untuk rujukan Borang EA'));
   $('#dlgBody').innerHTML=`<div class="slip">
     <div class="noprint row" style="justify-content:flex-end;margin-bottom:12px">${p.paid?`<span class="tag ok" style="margin-right:auto">&#10004; Dibayar ${ddmm(p.paid.date)}</span>`:'<span class="tag warn" style="margin-right:auto">Belum dibayar</span>'}<button class="btn" onclick="print()">Cetak</button><button class="btn" onclick="dlg.close()">Tutup</button></div>
     <div class="os"><div class="os-wm">ALFAZ</div>
