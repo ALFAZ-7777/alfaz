@@ -29,6 +29,7 @@ css.textContent=`
 #sheet .in>button{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;padding:14px 10px;font:500 16px system-ui,sans-serif;color:var(--text);border-radius:10px;text-align:left;cursor:pointer}
 #sheet .in>button:active{background:var(--bg)}
 #sheet .in>button svg{width:22px;height:22px;color:var(--pri);flex:none}
+#sheet .sh-h{font:700 11.5px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px 10px 2px}
 #sheet hr{border:0;border-top:1px solid var(--line);margin:6px 0}
 #sheet .who{padding:6px 10px 10px;color:var(--muted);font-size:13px}
 .m-add,.fs-x{display:none}
@@ -80,6 +81,7 @@ leave:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M
 money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>',
 menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
 cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
+badge:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-1.8 1.9-2.7 3.5-2.7s2.9.9 3.5 2.7M15 10h3M15 14h3"/>',
 users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.4.2 4 1.8 4.6 4.5"/>',
 gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 save:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
@@ -117,16 +119,20 @@ document.body.appendChild(sh);
 function openMenu(){
   const sync=$('.top .sync'), who=window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth().currentUser;
   sh.innerHTML=`<div class="in" role="dialog" aria-label="Menu"><div class="grab"></div>
-  <button type="button" data-g="cal">${svg('cal')}Kalender</button>
+  <div class="sh-h">Staff</div>
   <button type="button" data-g="emp">${svg('users')}Pekerja &amp; akaun staff</button>
-  ${nav.querySelector('[data-t="hr"]')?`<button type="button" data-g="hr">${svg('users')}HR (pekerja, disiplin, pinjaman, surat)</button>`:''}
-  ${nav.querySelector('[data-t="shop"]')?`<button type="button" data-g="shop">${svg('cart')}Perlu beli</button>`:''}
+  ${nav.querySelector('[data-t="hr"]')?`<button type="button" data-g="hr">${svg('badge')}HR (pekerja, disiplin, pinjaman, surat)</button>`:''}
+  <button type="button" data-g="cal">${svg('cal')}Kalender</button>
+  <div class="sh-h">Kedai &amp; dapur</div>
   ${nav.querySelector('[data-t="closing"]')?`<button type="button" data-g="closing">${svg('box')}Stok harian</button>`:''}
+  ${nav.querySelector('[data-t="shop"]')?`<button type="button" data-g="shop">${svg('cart')}Perlu beli</button>`:''}
   ${nav.querySelector('[data-t="waste"]')?`<button type="button" data-g="waste">${svg('trash')}Wastage</button>`:''}
-  ${nav.querySelector('[data-t="cash"]')?`<button type="button" data-g="cash">${svg('money')}Kewangan</button>`:''}
-  ${nav.querySelector('[data-t="zakat"]')?`<button type="button" data-g="zakat">${svg('moon')}Zakat perniagaan</button>`:''}
   ${nav.querySelector('[data-t="menu"]')?`<button type="button" data-g="menu">${svg('list')}Senarai Menu</button>`:''}
   ${nav.querySelector('[data-t="kos"]')?`<button type="button" data-g="kos">${svg('tag')}Kira Kos &amp; Untung</button>`:''}
+  <div class="sh-h">Duit</div>
+  ${nav.querySelector('[data-t="cash"]')?`<button type="button" data-g="cash">${svg('money')}Kewangan</button>`:''}
+  ${nav.querySelector('[data-t="zakat"]')?`<button type="button" data-g="zakat">${svg('moon')}Zakat perniagaan</button>`:''}
+  <hr>
   <button type="button" data-g="set">${svg('gear')}Tetapan</button><hr>
   <button type="button" data-a="save">${svg('save')}Simpan backup</button>
   <button type="button" data-a="load">${svg('load')}Muat backup</button><hr>
