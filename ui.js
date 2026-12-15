@@ -217,6 +217,7 @@ function compactTime(){
       if(p.otPaid>0) tags.push(`<span>OT ${HM(p.otPaid)}</span>`);
       if(+t.otAdd>0) tags.push(`<span class="tag pri">+OT admin ${HM(+t.otAdd)}</span>`);
       if(p.total>16) tags.push(`<span class="tag bad">&#9888; Semak masa keluar</span>`);
+      else if(!open&&dayHours(t.emp,t.date)>LONG_H+0.001) tags.push(`<span class="tag bad">&#9888; Lebih ${LONG_H} jam</span>`);
       if(p.otUnpaid>0.001) tags.push(`<span class="tag ot">&#9888; OT lebih had</span>`);
       const r=+db.settings.geoRadius||50;
       [t.gIn,t.gOut].filter(g=>g!=null).forEach(g=>tags.push(`<span class="tag ${g>r?'warn':'ok'}">&#128205; ${fmtDist(g)}</span>`));
@@ -455,6 +456,8 @@ function compactPay(){
     if(p.paid){ tags.push(`<span class="tag ok">&#10004; Dibayar ${dmy(p.paid.date)}</span>`); if(Math.abs(p.net-p.paid.net)>0.004) tags.push(`<span class="tag warn">&#9888; Jumlah berubah</span>`); }
     else tags.push('<span class="tag warn">Belum dibayar</span>');
     if(p.unpaidDays) tags.push(`<span class="tag bad">${p.unpaidDays} hari tanpa gaji</span>`);
+    if(p.otx) tags.push(`<span class="tag pri">+OT admin ${HM(p.otx)}</span>`);
+    if(p.long&&p.long.length) tags.push(`<span class="tag bad">&#9888; ${p.long.length} hari lebih ${LONG_H} jam</span>`);
     if(p.otUnpaid>0.001) tags.push('<span class="tag ot">&#9888; OT lebih had</span>');
     return `<div class="tl-it" data-py="${p.e.id}" data-h="${p.half}"><div class="tl-nm">${esc(p.e.name)}</div><div class="tl-rm">${rm(p.net)}</div>
       <div class="tl-sub"><span>${per}</span><span>· Kasar ${rm(p.gross)}</span>${p.totalDed?`<span>· Potongan ${rm(p.totalDed)}</span>`:''}${p.hOT?`<span>· OT ${HM(p.hOT)}</span>`:''}${tags.join('')}</div></div>`;};
@@ -468,6 +471,7 @@ document.addEventListener('click',e=>{
   const id=it.dataset.py, h=+it.dataset.h, m=$('#payMonth').value, p=payroll(id,m,h);
   actionSheet(p.e.name,`${esc(periodLabel(m,p.half))} · Bersih ${rm(p.net)}${p.paid?' · ✔ Dibayar '+dmy(p.paid.date):''}`,[
     ['Lihat slip','pri',()=>slip(id,h)],
+    ['➕ Tambah OT','',()=>addOT(id,h)],
     ['Laras (bonus / potongan / PCB)','',()=>adjust(id,h)],
     p.paid?['Batal tanda dibayar','bad',()=>unmarkPaid(id,h)]:['✔ Tanda dibayar','ok',()=>markPaid(id,h)]]);
 });
