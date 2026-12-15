@@ -120,8 +120,8 @@ function openMenu(){
   <button type="button" data-g="cal">${svg('cal')}Kalender</button>
   <button type="button" data-g="emp">${svg('users')}Pekerja &amp; akaun staff</button>
   ${nav.querySelector('[data-t="hr"]')?`<button type="button" data-g="hr">${svg('users')}HR (pekerja, disiplin, pinjaman, surat)</button>`:''}
-  ${nav.querySelector('[data-t="shop"]')?`<button type="button" data-g="shop">${svg('cart')}Senarai barang</button>`:''}
-  ${nav.querySelector('[data-t="closing"]')?`<button type="button" data-g="closing">${svg('box')}Closing kedai</button>`:''}
+  ${nav.querySelector('[data-t="shop"]')?`<button type="button" data-g="shop">${svg('cart')}Perlu beli</button>`:''}
+  ${nav.querySelector('[data-t="closing"]')?`<button type="button" data-g="closing">${svg('box')}Stok harian</button>`:''}
   ${nav.querySelector('[data-t="waste"]')?`<button type="button" data-g="waste">${svg('trash')}Wastage</button>`:''}
   ${nav.querySelector('[data-t="cash"]')?`<button type="button" data-g="cash">${svg('money')}Kewangan</button>`:''}
   ${nav.querySelector('[data-t="zakat"]')?`<button type="button" data-g="zakat">${svg('moon')}Zakat perniagaan</button>`:''}

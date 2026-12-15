@@ -67,18 +67,18 @@ const curCounts=()=>({...(closings.get(day)?.counts||{}),...draft});
 
 function countHTML(){
   const L=bList(), c=curCounts(), saved=closings.get(day);
-  if(!L.length) return `<div class="cl-empty">Belum ada bahan untuk closing.<br>${canEdit?'<button type="button" class="btn pri" data-mode="edit" style="margin-top:10px">+ Tambah bahan</button>':'Admin / manager perlu tambah senarai bahan dahulu.'}</div>`;
+  if(!L.length) return `<div class="cl-empty">Belum ada bahan untuk stok harian.<br>${canEdit?'<button type="button" class="btn pri" data-mode="edit" style="margin-top:10px">+ Tambah bahan</button>':'Admin / manager perlu tambah senarai bahan dahulu.'}</div>`;
   const rows=L.map(b=>{ const v=num(c[b.id]), s=status(b,v);
     return `<div class="cl-it"><div class="cl-nm">${E(b.name)}</div>
       <div class="cl-in"><input type="number" inputmode="decimal" min="0" step="any" data-cnt="${b.id}" value="${v==null?'':v}" aria-label="Baki ${E(b.name)}"><span>${E(b.unit||'')}</span></div>
       <div class="cl-st ${s.k}" data-st="${b.id}">${E(s.t)}</div>
       <div class="cl-sub">min ${+b.min||0}${b.target?` · sasaran ${+b.target}`:''}${b.shop?` · ${E(b.shop)}`:''}</div></div>`; }).join('');
   return `<div class="cl-list">${rows}</div><div class="cl-sum" data-sum="1">${sumHTML()}</div>
-    <div class="cl-act"${canSend?'':' style="grid-template-columns:1fr"'}><button type="button" class="btn pri" data-save="1">Simpan closing</button>${canSend?'<button type="button" class="btn" data-send="1">🛒 Ke senarai barang</button>':''}</div>
+    <div class="cl-act"${canSend?'':' style="grid-template-columns:1fr"'}><button type="button" class="btn pri" data-save="1">Simpan stok</button>${canSend?'<button type="button" class="btn" data-send="1">🛒 Ke senarai barang</button>':''}</div>
     <div class="cl-meta" data-meta="1">${metaHTML()}</div>`;
 }
 function metaHTML(){ const saved=closings.get(day);
-  return saved?`Disimpan oleh ${E(saved.by||'')} · ${ddmm(cday(saved.at))} ${fmtT(saved.at)}${dirty?' · <b>ada perubahan belum disimpan</b>':''}`:(dirty?'<b>Belum disimpan</b>':'Belum ada closing untuk tarikh ini.'); }
+  return saved?`Disimpan oleh ${E(saved.by||'')} · ${ddmm(cday(saved.at))} ${fmtT(saved.at)}${dirty?' · <b>ada perubahan belum disimpan</b>':''}`:(dirty?'<b>Belum disimpan</b>':'Belum ada kiraan stok untuk tarikh ini.'); }
 function sumHTML(){
   const L=bList(), c=curCounts(); let n=0, out=0, blank=0;
   L.forEach(b=>{ const v=num(c[b.id]); if(v==null){ blank++; return; } const s=status(b,v); if(s.k!=='ok'){ n++; if(s.k==='out') out++; } });
@@ -95,16 +95,16 @@ function editHTML(){
     <div><label>Unit</label><select name="unit" data-unit="1">${unitOpts(b?.unit)}</select></div>
     <div><label>Minimum</label><input name="min" type="number" inputmode="decimal" min="0" step="any" value="${b?.min??''}" placeholder="0"></div>
     <div><label>Sasaran</label><input name="target" type="number" inputmode="decimal" min="0" step="any" value="${b?.target??''}" placeholder="0"></div>
-    <div class="full"><label>Kedai (untuk senarai barang)</label><input name="shop" maxlength="40" list="clShops" value="${E(b?.shop||'')}" placeholder="cth: KY"></div>
+    <div class="full"><label>Kedai (untuk Perlu beli)</label><input name="shop" maxlength="40" list="clShops" value="${E(b?.shop||'')}" placeholder="cth: KY"></div>
     <div class="row">${b?`<button type="button" class="btn" data-bup="${b.id}" ${i===0?'disabled':''} aria-label="Naik">⬆</button><button type="button" class="btn bad" data-bdel="${b.id}">Padam</button>`:''}<button class="btn pri">${b?'Simpan':'+ Tambah'}</button></div></form>`;
   return `<div class="cl-note">Minimum: kurang dari ini perlu ditambah. Sasaran: jumlah yang patut ada (sistem kira berapa perlu dibeli).</div>
     ${row(null,-1)}${L.map(row).join('')}
     <datalist id="clShops">${shops.map(s=>`<option value="${E(s)}">`).join('')}</datalist>
-    <button type="button" class="btn" data-mode="count" style="width:100%;margin-top:4px">✓ Siap — kembali ke closing</button>`;
+    <button type="button" class="btn" data-mode="count" style="width:100%;margin-top:4px">✓ Siap — kembali ke stok harian</button>`;
 }
 function boxHTML(){
-  return `<div class="cl-head"><h2>📦 Closing kedai</h2>${mode==='count'&&bahan.size&&canEdit?'<button type="button" class="btn sm" data-mode="edit">⚙ Urus bahan</button>':''}</div>
-    ${mode==='count'?`<div class="cl-bar"><input type="date" data-day="1" value="${day}" max="${cday(Date.now())}" aria-label="Tarikh closing"><span class="muted" style="font-size:14px">${dayName(day)}</span></div>`:''}
+  return `<div class="cl-head"><h2>📦 Stok harian</h2>${mode==='count'&&bahan.size&&canEdit?'<button type="button" class="btn sm" data-mode="edit">⚙ Urus bahan</button>':''}</div>
+    ${mode==='count'?`<div class="cl-bar"><input type="date" data-day="1" value="${day}" max="${cday(Date.now())}" aria-label="Tarikh stok"><span class="muted" style="font-size:14px">${dayName(day)}</span></div>`:''}
     <div class="cl-body">${!okB?'<div class="cl-empty">Memuatkan…</div>':mode==='edit'?editHTML():countHTML()}</div>`;
 }
 // Lukis semula tanpa memadam nombor yang sedang ditaip
@@ -134,7 +134,7 @@ async function saveClosing(){
 async function sendToShop(){
   const c=curCounts(), L=bList().map(b=>({b,s:status(b,num(c[b.id]))})).filter(x=>x.s.k==='add'||x.s.k==='out');
   if(!L.length){ alert('Tiada bahan perlu ditambah.'); return; }
-  if(!confirm(`Masukkan ${L.length} bahan ke Senarai barang (Perlu dibeli)?\n\n`+L.map(x=>`• ${x.b.name}${x.s.need?' '+x.s.need+' '+(x.b.unit||''):''}`).join('\n'))) return;
+  if(!confirm(`Masukkan ${L.length} bahan ke Perlu beli?\n\n`+L.map(x=>`• ${x.b.name}${x.s.need?' '+x.s.need+' '+(x.b.unit||''):''}`).join('\n'))) return;
   const snap=await fs.collection('shop').get(), ex=snap.docs.map(d=>({id:d.id,...d.data()})), now=Date.now(), b=fs.batch();
   const low=s=>String(s||'').trim().toLowerCase();
   L.forEach(({b:x,s},i)=>{
@@ -144,7 +144,7 @@ async function sendToShop(){
     else b.set(fs.collection('shop').doc(),{name:x.name,shop:x.shop||'',note:'',urgent:false,daily:false,by:who,at:now+i,...p});
   });
   await b.commit();
-  alert(`${L.length} bahan dimasukkan ke Senarai barang.`);
+  alert(`${L.length} bahan dimasukkan ke Perlu beli.`);
 }
 function attach(box){
   boxes.add(box); box.innerHTML=boxHTML();
@@ -172,9 +172,9 @@ function attach(box){
     const t=e.target.closest('button'); if(!t) return;
     if(t.dataset.mode){ if(t.dataset.mode==='edit'&&!canEdit) return; mode=t.dataset.mode; renderAll(true); if(mode==='edit') box.querySelector('[data-bf="new"] input')?.focus(); return; }
     try{
-      if(t.dataset.save){ t.disabled=true; t.textContent='Menyimpan…'; if(await saveClosing()) renderAll(true); else { t.disabled=false; t.textContent='Simpan closing'; } return; }
+      if(t.dataset.save){ t.disabled=true; t.textContent='Menyimpan…'; if(await saveClosing()) renderAll(true); else { t.disabled=false; t.textContent='Simpan stok'; } return; }
       if(t.dataset.send){ t.disabled=true; if(dirty) await saveClosing(); await sendToShop(); renderAll(true); return; }
-      if(t.dataset.bdel){ const x=bahan.get(t.dataset.bdel); if(x&&confirm(`Padam bahan "${x.name}" dari senarai closing?`)) await fs.doc('bahan/'+x.id).delete(); return; }
+      if(t.dataset.bdel){ const x=bahan.get(t.dataset.bdel); if(x&&confirm(`Padam bahan "${x.name}" dari stok harian?`)) await fs.doc('bahan/'+x.id).delete(); return; }
       if(t.dataset.bup){ const L=bList(), i=L.findIndex(x=>x.id===t.dataset.bup); if(i<1) return; [L[i-1],L[i]]=[L[i],L[i-1]];
         const b=fs.batch(); L.forEach((x,n)=>{ if(x.ord!==n+1) b.update(fs.doc('bahan/'+x.id),{ord:n+1}); }); await b.commit(); return; }
     }catch(err){ t.disabled=false; alert('Gagal: '+errTxt(err)); }
@@ -195,7 +195,7 @@ function attach(box){
 function start(name){
   who=name; fs=fs||firebase.firestore(); if(!day) day=autoDay=cday(Date.now());
   if(unsubB) return;
-  const fail=err=>boxes.forEach(b=>{ const el=b.querySelector('.cl-body'); if(el) el.innerHTML=`<div class="err">Tidak dapat membaca closing: ${E(errTxt(err))}</div>`; });
+  const fail=err=>boxes.forEach(b=>{ const el=b.querySelector('.cl-body'); if(el) el.innerHTML=`<div class="err">Tidak dapat membaca stok harian: ${E(errTxt(err))}</div>`; });
   unsubB=fs.collection('bahan').onSnapshot(s=>{ s.docChanges().forEach(c=>c.type==='removed'?bahan.delete(c.doc.id):bahan.set(c.doc.id,{id:c.doc.id,...c.doc.data()})); okB=true; renderAll(); },fail);
   unsubC=fs.collection('closing').orderBy('date','desc').limit(60).onSnapshot(s=>{ s.docChanges().forEach(c=>c.type==='removed'?closings.delete(c.doc.id):closings.set(c.doc.id,c.doc.data())); renderAll(); },fail);
 }
@@ -207,7 +207,7 @@ function stop(){ if(unsubB){ unsubB(); unsubB=null; } if(unsubC){ unsubC(); unsu
 let ownerReady=false;
 window.addEventListener('alfaz:owner',()=>{
   if(ownerReady) return; ownerReady=true;
-  const nav=$('#nav'); if(nav&&!nav.querySelector('[data-t="closing"]')){ const b=document.createElement('button'); b.dataset.t='closing'; b.textContent='Closing'; nav.querySelector('[data-t="set"]').before(b); }
+  const nav=$('#nav'); if(nav&&!nav.querySelector('[data-t="closing"]')){ const b=document.createElement('button'); b.dataset.t='closing'; b.textContent='Stok harian'; nav.querySelector('[data-t="set"]').before(b); }
   const sec=document.createElement('section'); sec.id='t-closing'; sec.className='hide'; sec.innerHTML='<div class="card" id="closeBoxO"></div>';
   $('main').appendChild(sec); attach($('#closeBoxO'));
   start('Admin');
@@ -229,7 +229,7 @@ function mgrNav(host){
   let n=$('#mgrNav'); if(n&&document.body.contains(n)) return;
   n=document.createElement('div'); n.id='mgrNav'; n.className='card';
   n.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px';
-  n.innerHTML=($('#shopBoxM')?'<button type="button" class="btn" data-j="shopBoxM" style="padding:10px 4px;min-width:0">🛒 Barang</button>':'')+'<button type="button" class="btn" data-j="closeBoxM" style="padding:10px 4px;min-width:0">📦 Closing</button>';
+  n.innerHTML=($('#shopBoxM')?'<button type="button" class="btn" data-j="shopBoxM" style="padding:10px 4px;min-width:0">🛒 Perlu beli</button>':'')+'<button type="button" class="btn" data-j="closeBoxM" style="padding:10px 4px;min-width:0">📦 Stok harian</button>';
   n.onclick=e=>{ const b=e.target.closest('[data-j]'); const t=b&&document.getElementById(b.dataset.j); if(t) t.scrollIntoView({behavior:'smooth',block:'start'}); };
   const sb=$('#shopBoxM'); sb?sb.before(n):($('#closeBoxM')||host).before(n);
 }

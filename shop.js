@@ -215,7 +215,7 @@ function formHTML(){
 }
 function boxHTML(){
   const n=[...items.values()].filter(isNeed).length;
-  return `<div class="sh-head"><h2>🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode||kForm?'':'<div class="sh-btns"><button type="button" class="btn pri" data-add="1">+ Barang</button><button type="button" class="btn" data-paste="1">📋 Tampal</button><button type="button" class="btn" data-kadd="1">🏪 + Kedai</button></div>'}</div>
+  return `<div class="sh-head"><h2>🛒 Perlu beli${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode||kForm?'':'<div class="sh-btns"><button type="button" class="btn pri" data-add="1">+ Barang</button><button type="button" class="btn" data-paste="1">📋 Tampal</button><button type="button" class="btn" data-kadd="1">🏪 + Kedai</button></div>'}</div>
     ${kForm?kFormHTML():''}${showForm?formHTML():''}${pasteMode?pasteHTML():''}<div class="sh-body">${listHTML()}</div>`;
 }
 // full=true: lukis semula semua (tutup borang). Jika tidak: kekalkan borang yang sedang diisi, kemas kini bilangan & senarai sahaja.
@@ -227,7 +227,7 @@ function renderAll(full){
     b.querySelectorAll('[data-qa]').forEach(f=>{ const i=f.querySelector('input'); if(i.value) qa[f.dataset.qa]=i.value; if(document.activeElement===i) foc=f.dataset.qa; });
     const keep=!full&&b.querySelector('[data-form],[data-pt],[data-kf]');
     if(keep){ const body=b.querySelector('.sh-body'); if(body) body.innerHTML=listHTML();
-      const h=b.querySelector('.sh-head h2'); if(h) h.innerHTML=`🛒 Senarai barang${n?` <span class="tag warn">${n}</span>`:''}`; }
+      const h=b.querySelector('.sh-head h2'); if(h) h.innerHTML=`🛒 Perlu beli${n?` <span class="tag warn">${n}</span>`:''}`; }
     else b.innerHTML=boxHTML();
     b.querySelectorAll('[data-qa]').forEach(f=>{ const i=f.querySelector('input'), k=f.dataset.qa; if(qa[k]) i.value=qa[k]; if(foc===k) i.focus(); });
   });
@@ -346,7 +346,7 @@ function dashCard(){
 }
 window.addEventListener('alfaz:owner',()=>{
   if(ownerReady) return; ownerReady=true;
-  const nav=$('#nav'); if(nav&&!nav.querySelector('[data-t="shop"]')){ const b=document.createElement('button'); b.dataset.t='shop'; b.textContent='Barang'; nav.querySelector('[data-t="set"]').before(b); }
+  const nav=$('#nav'); if(nav&&!nav.querySelector('[data-t="shop"]')){ const b=document.createElement('button'); b.dataset.t='shop'; b.textContent='Perlu beli'; nav.querySelector('[data-t="set"]').before(b); }
   const sec=document.createElement('section'); sec.id='t-shop'; sec.className='hide'; sec.innerHTML='<div class="card" id="shopBoxO"></div>';
   $('main').appendChild(sec); attach($('#shopBoxO'));
   start('Admin');
