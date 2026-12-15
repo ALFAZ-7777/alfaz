@@ -52,7 +52,7 @@ css.textContent=`
 .hr-k{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 2px;cursor:pointer}
 .hr-k:first-child{border-top:0}.hr-k .sb{font-size:12.5px;color:var(--muted)}
 .hr-sum{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 2px;flex-wrap:wrap}
-.hr-sum:first-of-type{border-top:0}.hr-sum .ch{display:flex;gap:4px;flex-wrap:wrap}
+.hr-sum:first-of-type{border-top:0}.hr-sum[data-a]{cursor:pointer;border-radius:8px}.hr-sum[data-a]:active{background:var(--bg)}.hr-plus{color:var(--pri);font-weight:700;margin-left:4px}.hr-sum .ch{display:flex;gap:4px;flex-wrap:wrap}
 .hr-hero{background:#0a5430;color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}.hr-hero .big{font-size:26px;font-weight:800}
 .hr-bar{height:7px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:5px;max-width:240px}.hr-bar i{display:block;height:100%;background:var(--pri)}
 .hr-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -194,11 +194,11 @@ function disHTML(){
   const sum=L.map(e=>{ const lg=LOG.filter(x=>x.emp===e.id&&x.date.startsWith(y)), c=t=>lg.filter(x=>x.type===t).length;
     const lm=lg.filter(x=>x.type==='lewat'&&x.date.startsWith(m)).length, am=lg.filter(x=>x.type==='amaran').length, amM=lg.some(x=>x.type==='amaran'&&x.date.startsWith(m));
     const chips=Object.entries(DT).map(([k,[n,cl]])=>c(k)?`<span class="tag ${cl}">${n} ${c(k)}</span>`:'').join('');
-    return `<div class="hr-sum"><b>${E(e.name)}</b><div class="ch">${chips||'<span class="muted" style="font-size:12.5px">Tiada rekod</span>'}</div>
+    return `<div class="hr-sum" data-a="dadd" data-e="${e.id}" role="button" tabindex="0"><b>${E(e.name)}</b><div class="ch">${chips||'<span class="muted" style="font-size:12.5px">Tiada rekod</span>'}<span class="hr-plus">＋</span></div>
       ${lm>=3&&!amM?`<div class="hr-sug">💡 Lewat ${lm} kali bulan ini. <a href="#" data-sur="${e.id}|${lm}|${am}">Buat surat amaran ${['pertama','kedua','akhir'][Math.min(am,2)]}</a></div>`:''}</div>`; }).join('');
   const H=LOG.filter(x=>!dfil||x.emp===dfil).sort((a,b)=>b.date.localeCompare(a.date)||(b.at||0)-(a.at||0)).slice(0,80);
-  return `<div class="hr-tools"><button class="btn pri" data-a="dadd">+ Tambah rekod</button><select data-dfil style="width:auto;flex:1;min-width:150px"><option value="">Semua staff</option>${L.map(e=>`<option value="${e.id}"${e.id===dfil?' selected':''}>${E(e.name)}</option>`).join('')}</select></div>
-  <div class="hr-sec"><h3>Ringkasan ${y}</h3>${sum}</div>
+  return `<div class="hr-tools"><select data-dfil style="width:auto;flex:1;min-width:150px"><option value="">Semua staff</option>${L.map(e=>`<option value="${e.id}"${e.id===dfil?' selected':''}>${E(e.name)}</option>`).join('')}</select></div>
+  <div class="hr-sec"><h3>Ringkasan ${y}</h3><div class="muted" style="font-size:12.5px;margin:-4px 0 4px">Tekan nama staff untuk tambah rekod disiplin.</div>${sum}</div>
   <div class="hr-sec"><h3>Sejarah</h3>${H.length?H.map(x=>`<div class="hr-doc"><div><span class="tag ${(DT[x.type]||['','gr'])[1]}">${(DT[x.type]||[x.type])[0]}</span> <b>${E((empOf(x.emp)||{}).name||'?')}</b> <span class="muted">${dmy(x.date)}</span>${x.note?`<div class="muted" style="font-size:12.5px;margin-top:2px">${E(x.note)}</div>`:''}</div><button class="btn sm bad" data-dellog="${x.id}">Padam</button></div>`).join(''):'<div class="muted">Belum ada rekod.</div>'}</div>
   <div class="note">Surat amaran yang disimpan di tab Surat direkod di sini secara automatik.</div>`;
 }
