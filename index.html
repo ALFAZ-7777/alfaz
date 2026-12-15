@@ -880,10 +880,11 @@ function renderPay(){
   if(!db.employees.length){$('#payList').innerHTML='<div class="empty">Tiada pekerja.</div>';$('#payAllBtn').hidden=true;return;}
   const P=curPay(), H=P.filter(p=>p.half), M=P.filter(p=>!p.half), cols=13;
   const sum=k=>rm(P.reduce((a,p)=>a+p[k],0));
+const subR=(X,l)=>{const n=X.reduce((a,p)=>a+p.net,0),u=X.reduce((a,p)=>a+(p.paid?0:p.net),0);return `<tr><td colspan="${cols}" style="text-align:right;font-weight:600">Jumlah ${l}: ${rm(n)}${u>0.004?` <span class="tag warn">Belum dibayar ${rm(u)}</span>`:' <span class="tag ok">&#10004; Semua dibayar</span>'}</td></tr>`;};
   $('#payAllBtn').hidden=!P.some(p=>!p.paid);
   $('#payList').innerHTML=`<table><thead><tr><th>Pekerja</th><th>Tempoh</th><th class="n">Jam biasa</th><th class="n">Jam OT</th><th class="n">Gaji pokok / jam</th><th class="n">OT</th><th class="n">Cuti berbayar</th><th class="n">Elaun+Bonus</th><th class="n">Kasar</th><th class="n">Potongan</th><th class="n">Bersih</th><th>Status</th><th></th></tr></thead><tbody>
-    ${H.length?`<tr><td colspan="${cols}" class="muted" style="font-weight:600;background:var(--bg)">Setiap 15 hari — ${esc(periodLabel(m,h))}</td></tr>${payRows(H)}`:''}
-    ${M.length?`<tr><td colspan="${cols}" class="muted" style="font-weight:600;background:var(--bg)">Sebulan sekali — ${esc(monthLabel(m))}</td></tr>${payRows(M)}`:''}</tbody>
+    ${H.length?`<tr><td colspan="${cols}" class="muted" style="font-weight:600;background:var(--bg)">Setiap 15 hari — ${esc(periodLabel(m,h))}</td></tr>${payRows(H)}${subR(H,'15 hari sekali')}`:''}
+    ${M.length?`<tr><td colspan="${cols}" class="muted" style="font-weight:600;background:var(--bg)">Sebulan sekali — ${esc(monthLabel(m))}</td></tr>${payRows(M)}${subR(M,'sebulan sekali')}`:''}</tbody>
     <tfoot><tr><td colspan="4">Jumlah</td><td class="n">${rm(P.reduce((a,p)=>a+p.basic-p.unpaidDed+p.normalPay,0))}</td><td class="n">${sum('otPay')}</td><td class="n">${sum('leavePay')}</td><td></td><td class="n">${sum('gross')}</td><td class="n">${sum('totalDed')}</td><td class="n">${sum('net')}</td><td colspan="2"></td></tr></tfoot></table>${window.payTot?payTot(P):''}`;
 }
 async function markPaid(empId,half){
