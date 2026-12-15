@@ -473,14 +473,18 @@ function dashAlert(){
   let c=$('#ktDash');
   if(!bad.length&&!missY&&!late.length){ if(c) c.remove(); return; }
   if(!c){ c=document.createElement('div'); c.id='ktDash'; c.className='hr-alert'; c.style.cssText='cursor:pointer;margin-bottom:12px'; host.prepend(c); }
-  c.onclick=()=>{ exp=bad[0]?bad[0].date:''; month=(bad[0]?bad[0].date:t).slice(0,7); const b=$('#nav [data-t="cash"]'); b&&b.click(); renderA(); setTimeout(()=>{ const k=$('#ktBox'); k&&k.scrollIntoView({block:'start'}); },60); };
+  c.onclick=()=>{ exp=bad[0]?bad[0].date:''; month=(bad[0]?bad[0].date:t).slice(0,7); const b=$('#nav [data-t="kt"]'); b&&b.click(); renderA(); setTimeout(()=>{ const k=$('#ktBox'); k&&k.scrollIntoView({block:'start'}); },60); };
   c.innerHTML=`💵 <b>Closing cashier:</b> ${bad.length?`duit kurang ${bad.map(r=>`${dlab(r.date)} (${RM(-ed(r))})`).join(', ')}`:''}${bad.length&&missY?' · ':''}${missY?`belum closing ${dlab(yo)}`:''}${(bad.length||missY)&&late.length?' · ':''}${late.length?`${RM(lateT)} floating belum masuk bank lebih 5 hari`:''} — <u>semak</u>`;
 }
 let ready=false;
 window.addEventListener('alfaz:owner',()=>{
   if(ready) return; ready=true; fs=firebase.firestore();
-  const sec=$('#t-cash'); if(!sec) return;
+  // Tab sendiri: Closing cashier (dulu dalam Kewangan)
+  const nav=$('#nav'); if(!nav) return;
+  if(!nav.querySelector('[data-t="kt"]')){ const b=document.createElement('button'); b.dataset.t='kt'; b.textContent='Closing cashier'; (nav.querySelector('[data-t="cash"]')||nav.querySelector('[data-t="set"]')).before(b); }
+  const sec=document.createElement('section'); sec.id='t-kt'; sec.className='hide'; $('main').appendChild(sec);
   const box=document.createElement('div'); box.className='card'; box.id='ktBox'; sec.prepend(box);
+  if(location.hash==='#kt'){ const b=$('#nav [data-t="kt"]'); b&&b.click(); }
   wireA(box); renderA();
   fs.doc('kaunterf/_def').onSnapshot(d=>{ if(d.exists) DEF={...DEF,...d.data()}; defReady=true; if(!setOpen) renderA(); syncCash(); dashAlert(); },()=>{ defReady=true; syncCash(); });
   fs.collection('kaunter').orderBy('date','desc').limit(400).onSnapshot(s=>{

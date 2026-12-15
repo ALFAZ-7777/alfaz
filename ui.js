@@ -81,6 +81,7 @@ leave:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M
 money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>',
 menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
 cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
+cashier:'<rect x="3" y="10" width="18" height="10" rx="2"/><path d="M6 10V5h8v5M9 7.5h2M7 15h2M11 15h2M15 15h2"/>',
 badge:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-1.8 1.9-2.7 3.5-2.7s2.9.9 3.5 2.7M15 10h3M15 14h3"/>',
 users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.4.2 4 1.8 4.6 4.5"/>',
 gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
@@ -130,6 +131,7 @@ function openMenu(){
   ${nav.querySelector('[data-t="menu"]')?`<button type="button" data-g="menu">${svg('list')}Senarai Menu</button>`:''}
   ${nav.querySelector('[data-t="kos"]')?`<button type="button" data-g="kos">${svg('tag')}Kira Kos &amp; Untung</button>`:''}
   <div class="sh-h">Duit</div>
+  ${nav.querySelector('[data-t="kt"]')?`<button type="button" data-g="kt">${svg('cashier')}Closing cashier</button>`:''}
   ${nav.querySelector('[data-t="cash"]')?`<button type="button" data-g="cash">${svg('money')}Kewangan</button>`:''}
   ${nav.querySelector('[data-t="zakat"]')?`<button type="button" data-g="zakat">${svg('moon')}Zakat perniagaan</button>`:''}
   <hr>
