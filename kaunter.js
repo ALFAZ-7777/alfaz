@@ -477,6 +477,8 @@ function dashAlert(){
   c.innerHTML=`💵 <b>Closing cashier:</b> ${bad.length?`duit kurang ${bad.map(r=>`${dlab(r.date)} (${RM(-ed(r))})`).join(', ')}`:''}${bad.length&&missY?' · ':''}${missY?`belum closing ${dlab(yo)}`:''}${(bad.length||missY)&&late.length?' · ':''}${late.length?`${RM(lateT)} floating belum masuk bank lebih 5 hari`:''} — <u>semak</u>`;
 }
 let ready=false;
+// Untuk kad Utama (home.js)
+window.alfazKt={rows:()=>rows,ed:r=>ed(r),TOL,bday,prevD,lastOpen:d=>lastOpen(d),isClosed:d=>isClosed(d),ready:()=>okRows};
 window.addEventListener('alfaz:owner',()=>{
   if(ready) return; ready=true; fs=firebase.firestore();
   // Tab sendiri: Closing cashier (dulu dalam Kewangan)
@@ -489,7 +491,7 @@ window.addEventListener('alfaz:owner',()=>{
   fs.doc('kaunterf/_def').onSnapshot(d=>{ if(d.exists) DEF={...DEF,...d.data()}; defReady=true; if(!setOpen) renderA(); syncCash(); dashAlert(); },()=>{ defReady=true; syncCash(); });
   fs.collection('kaunter').orderBy('date','desc').limit(400).onSnapshot(s=>{
     s.docChanges().forEach(c=>c.type==='removed'?rows.delete(c.doc.id):rows.set(c.doc.id,{...c.doc.data(),date:c.doc.id}));
-    okRows=true; renderA(); syncCash(); dashAlert();
+    okRows=true; renderA(); syncCash(); dashAlert(); window.dispatchEvent(new Event('alfaz:kt'));
   },err=>{ box.innerHTML=`<h2>💵 Closing cashier</h2><div class="err">${E(errTxt(err))}</div>`; });
   window.addEventListener('alfaz:cash',()=>{ cashReady=true; syncCash(); });
   if(typeof window.renderDash==='function'){ const o=window.renderDash; window.renderDash=function(){ const r=o.apply(this,arguments); try{dashAlert();}catch(_){} return r; }; }

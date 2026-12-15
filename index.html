@@ -286,6 +286,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <option value="0">Ahad</option><option value="1">Isnin</option><option value="2">Selasa</option><option value="3">Rabu</option>
         <option value="4">Khamis</option><option value="5">Jumaat</option><option value="6">Sabtu</option><option value="-1">Tiada</option></select></div>
       <div class="online-only" hidden><label>Rehat auto untuk punch kad (minit)</label><input name="punchBrk" type="number" min="0" step="5"></div>
+      <div><label>Sasaran kos gaji (% jualan)</label><input name="labTgt" type="number" min="5" max="80" step="1" placeholder="30"></div>
       <div style="grid-column:1/-1"><h2 style="margin:8px 0 0">Gandaan bayaran</h2></div>
       <div><label>Hari biasa – jam normal</label><input name="m_normal_n" type="number" step="0.1"></div>
       <div><label>Hari biasa – OT</label><input name="m_normal_ot" type="number" step="0.1"></div>
@@ -347,7 +348,7 @@ const KEY='sistemGaji.v1';
 const DEFAULT={
   settings:{company:'Syarikat Saya',coSSM:'202603153971 (AS0516563-X)',coAddr:'349 Jalan Belakang Hospital, 23000 Dungun, Terengganu',coTel:'019-581 3004',restDay:0,
     m_normal_n:1,m_normal_ot:1.5,m_rest_n:2,m_rest_ot:2,m_ph_n:2,m_ph_ot:3,
-    epfE:11,epfR:13,socsoE:0.5,socsoR:1.75,eisE:0.2,eisR:0.2,socsoCap:6000,punchBrk:60,geoOn:false,geoLat:null,geoLng:null,geoRadius:50,geoMode:'block',
+    epfE:11,epfR:13,socsoE:0.5,socsoR:1.75,eisE:0.2,eisR:0.2,socsoCap:6000,punchBrk:60,labTgt:30,geoOn:false,geoLat:null,geoLng:null,geoRadius:50,geoMode:'block',
     otMinMin:0,otMaxDay:0,otMaxMonth:0,otRateMin:0,otRateMax:0,
     attAmt:0,attSL:0,attEL:1,attAL:0},
   employees:[],times:[],leaves:[],holidays:[],adj:{},paid:{}
@@ -1273,6 +1274,7 @@ setTimeout(function(){
 <script src="kaunter.js"></script>
 <script src="hr3.js"></script>
 <script src="sop.js"></script>
+<script src="home.js"></script>
 <script>/* skrin pembuka: buang selepas semua skrip siap (elak paparan lama berkelip) */
 (function(){var c=document.getElementById('bootCss');if(c)c.remove();if(!(window.firebase&&window.FIREBASE_CONFIG)){var b=document.getElementById('boot');if(b)b.remove();}})();</script>
 <!-- /ONLINE -->

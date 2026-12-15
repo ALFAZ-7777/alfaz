@@ -44,6 +44,7 @@ css.textContent=`
 .cl-note{font-size:12px;color:var(--muted);margin:-4px 2px 10px}`;
 document.head.appendChild(css);
 
+let okCl=false; window.alfazStok={has:d=>closings.has(d),ready:()=>okCl};
 let fs=null, who='', bahan=new Map(), closings=new Map(), unsubB=null, unsubC=null, boxes=new Set(), mode='count', day='', draft={}, dirty=false, okB=false, canEdit=true, canSend=true;
 // Hari closing bertukar pukul 9 malam (MYT): closing dari 9 malam hingga sebelum 9 malam esok dikira untuk tarikh mula (closing dibuat selepas 9 malam)
 const cday=ms=>new Date((+ms||0)+(8-21)*3600e3).toISOString().slice(0,10);
@@ -197,7 +198,7 @@ function start(name){
   if(unsubB) return;
   const fail=err=>boxes.forEach(b=>{ const el=b.querySelector('.cl-body'); if(el) el.innerHTML=`<div class="err">Tidak dapat membaca stok harian: ${E(errTxt(err))}</div>`; });
   unsubB=fs.collection('bahan').onSnapshot(s=>{ s.docChanges().forEach(c=>c.type==='removed'?bahan.delete(c.doc.id):bahan.set(c.doc.id,{id:c.doc.id,...c.doc.data()})); okB=true; renderAll(); },fail);
-  unsubC=fs.collection('closing').orderBy('date','desc').limit(60).onSnapshot(s=>{ s.docChanges().forEach(c=>c.type==='removed'?closings.delete(c.doc.id):closings.set(c.doc.id,c.doc.data())); renderAll(); },fail);
+  unsubC=fs.collection('closing').orderBy('date','desc').limit(60).onSnapshot(s=>{ s.docChanges().forEach(c=>c.type==='removed'?closings.delete(c.doc.id):closings.set(c.doc.id,c.doc.data())); okCl=true; renderAll(); window.dispatchEvent(new Event('alfaz:stok')); },fail);
 }
 // Tukar ke hari closing baru secara automatik pukul 9 malam (jika tiada perubahan belum disimpan)
 setInterval(()=>{ const c=cday(Date.now()); if(autoDay&&day===autoDay&&c!==day&&!dirty){ day=autoDay=c; renderAll(true); } },30000);
