@@ -236,6 +236,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <h2 style="margin:0;flex:1">Senarai rekod</h2>
       <select id="timeFilterEmp" class="empSel" style="width:auto" onchange="renderTime()"></select>
       <input type="month" id="timeMonth" style="width:auto" onchange="renderTime()">
+      <select id="timeHalf" style="width:auto" onchange="renderTime()"><option value="0">Sebulan</option><option value="1">1–15</option><option value="2">16–akhir</option></select>
       <button class="btn" onclick="copyAll()">Salin semua jam</button>
     </div>
     <div class="tbl" id="timeList"></div>
@@ -769,9 +770,14 @@ function resetTimeForm(keep){
   if(keep){f.elements.emp.value=e; if(d){const n=new Date(d+'T00:00');n.setDate(n.getDate()+1);f.elements.date.value=ymd(n);autoDayType(f);}}
   else {f.elements.date.value=today(); autoDayType(f);}
 }
+function timeRows(){
+  const m=$('#timeMonth').value, fe=$('#timeFilterEmp').value, h=+($('#timeHalf')?.value||0), [a,b]=periodRange(m,h);
+  const o=$('#timeHalf')?.options[2]; if(o) o.textContent='16–'+lastDay(m);
+  return db.times.filter(t=>t.date>=a&&t.date<=b&&(!fe||t.emp===fe));
+}
 function renderTime(){
   const m=$('#timeMonth').value, fe=$('#timeFilterEmp').value;
-  const rows=db.times.filter(t=>t.date.startsWith(m)&&(!fe||t.emp===fe)).sort((a,b)=>a.date.localeCompare(b.date)||(emp(a.emp)?.name||'').localeCompare(emp(b.emp)?.name||''));
+  const rows=timeRows().sort((a,b)=>a.date.localeCompare(b.date)||(emp(a.emp)?.name||'').localeCompare(emp(b.emp)?.name||''));
   let T={total:0,ot:0,normalPay:0,otPay:0};
   const body=rows.map(t=>{const p=timePay(t);T.total+=p.total;T.ot+=p.otPaid;T.normalPay+=p.normalPay;T.otPay+=p.otPay;
     const otCell=(p.otUnpaid>0.001?`<b>${hrs(p.otPaid)}</b> <span class="tag warn" title="${hrs(p.otUnpaid)} jam melebihi had OT, tidak dibayar">&#9888; (${hrs(p.ot)})</span>`:(p.ot?'<b>'+hrs(p.ot)+'</b>':'–'))+(otAdd(t)?` <span class="tag pri" title="OT tambahan oleh admin">+${hrs(otAdd(t))} admin</span>`:'');

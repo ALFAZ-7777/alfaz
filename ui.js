@@ -203,19 +203,21 @@ css2.textContent=`
 .tl-sub{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .tl-sub .tag{font-size:11px;padding:1px 7px}
 .tl-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 12px}.tl-sum div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 6px;text-align:center;min-width:0}.tl-sum b{display:block;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tl-sum span{font-size:11.5px;color:var(--muted);line-height:1.2;display:block;margin-top:2px}.tl-sum small{font-size:10.5px}
-.tl-sum b small{font-size:11px;font-weight:600;color:var(--muted)}
+.tl-sum b.tl-pay{font-size:14.5px;letter-spacing:-.2px}
+.tl-sum b small{font-size:10px;font-weight:600;color:var(--muted)}
 .tl-tot{display:flex;justify-content:space-between;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--pri-soft);font-size:14px;font-weight:600}
 .tl-act{display:grid;gap:8px}
 .tl-act button{width:100%;padding:12px;font-size:16px}`;
 document.head.appendChild(css2);
 const HM=h=>{const t=Math.round((+h||0)*60);return t<60?t+'m':Math.floor(t/60)+'j'+(t%60?' '+String(t%60).padStart(2,'0')+'m':'');};
+const HT=h=>h>=100?Math.round(h)+'j':HM(h);
 const HARI_P=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
 function compactTime(){
   const el=$('#timeList'); if(!el||!isPhone()) return;
   const m=$('#timeMonth').value, fe=$('#timeFilterEmp').value;
-  const rows=db.times.filter(t=>t.date.startsWith(m)&&(!fe||t.emp===fe))
+  const rows=timeRows()
     .sort((a,b)=>b.date.localeCompare(a.date)||(emp(a.emp)?.name||'').localeCompare(emp(b.emp)?.name||''));
-  if(!rows.length){ el.innerHTML='<div class="empty">Tiada rekod untuk bulan ini.</div>'; return; }
+  if(!rows.length){ el.innerHTML='<div class="empty">Tiada rekod untuk tempoh ini.</div>'; return; }
   const by={}; rows.forEach(t=>(by[t.date]=by[t.date]||[]).push(t));
   let TH=0,TO=0,TR=0;
   const html=Object.keys(by).map(d=>{
@@ -238,7 +240,7 @@ function compactTime(){
     return `<div class="tl-day"><span>${HARI_P[dt.getDay()]}, ${dt.getDate()} ${MONTHS[dt.getMonth()]}</span><span>${by[d].length} rekod · ${HM(dh)}</span></div><div class="tl-list">${items}</div>`;
   }).join('');
   const nD=new Set(rows.map(t=>t.emp+'|'+t.date)).size, nS=new Set(rows.map(t=>t.emp)).size;
-  const sum=`<div class="tl-sum"><div><b>${nD}</b><span>${fe||nS<2?'Hari kerja':`Hari kerja<br><small>(${nS} staff)</small>`}</span></div><div><b>${HM(TH)}</b><span>Jumlah jam</span></div><div><b>${HM(TO)}</b><span>OT</span></div><div><b><small>RM</small>&nbsp;${Math.round(TR).toLocaleString('en-MY')}</b><span>Bayaran</span></div></div>`;
+  const sum=`<div class="tl-sum"><div><b>${nD}</b><span>${fe||nS<2?'Hari kerja':`Hari kerja<br><small>(${nS} staff)</small>`}</span></div><div><b>${HT(TH)}</b><span>Jumlah jam</span></div><div><b>${HT(TO)}</b><span>OT</span></div><div><b class="tl-pay">${TR>=10000?`<small>RM</small>${(TR/1000).toFixed(1)}k`:`<small>RM</small>${Math.round(TR).toLocaleString('en-MY')}`}</b><span>Bayaran</span></div></div>`;
   el.innerHTML=sum+html+`<div class="tl-tot"><span>Jumlah: ${nD} hari · ${HM(TH)} · OT ${HM(TO)}</span><span>${rm(TR)}</span></div>`;
 }
 // ketik rekod → pilihan Edit / Salin / Padam
