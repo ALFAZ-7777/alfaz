@@ -28,13 +28,13 @@ css.textContent=`
 @media (prefers-color-scheme: dark){:root{--pri:#3dbb72;--pri-soft:#15301f;--brand:#0b3d24}}
 header{background:var(--brand);border-bottom:0}
 .top h1{color:#fff}
-.hdr-logo{height:34px;width:auto;background:#fff;border-radius:8px;padding:3px 6px;flex:none}
+.hdr-logo{height:34px;width:auto;flex:none}
 .top .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
 nav button{color:rgba(255,255,255,.75)}
 nav button.on{color:#fff;border-bottom:3px solid var(--gold)}
 .stat{border-top:3px solid var(--gold)}
 .sync{color:rgba(255,255,255,.85)}
-.logo-card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:16px 20px;width:min(280px,80%);margin:8px auto 24px}
+.logo-card{width:min(300px,80%);margin:8px auto 24px;border-radius:16px;box-shadow:0 2px 10px rgba(0,0,0,.12);line-height:0}
 .logo-card img{display:block;width:100%;height:auto}
 `;
 document.head.appendChild(css);
