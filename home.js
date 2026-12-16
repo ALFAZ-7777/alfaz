@@ -174,6 +174,18 @@ function own(){
   // kerja lebih 11 jam: 7 hari lepas
   if(typeof longDays==='function'){ const f=addD(td,-6), N=db.employees.filter(e=>longDays(e.id,f,td).length);
     if(N.length) items.push(['time',`⏱ <b>${N.length} staff kerja lebih ${typeof LONG_H!=='undefined'?LONG_H:11} jam</b>`,'7 hari lepas · '+N.slice(0,4).map(e=>E(String(e.name).split(' ')[0])).join(', ')]); }
+  // tak punch masuk pada hari bekerja (7 hari lepas, tidak termasuk hari ini & hari mohon cuti)
+  try{ const T=db.times||[], K=window.alfazKt, rd=String(db.settings.restDay??''), miss=new Map();
+    const work=d=>String(new Date(d+'T00:00').getDay())!==rd&&!(typeof isHoliday==='function'&&isHoliday(d))&&!(K&&K.isClosed&&K.isClosed(d))&&T.some(t=>t.date===d);
+    const L=(db.employees||[]).filter(e=>T.some(t=>t.emp===e.id&&t.date>=addD(td,-30)));
+    for(let i=7;i>=1;i--){ const d=addD(td,-i); if(!work(d)) continue;
+      L.forEach(e=>{ if(e.start&&e.start>d||e.end&&e.end<d) return;
+        if(T.some(t=>t.emp===e.id&&t.date===d)) return;
+        if((db.leaves||[]).some(l=>l.emp===e.id&&l.status!=='R'&&l.from<=d&&l.to>=d)) return;
+        (miss.get(e)||miss.set(e,[]).get(e)).push(d); }); }
+    if(miss.size){ const n=[...miss.values()].reduce((a,x)=>a+x.length,0);
+      items.push(['time',`🚫 <b>${miss.size} staff tak punch masuk</b> · ${n} hari`,'7 hari lepas, tiada cuti · '+[...miss].map(([e,ds])=>E(String(e.name).split(/[ /]/)[0])+' ('+ds.map(d=>+d.slice(8)).join(', ')+'/'+ds[ds.length-1].slice(5,7)+')').join(', ')]); }
+  }catch(e){ console.error(e); }
   el.innerHTML=items.map(([g,t,s])=>`<div data-go="${g}">${t}<span class="hm-sub">${s}</span></div>`).join('');
   count();
 }
