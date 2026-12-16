@@ -117,6 +117,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   dialog[open]{position:absolute;inset:0;border:0;max-width:none;width:100%;background:#fff;color:#000}
   .noprint{display:none!important}
 }
+.ca-days{margin-top:10px}
+.ca-dh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:13px}
+.ca-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
+.ca-d{display:flex;flex-direction:column;align-items:center;padding:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);cursor:pointer;font:inherit}
+.ca-d b{font-size:16px;line-height:1.1}.ca-d small{font-size:10.5px;color:var(--muted)}
+.ca-d.on{background:var(--pri);border-color:var(--pri);color:#fff}.ca-d.on small{color:#fff;opacity:.85}
 </style>
 <style id="bootCss">body>header,body>main{visibility:hidden}
 #boot{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0a5430}
@@ -657,7 +663,9 @@ function copyAll(){
     <div><label>Tempoh</label><div class="row" style="gap:6px 18px">
       <label ${lbl}><input type="radio" name="caHalf" value="1" ${chk} checked>1–15</label>
       <label ${lbl}><input type="radio" name="caHalf" value="2" ${chk}>16–${lastDay(m)}</label>
-      <label ${lbl}><input type="radio" name="caHalf" value="0" ${chk}>Sebulan ${esc(monthLabel(m))}</label></div></div>
+      <label ${lbl}><input type="radio" name="caHalf" value="0" ${chk}>Sebulan ${esc(monthLabel(m))}</label>
+      <label ${lbl}><input type="radio" name="caHalf" value="-1" ${chk}>Pilih hari</label></div>
+      <div id="caDays" class="ca-days" hidden></div></div>
     <div id="caSrc" class="muted"></div>
     <div><label>Kepada</label>
       <div class="row" style="gap:6px 18px"><label ${lbl}><input type="checkbox" id="caAll" ${chk}><b>Semua</b></label></div>
@@ -669,14 +677,23 @@ function copyAll(){
   const f=$('#caForm');
   const half=()=>+f.querySelector('input[name=caHalf]:checked').value;
   const boxes=()=>[...f.querySelectorAll('#caTo input')];
+  const picked=new Set();
+  const buildDays=()=>{
+    const src=$('#caFrom').value, ds=[...new Set(db.times.filter(t=>t.emp===src&&t.date.startsWith(m)).map(t=>t.date))].sort();
+    [...picked].forEach(d=>{ if(!ds.includes(d)) picked.delete(d); });
+    const wd=['Ahd','Isn','Sel','Rab','Kha','Jum','Sab'];
+    $('#caDays').innerHTML=ds.length?`<div class="ca-dh"><span class="muted">Tekan hari yang nak disalin</span><button type="button" class="btn sm" data-all>${ds.every(d=>picked.has(d))?'Kosongkan':'Pilih semua'}</button></div><div class="ca-dl">${ds.map(d=>`<button type="button" class="ca-d${picked.has(d)?' on':''}" data-d="${d}"><b>${+d.slice(8)}</b><small>${wd[new Date(d+'T00:00').getDay()]}</small></button>`).join('')}</div>`:'<span class="muted">Tiada rekod bulan ini.</span>';
+    $('#caDays').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const d=b.dataset.d; picked.has(d)?picked.delete(d):picked.add(d); buildDays(); update();});
+    const all=$('#caDays').querySelector('[data-all]'); if(all) all.onclick=()=>{const every=ds.every(d=>picked.has(d)); ds.forEach(d=>every?picked.delete(d):picked.add(d)); buildDays(); update();};
+  };
   const buildTo=()=>{
     const was=new Set(boxes().filter(b=>b.checked).map(b=>b.value)), src=$('#caFrom').value;
     $('#caTo').innerHTML=db.employees.filter(e=>e.id!==src).map(e=>`<label ${lbl}><input type="checkbox" value="${e.id}" ${chk}${was.has(e.id)?' checked':''}>${esc(e.name)}</label>`).join('');
     boxes().forEach(b=>b.onchange=update);
   };
   const plan=()=>{
-    const [from,to]=periodRange(m,half()), src=$('#caFrom').value, replace=$('#caReplace').checked;
-    const recs=db.times.filter(t=>t.emp===src&&t.date>=from&&t.date<=to).sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in));
+    const pick=half()<0, [from,to]=periodRange(m,pick?0:half()), src=$('#caFrom').value, replace=$('#caReplace').checked;
+    const recs=db.times.filter(t=>t.emp===src&&t.date>=from&&t.date<=to&&(!pick||picked.has(t.date))).sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in));
     const targets=boxes().filter(b=>b.checked).map(b=>{
       const e=emp(b.value), had=new Set(db.times.filter(t=>t.emp===e.id).map(t=>t.date));
       const add=[], dup=new Set(), cuti=new Set(), repl=new Set();
@@ -693,14 +710,15 @@ function copyAll(){
   function update(){
     const p=plan(), bx=boxes(), n=p.targets.reduce((a,t)=>a+t.add.length,0);
     $('#caAll').checked=bx.length>0&&bx.every(b=>b.checked);
-    $('#caSrc').textContent=`${emp($('#caFrom').value).name} ada ${p.recs.length} rekod dalam tempoh ${ddmm(p.from)} – ${ddmm(p.to)}.`;
+    $('#caDays').hidden=half()>=0;
+    $('#caSrc').textContent=half()<0?(picked.size?`${picked.size} hari dipilih · ${p.recs.length} rekod ${emp($('#caFrom').value).name}.`:'Belum pilih hari.'):`${emp($('#caFrom').value).name} ada ${p.recs.length} rekod dalam tempoh ${ddmm(p.from)} – ${ddmm(p.to)}.`;
     $('#caPrev').innerHTML=p.targets.length?'<b>Pratonton:</b><br>'+p.targets.map(t=>`${esc(t.e.name)}: ${t.add.length} rekod${
       t.repl.length?` <span style="color:var(--warn)">(${t.repl.length} hari diganti)</span>`:''}${
       t.dup.length?`<br><span style="color:var(--warn);font-size:13px">&#9888; ${t.dup.length} hari dilangkau, sudah ada rekod: ${dl(t.dup)}</span>`:''}${
       t.cuti.length?`<br><span style="color:var(--warn);font-size:13px">&#9888; ${t.cuti.length} hari dilangkau, bercuti: ${dl(t.cuti)}</span>`:''}`).join('<br>'):'';
     $('#caBtn').textContent=n?`Salin ${n} rekod`:'Salin'; $('#caBtn').disabled=!n;
   }
-  $('#caFrom').onchange=()=>{buildTo();update();};
+  $('#caFrom').onchange=()=>{buildTo();buildDays();update();};
   f.querySelectorAll('input[name=caHalf]').forEach(r=>r.onchange=update);
   $('#caReplace').onchange=update;
   $('#caAll').onchange=e=>{boxes().forEach(b=>b.checked=e.target.checked);update();};
@@ -712,7 +730,7 @@ function copyAll(){
     });
     save(); dlg.close(); render(); notify(`${n} rekod disalin ke ${p.targets.filter(t=>t.add.length).length} pekerja.`);
   };
-  buildTo(); dlg.showModal(); update();
+  buildTo(); buildDays(); dlg.showModal(); update();
 }
 function autoDayType(f){
   const d=f.elements.date.value; if(!d) return;
