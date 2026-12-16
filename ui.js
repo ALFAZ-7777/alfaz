@@ -202,6 +202,8 @@ css2.textContent=`
 .tl-rm{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
 .tl-sub{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .tl-sub .tag{font-size:11px;padding:1px 7px}
+.tl-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 12px}.tl-sum div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 6px;text-align:center;min-width:0}.tl-sum b{display:block;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tl-sum span{font-size:11.5px;color:var(--muted);line-height:1.2;display:block;margin-top:2px}.tl-sum small{font-size:10.5px}
+.tl-sum b small{font-size:11px;font-weight:600;color:var(--muted)}
 .tl-tot{display:flex;justify-content:space-between;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--pri-soft);font-size:14px;font-weight:600}
 .tl-act{display:grid;gap:8px}
 .tl-act button{width:100%;padding:12px;font-size:16px}`;
@@ -235,7 +237,9 @@ function compactTime(){
     const dt=new Date(d+'T00:00');
     return `<div class="tl-day"><span>${HARI_P[dt.getDay()]}, ${dt.getDate()} ${MONTHS[dt.getMonth()]}</span><span>${by[d].length} rekod · ${HM(dh)}</span></div><div class="tl-list">${items}</div>`;
   }).join('');
-  el.innerHTML=html+`<div class="tl-tot"><span>Jumlah: ${HM(TH)} · OT ${HM(TO)}</span><span>${rm(TR)}</span></div>`;
+  const nD=new Set(rows.map(t=>t.emp+'|'+t.date)).size, nS=new Set(rows.map(t=>t.emp)).size;
+  const sum=`<div class="tl-sum"><div><b>${nD}</b><span>${fe||nS<2?'Hari kerja':`Hari kerja<br><small>(${nS} staff)</small>`}</span></div><div><b>${HM(TH)}</b><span>Jumlah jam</span></div><div><b>${HM(TO)}</b><span>OT</span></div><div><b><small>RM</small>&nbsp;${Math.round(TR).toLocaleString('en-MY')}</b><span>Bayaran</span></div></div>`;
+  el.innerHTML=sum+html+`<div class="tl-tot"><span>Jumlah: ${nD} hari · ${HM(TH)} · OT ${HM(TO)}</span><span>${rm(TR)}</span></div>`;
 }
 // ketik rekod → pilihan Edit / Salin / Padam
 document.addEventListener('click',e=>{

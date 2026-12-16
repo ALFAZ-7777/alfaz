@@ -760,7 +760,8 @@ function renderTime(){
     const tc=(t.type==='normal'?'':`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`)+(p.total>16?' <span class="tag bad">&#9888; Semak masa keluar</span>':dayHours(t.emp,t.date)>LONG_H+0.001?` <span class="tag bad">&#9888; Lebih ${LONG_H} jam</span>`:'');
     return `<tr><td>${t.date}</td><td>${esc(emp(t.emp)?.name||'?')}</td><td>${tc}</td><td>${t.in} – ${t.out}${geoTag(t)}</td><td class="n">${hrs(p.total)}</td><td class="n">${otCell}</td><td class="n">${rm(p.normalPay)}</td><td class="n">${rm(p.otPay)}</td>
     <td><button class="btn sm" onclick="editTime('${t.id}')">Edit</button> <button class="btn sm" onclick="copyTime('${t.id}')">Salin</button> <button class="btn sm bad" onclick="delTime('${t.id}')">Padam</button></td></tr>`;}).join('');
-  $('#timeList').innerHTML=rows.length?`<table><thead><tr><th>Tarikh</th><th>Pekerja</th><th>Hari</th><th>Masa</th><th class="n">Jam</th><th class="n">OT dibayar</th><th class="n">Bayaran biasa</th><th class="n">Bayaran OT</th><th></th></tr></thead><tbody>${body}</tbody>
+  const nD=new Set(rows.map(t=>t.emp+'|'+t.date)).size;
+  $('#timeList').innerHTML=rows.length?`<div class="muted" style="margin:0 0 8px;font-weight:600">${nD} hari kerja · ${rows.length} rekod</div><table><thead><tr><th>Tarikh</th><th>Pekerja</th><th>Hari</th><th>Masa</th><th class="n">Jam</th><th class="n">OT dibayar</th><th class="n">Bayaran biasa</th><th class="n">Bayaran OT</th><th></th></tr></thead><tbody>${body}</tbody>
   <tfoot><tr><td colspan="4">Jumlah</td><td class="n">${hrs(T.total)}</td><td class="n">${hrs(T.ot)}</td><td class="n">${rm(T.normalPay)}</td><td class="n">${rm(T.otPay)}</td><td></td></tr></tfoot></table>`
   :'<div class="empty">Tiada rekod untuk bulan ini.</div>';
 }
