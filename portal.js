@@ -1,0 +1,143 @@
+/* Alfaz Sistem — Portal staff: 5 tab di bawah (Utama, Kerja, Cuti, Gaji, Saya).
+   Kad dibina oleh modul lain (online.js, hr.js, kaunter.js, shop.js, closing.js, ...); fail ini hanya
+   memindahkan kad ke tab yang betul, menambah kad "Tugasan hari ini" dan melipat borang yang jarang guna. */
+(function(){
+const $=s=>document.querySelector(s);
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TABS=[['home','🏠','Utama'],['work','🧰','Kerja'],['leave','📅','Cuti'],['pay','💰','Gaji'],['me','👤','Saya']];
+// Segmen dalam tab Kerja: [id kad, label]
+const SEG=[['ktBoxM','💵 Closing'],['closeBoxM','📦 Stok'],['shopBoxM','🛒 Perlu beli'],['wasteBoxM','🗑 Wastage'],['leaveBoxM','📅 Cuti staff']];
+
+const css=document.createElement('style');
+css.textContent=`
+body.pt-on #gate{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+.pt-pane[hidden]{display:none!important}
+#ptNav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px max(4px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px))}
+#ptNav button{background:none;border:0;color:var(--muted);font:600 11.5px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;cursor:pointer;position:relative}
+#ptNav button i{font-style:normal;font-size:20px;line-height:1.1;filter:grayscale(1);opacity:.75}
+#ptNav button.on{color:var(--ok)}#ptNav button.on i{filter:none;opacity:1}
+#ptNav .d{position:absolute;top:0;left:calc(50% + 6px);background:var(--bad);color:#fff;border-radius:99px;font-size:10px;line-height:16px;min-width:16px;padding:0 4px}
+#ptSeg{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px;scrollbar-width:none}
+#ptSeg::-webkit-scrollbar{display:none}
+#ptSeg button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:7px 13px;font:600 13px system-ui,sans-serif;cursor:pointer}
+#ptSeg button.on{background:var(--ok);border-color:var(--ok);color:#06240f}
+#ptSeg button .d{display:inline-block;background:var(--warn);color:#1d1400;border-radius:99px;font-size:10.5px;padding:0 6px;margin-left:4px}
+.pt-task{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.pt-task:first-of-type{border-top:0}
+.pt-task .ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--bg);flex:none;font-size:16px}
+.pt-task .tx{flex:1;min-width:0}.pt-task .tx small{display:block;color:var(--muted);font-size:12.5px}
+.pt-ban{border-radius:12px;padding:10px 12px;font-size:14px;cursor:pointer;margin-bottom:12px}
+.pt-fold>h2{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pt-fold>h2:after{content:"＋ Buka";font:600 12.5px system-ui,sans-serif;color:var(--ok);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.pt-fold.open>h2:after{content:"✕ Tutup";color:var(--muted)}
+.pt-fold:not(.open)>form{display:none!important}
+#ptOut{width:100%;color:var(--bad)}
+`;
+document.head.appendChild(css);
+
+let me=null, tab='home', seg='', panes=null, busy=false, tm=null;
+try{ tab=sessionStorage.getItem('alfaz.ptTab')||'home'; seg=sessionStorage.getItem('alfaz.ptSeg')||''; }catch(e){}
+
+// tab untuk setiap kad (ikut id atau elemen di dalamnya)
+function where(c){
+  const id=c.id||'';
+  if(c.querySelector('#pIn')||id==='sdNote'||id==='ptTask'||id==='ptBan'||id==='sdAtt') return 'home';
+  if(SEG.some(s=>s[0]===id)||id==='ktMgr'||id==='mgrNav') return 'work';
+  if(c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
+  if(id==='sdDocs'||id==='sdLoan'||c.querySelector('#stTimes')) return 'pay';
+  if(id==='sdProf'||id==='sdSop'||id==='ptMe') return 'me';
+  return 'home';
+}
+const ORD=['ptBan','sdNote','PUNCH','ptTask','sdAtt', 'stBal','stLeaves','stLeave', 'sdDocs','stTimes','sdLoan', 'sdProf','sdSop','ptMe'];
+const key=c=>c.id||(c.querySelector('#pIn')?'PUNCH':c.querySelector('#stBal')?'stBal':c.querySelector('#stLeaves')?'stLeaves':c.querySelector('#stLeave')?'stLeave':c.querySelector('#stTimes')?'stTimes':'');
+
+function init(){
+  const g=$('#gate'); if(!g||!$('#pIn')) return false;
+  if(g.querySelector('.pt-pane')) return true;
+  panes={};
+  const head=g.firstElementChild; // baris "Hai, nama" + log keluar
+  TABS.forEach(([k])=>{ const p=document.createElement('div'); p.className='pt-pane'; p.dataset.p=k; g.appendChild(p); panes[k]=p; });
+  const sg=document.createElement('div'); sg.id='ptSeg'; panes.work.appendChild(sg);
+  sg.onclick=e=>{ const b=e.target.closest('[data-s]'); if(b){ seg=b.dataset.s; try{ sessionStorage.setItem('alfaz.ptSeg',seg); }catch(_){} apply(); window.scrollTo(0,0); } };
+  // tugasan
+  const t=document.createElement('div'); t.className='card'; t.id='ptTask'; panes.home.appendChild(t);
+  t.onclick=e=>{ const r=e.target.closest('[data-go]'); if(r) go(r.dataset.go,r.dataset.seg); };
+  // Saya: log keluar
+  const lo=$('#stLo'); if(lo) lo.hidden=true;
+  const m=document.createElement('div'); m.id='ptMe'; m.innerHTML='<button type="button" class="btn" id="ptOut">Log keluar</button>'; panes.me.appendChild(m);
+  m.querySelector('#ptOut').onclick=()=>{ const b=$('#stLo'); if(b) b.click(); };
+  // nav bawah
+  let n=$('#ptNav'); if(n) n.remove(); n=document.createElement('nav'); n.id='ptNav';
+  n.innerHTML=TABS.map(([k,i,l])=>`<button type="button" data-t="${k}"><i>${i}</i>${l}</button>`).join('');
+  n.onclick=e=>{ const b=e.target.closest('[data-t]'); if(b) go(b.dataset.t); };
+  document.body.appendChild(n); document.body.classList.add('pt-on');
+  // lipat borang yang jarang guna
+  g.addEventListener('click',e=>{ const h=e.target.closest('.pt-fold>h2'); if(h){ h.parentElement.classList.toggle('open'); } });
+  sort(); return true;
+}
+function sort(){
+  if(!panes) return; busy=true;
+  const g=$('#gate');
+  [...g.children].forEach(c=>{ if(c.classList.contains('card')||c.id==='mgrNav'||c.id==='sdNote') panes[where(c)].appendChild(c); });
+  const put=(p,L)=>{ L.forEach((c,i)=>{ if(p.children[i]!==c) p.insertBefore(c,p.children[i]||null); }); };
+  // kad yang dimasukkan oleh modul lain ke dalam pane yang salah
+  Object.entries(panes).forEach(([k,p])=>[...p.children].forEach(c=>{ if(c.id==='ptSeg') return; const w=where(c); if(w!==k) panes[w].appendChild(c); }));
+  ['home','leave','pay','me'].forEach(k=>{ const p=panes[k]; put(p,[...p.children].sort((a,b)=>{ const x=ORD.indexOf(key(a)), y=ORD.indexOf(key(b)); return (x<0?50:x)-(y<0?50:y); })); });
+  const f=panes.leave.querySelector('#stLeave'); if(f){ const c=f.closest('.card'); if(!c.classList.contains('pt-fold')){ c.classList.add('pt-fold'); const h=c.querySelector('h2'); if(h) h.textContent='📝 Mohon cuti'; } }
+  const ln=$('#sdLoan'); if(ln&&!ln.classList.contains('pt-fold')) ln.classList.add('pt-fold');
+  busy=false;
+}
+function tasks(){
+  const t=$('#ptTask'); if(!t) return 0; const R=[]; let todo=0;
+  const kt=$('#ktBoxM'); if(kt&&kt.innerHTML){ const b=!!kt.querySelector('[data-start]'); if(b) todo++;
+    R.push(['work','ktBoxM','💵','Closing cashier',b?'Belum dibuat · selepas urus niaga tamat':'Sudah lengkap',b?'<span class="tag warn">Belum</span>':'<span class="tag ok">✔ Siap</span>']); }
+  const cl=$('#closeBoxM'); if(cl){ const S=window.alfazStok, td=typeof today==='function'?today():''; const d=S&&S.ready()&&td?S.has(td):null; if(d===false) todo++;
+    R.push(['work','closeBoxM','📦','Stok harian','Kira baki bahan sebelum balik',d==null?'':d?'<span class="tag ok">✔ Siap</span>':'<span class="tag warn">Belum</span>']); }
+  const sh=$('#shopBoxM'); if(sh){ const n=+((sh.querySelector('.sh-head h2 .tag')||{}).textContent||0);
+    R.push(['work','shopBoxM','🛒','Perlu beli',n?n+' barang perlu dibeli':'Tekan untuk tambah barang',n?`<span class="tag">${n}</span>`:'']); }
+  const sp=$('#sdSop'); const su=sp?(sp.querySelector('h2 .tag.bad')||{}).textContent||'':'';
+  if(su) R.push(['me','','📘','SOP kedai',su+' · baca & tekan "Saya faham"','<span class="tag bad">Baru</span>']);
+  t.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;margin-top:0">📋 Tugasan hari ini ${todo?`<span class="tag warn">${todo} belum</span>`:R.length?'<span class="tag ok">✔ Beres</span>':''}</h2>`+
+    (R.length?R.map(([g,s,i,n,sub,tg])=>`<div class="pt-task" data-go="${g}" data-seg="${s}"><span class="ic">${i}</span><div class="tx"><b>${n}</b><small>${E(sub)}</small></div>${tg}</div>`).join(''):'<div class="muted">Tiada tugasan untuk anda hari ini.</div>');
+  // banner maklumat belum lengkap (di Utama)
+  const pf=$('#sdProf'), miss=pf?(pf.querySelector('h2 .tag.warn')||{}).textContent||'':'';
+  let bn=$('#ptBan'); if(miss){ if(!bn){ bn=document.createElement('div'); bn.id='ptBan'; bn.className='pt-ban'; bn.style.cssText='background:var(--warn-soft);color:var(--warn)'; bn.onclick=()=>go('me'); panes.home.prepend(bn); }
+    bn.innerHTML=`👤 <b>Maklumat saya:</b> ${E(miss)} · <u>isi sekarang</u>${$('#sdProf .dg-st,#sdProf [data-dg]')?' 🎁':''}`; } else if(bn) bn.remove();
+  return todo;
+}
+function apply(){
+  if(!panes) return;
+  TABS.forEach(([k])=>panes[k].hidden=k!==tab);
+  document.querySelectorAll('#ptNav [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  // segmen kerja
+  const have=SEG.filter(([id])=>document.getElementById(id));
+  if(!have.some(s=>s[0]===seg)) seg=have[0]?have[0][0]:'';
+  const todoK=!!($('#ktBoxM [data-start]')), todoS=(()=>{ const S=window.alfazStok; return $('#closeBoxM')&&S&&S.ready()&&typeof today==='function'&&!S.has(today()); })();
+  const sg=$('#ptSeg'); if(sg){ sg.hidden=have.length<2;
+    sg.innerHTML=have.map(([id,l])=>`<button type="button" data-s="${id}" class="${id===seg?'on':''}">${l}${(id==='ktBoxM'&&todoK)||(id==='closeBoxM'&&todoS)?'<span class="d">!</span>':''}</button>`).join(''); }
+  SEG.forEach(([id])=>{ const c=document.getElementById(id); if(c) c.hidden=id!==seg; });
+  const km=$('#ktMgr'); if(km) km.hidden=seg!=='ktBoxM';
+  const mn=$('#mgrNav'); if(mn&&mn.style.display!=='none') mn.style.display='none';
+  if(!have.length&&panes.work.querySelector('#ptSeg')){ let e=$('#ptWorkE'); if(!e){ e=document.createElement('div'); e.id='ptWorkE'; e.className='card muted'; e.textContent='Tiada tugasan kerja untuk akaun anda.'; panes.work.appendChild(e); } } else { const e=$('#ptWorkE'); if(e) e.remove(); }
+  const n=tasks(), b=$('#ptNav [data-t="work"]'); if(b){ let d=b.querySelector('.d'); if(n){ if(!d){ d=document.createElement('span'); d.className='d'; b.appendChild(d); } d.textContent=n; } else if(d) d.remove(); }
+}
+function go(t,s){ tab=t; if(s) seg=s; try{ sessionStorage.setItem('alfaz.ptTab',tab); if(s) sessionStorage.setItem('alfaz.ptSeg',seg); }catch(_){} apply(); window.scrollTo(0,0); }
+const later=()=>{ if(busy) return; clearTimeout(tm); tm=setTimeout(()=>{ if(!init()) return; sort(); apply(); if(obs) obs.takeRecords(); },60); };
+
+let obs=null;
+window.addEventListener('alfaz:staff',ev=>{
+  me=ev.detail||{}; if(!me.empId) return;
+  const g=$('#gate'); if(!g) return;
+  if(!obs){ obs=new MutationObserver(ms=>{ if(busy) return;
+      // abaikan jam berdetik & kandungan yang dilukis oleh fail ini sendiri
+      if(ms.every(m=>{ const t=m.target.nodeType===1?m.target:m.target.parentElement; return !t||t.closest('#ptTask,#ptSeg,#ptBan,#stClock,#stDate,#stStatus,#stGeo'); })) return;
+      later(); });
+    obs.observe(g,{childList:true,subtree:true}); }
+  ['alfaz:stok'].forEach(x=>window.addEventListener(x,later));
+  later();
+});
+// bila log keluar / skrin lain dipaparkan: buang nav bawah
+new MutationObserver(()=>{ if(!$('#pIn')&&$('#ptNav')){ $('#ptNav').remove(); document.body.classList.remove('pt-on'); panes=null; } })
+  .observe(document.body,{childList:true,subtree:false});
+setInterval(()=>{ if(panes&&!$('#pIn')){ const n=$('#ptNav'); if(n) n.remove(); document.body.classList.remove('pt-on'); panes=null; } },2000);
+})();
