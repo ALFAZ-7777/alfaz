@@ -254,14 +254,20 @@ const loaded=()=>{ clearTimeout(loadTimer); loadTimer=null; }; // selepas siap d
 window.addEventListener('error',e=>{ lastErr=e.message||String(e); if(loadTimer) loadFail('Ralat: '+lastErr); });
 window.addEventListener('unhandledrejection',e=>{ lastErr=msg(e.reason); if(loadTimer) loadFail('Ralat: '+lastErr); });
 
-let registering=false;
+let registering=false, isMainOwner=false, ADM=new Set();
+const setMode=m=>{ try{ sessionStorage.setItem('alfaz.mode',m); }catch(_){} location.reload(); };
+window.alfazMode=setMode;
 auth.onAuthStateChanged(async user=>{
   if(registering) return;
   if(!user){ role=null; loaded(); return showLogin(); }
   loading();
   try{
     const o=await fs.doc('config/owner').get();
-    if(o.exists&&o.data().uid===user.uid){ role='owner'; startOwner(user); }
+    if(o.exists&&o.data().uid===user.uid){ role='owner'; isMainOwner=true; startOwner(user); return; }
+    let adm=false; try{ adm=(await fs.doc('admins/'+user.uid).get()).exists; }catch(_){}
+    window.alfazAdmin=adm;
+    let mode=''; try{ mode=sessionStorage.getItem('alfaz.mode')||''; }catch(_){}
+    if(adm&&mode!=='staff'){ role='owner'; startOwner(user); }
     else { role='staff'; startStaff(user); }
   }catch(e){ loadFail(msg(e)); }
 });
@@ -376,6 +382,8 @@ function startOwner(user){
   syncEl=document.createElement('span'); syncEl.className='sync'; syncEl.textContent='✔ Dalam talian';
   const lo=document.createElement('button'); lo.className='btn sm'; lo.textContent='Log keluar'; lo.onclick=logout;
   top.append(syncEl,lo);
+  if(!isMainOwner){ const ps=document.createElement('button'); ps.className='btn sm'; ps.id='toPortal'; ps.textContent='Portal staff'; ps.onclick=()=>setMode('staff'); top.insertBefore(ps,lo); }
+  fs.collection('admins').onSnapshot(q=>{ ADM=new Set(q.docs.map(d=>d.id)); renderAcc(); },()=>{});
   document.querySelector('#t-set .card:last-child p.muted').textContent='Data disimpan dalam talian dan sama di semua peranti. "Simpan Backup" masih boleh digunakan untuk salinan tambahan, atau untuk memindahkan data dari versi lama.';
   const fail=e=>{ setSync('⚠ '+msg(e),true); if(!ready) loadFail(msg(e)); };
   fs.doc('state/main').onSnapshot(s=>{
@@ -451,10 +459,11 @@ accCard.innerHTML=`<h2>Akaun staff (punch kad &amp; mohon cuti)</h2>
 document.querySelector('#t-emp .card').after(accCard); document.querySelector('#t-emp .card').after(reqCard);
 function renderAcc(){
   const el=$('#accList'); if(!el) return;
-  el.innerHTML=db.employees.length?`<table><thead><tr><th>Pekerja</th><th>ID log masuk</th><th>PIN</th><th>Status</th><th></th></tr></thead><tbody>${db.employees.map(e=>{
+  el.innerHTML=db.employees.length?`<table><thead><tr><th>Pekerja</th><th>ID log masuk</th><th>PIN</th><th>Status</th><th>Admin</th><th></th></tr></thead><tbody>${db.employees.map(e=>{
     const on=e.uid&&e.access!==false;
     return `<tr><td><b>${esc(e.name)}</b>${e.phone?`<div class="muted" style="font-size:12px">${esc(e.phone)}</div>`:''}</td><td>${e.login?esc(e.login):'–'}</td><td>${e.uid?esc(e.pin||''):'–'}</td>
     <td>${!e.uid?'<span class="tag pri">Tiada akaun</span>':on?'<span class="tag ok">Aktif</span>':'<span class="tag bad">Akses dibuang</span>'}</td>
+    <td>${on?(ADM.has(e.uid)?`<span class="tag ok">✔ Admin</span>${isMainOwner?` <button class="btn sm" onclick="accAdmin('${e.id}',false)">Buang</button>`:''}`:isMainOwner?`<button class="btn sm" onclick="accAdmin('${e.id}',true)">Jadikan admin</button>`:'–'):'–'}</td>
     <td>${!e.uid?`<button class="btn sm pri" onclick="accCreate('${e.id}')">Cipta akaun</button>`:
       on?`<button class="btn sm" onclick="accPin('${e.id}')">Tukar PIN</button> <button class="btn sm bad" onclick="accRevoke('${e.id}')">Buang akses</button>`:
       `<button class="btn sm ok" onclick="accRestore('${e.id}')">Beri akses semula</button>`}</td></tr>`;}).join('')}</tbody></table>`
@@ -545,7 +554,12 @@ window.accPin=id=>{
     (emp(id)||e).pin=pin; save(); render();
   });
 };
-window.accRevoke=id=>{ const e=emp(id); if(!confirm(`Buang akses ${e.name}? Dia tidak lagi boleh punch kad atau mohon cuti.`)) return; e.access=false; save(); render(); };
+window.accRevoke=id=>{ const e=emp(id); if(!confirm(`Buang akses ${e.name}? Dia tidak lagi boleh punch kad atau mohon cuti.`)) return; e.access=false; save(); render();
+  if(e.uid&&ADM.has(e.uid)&&isMainOwner) fs.doc('admins/'+e.uid).delete().catch(err=>alert('Gagal buang admin: '+msg(err))); };
+window.accAdmin=async(id,on)=>{ const e=emp(id); if(!e||!e.uid||!isMainOwner) return;
+  if(!confirm(on?`Jadikan ${e.name} admin?\n\nDia boleh nampak dan ubah SEMUA data (gaji, kewangan, tetapan, akaun staff) bila log masuk dengan ID "${e.login}". Butang "Portal staff" ada untuk punch.`:`Buang akses admin ${e.name}? Dia kembali jadi staff biasa.`)) return;
+  try{ on?await fs.doc('admins/'+e.uid).set({emp:e.id,name:e.name,login:e.login||'',at:Date.now()}):await fs.doc('admins/'+e.uid).delete(); }
+  catch(err){ alert('Gagal: '+(err.code==='permission-denied'?'tiada kebenaran — pastikan rules Firestore terkini sudah ditampal.':msg(err))); } };
 window.accRestore=id=>{ emp(id).access=true; save(); render(); };
 
 /* =====================================================================

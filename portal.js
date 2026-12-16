@@ -41,14 +41,14 @@ try{ tab=sessionStorage.getItem('alfaz.ptTab')||'home'; seg=sessionStorage.getIt
 // tab untuk setiap kad (ikut id atau elemen di dalamnya)
 function where(c){
   const id=c.id||'';
-  if(c.querySelector('#pIn')||id==='sdNote'||id==='ptTask'||id==='ptBan'||id==='sdAtt'||id==='sdMiss') return 'home';
+  if(c.querySelector('#pIn')||id==='ptAdm2'||id==='sdNote'||id==='ptTask'||id==='ptBan'||id==='sdAtt'||id==='sdMiss') return 'home';
   if(SEG.some(s=>s[0]===id)||id==='ktMgr'||id==='mgrNav') return 'work';
   if(c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
   if(id==='sdDocs'||id==='sdLoan'||c.querySelector('#stTimes')) return 'pay';
   if(id==='sdProf'||id==='sdSop'||id==='ptMe') return 'me';
   return 'home';
 }
-const ORD=['ptBan','sdNote','PUNCH','sdMiss','ptTask','sdAtt', 'stBal','stLeaves','stLeave', 'sdDocs','stTimes','sdLoan', 'sdProf','sdSop','ptMe'];
+const ORD=['ptAdm2','ptBan','sdNote','PUNCH','sdMiss','ptTask','sdAtt', 'stBal','stLeaves','stLeave', 'sdDocs','stTimes','sdLoan', 'sdProf','sdSop','ptMe'];
 const key=c=>c.id||(c.querySelector('#pIn')?'PUNCH':c.querySelector('#stBal')?'stBal':c.querySelector('#stLeaves')?'stLeaves':c.querySelector('#stLeave')?'stLeave':c.querySelector('#stTimes')?'stTimes':'');
 
 function init(){
@@ -64,7 +64,9 @@ function init(){
   t.onclick=e=>{ const r=e.target.closest('[data-go]'); if(r) go(r.dataset.go,r.dataset.seg); };
   // Saya: log keluar
   const lo=$('#stLo'); if(lo) lo.hidden=true;
-  const m=document.createElement('div'); m.id='ptMe'; m.innerHTML='<button type="button" class="btn" id="ptOut">Log keluar</button>'; panes.me.appendChild(m);
+  const m=document.createElement('div'); m.id='ptMe'; m.innerHTML=(window.alfazAdmin?'<button type="button" class="btn pri" id="ptAdm" style="width:100%;margin-bottom:10px">🛠 Buka app admin</button>':'')+'<button type="button" class="btn" id="ptOut">Log keluar</button>';
+  if(window.alfazAdmin){ const k=m.querySelector('#ptAdm'); k.onclick=()=>window.alfazMode&&window.alfazMode('admin');
+    const a=document.createElement('button'); a.type='button'; a.id='ptAdm2'; a.className='pt-ban'; a.style.cssText='width:100%;text-align:left;border:0;background:var(--pri-soft);color:var(--text);font:inherit;cursor:pointer'; a.innerHTML='🛠 Anda admin · <u>buka app admin</u>'; a.onclick=k.onclick; panes.home.prepend(a); } panes.me.appendChild(m);
   m.querySelector('#ptOut').onclick=()=>{ const b=$('#stLo'); if(b) b.click(); };
   // nav bawah
   let n=$('#ptNav'); if(n) n.remove(); n=document.createElement('nav'); n.id='ptNav';

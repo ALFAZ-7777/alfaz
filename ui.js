@@ -138,6 +138,7 @@ function openMenu(){
   <button type="button" data-g="set">${svg('gear')}Tetapan</button><hr>
   <button type="button" data-a="save">${svg('save')}Simpan backup</button>
   <button type="button" data-a="load">${svg('load')}Muat backup</button><hr>
+  ${$('#toPortal')?`<button type="button" data-a="portal">${svg('clock')}Portal staff (punch)</button>`:''}
   <div class="who"></div>
   ${window.appLogout?`<button type="button" data-a="out" style="color:var(--bad)">${svg('out')}Log keluar</button>`:''}</div>`;
   sh.querySelector('.who').textContent=[(sync&&sync.textContent)||'',who&&who.email||''].filter(Boolean).join(' · ');
@@ -150,7 +151,8 @@ sh.onclick=e=>{
   if(a){ sh.hidden=true;
     if(a.dataset.a==='save') window.exportData&&exportData();
     if(a.dataset.a==='load') window.importDlg&&importDlg();
-    if(a.dataset.a==='out') window.appLogout&&appLogout(); }
+    if(a.dataset.a==='out') window.appLogout&&appLogout();
+    if(a.dataset.a==='portal') window.alfazMode&&alfazMode('staff'); }
 };
 const mb=document.createElement('button'); mb.type='button'; mb.id='mBtn'; mb.setAttribute('aria-label','Menu');
 mb.innerHTML=svg('menu')+'<span class="dot"></span>'; mb.onclick=openMenu;
