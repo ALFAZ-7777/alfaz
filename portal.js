@@ -41,14 +41,14 @@ try{ tab=sessionStorage.getItem('alfaz.ptTab')||'home'; seg=sessionStorage.getIt
 // tab untuk setiap kad (ikut id atau elemen di dalamnya)
 function where(c){
   const id=c.id||'';
-  if(c.querySelector('#pIn')||id==='sdNote'||id==='ptTask'||id==='ptBan'||id==='sdAtt') return 'home';
+  if(c.querySelector('#pIn')||id==='sdNote'||id==='ptTask'||id==='ptBan'||id==='sdAtt'||id==='sdMiss') return 'home';
   if(SEG.some(s=>s[0]===id)||id==='ktMgr'||id==='mgrNav') return 'work';
   if(c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
   if(id==='sdDocs'||id==='sdLoan'||c.querySelector('#stTimes')) return 'pay';
   if(id==='sdProf'||id==='sdSop'||id==='ptMe') return 'me';
   return 'home';
 }
-const ORD=['ptBan','sdNote','PUNCH','ptTask','sdAtt', 'stBal','stLeaves','stLeave', 'sdDocs','stTimes','sdLoan', 'sdProf','sdSop','ptMe'];
+const ORD=['ptBan','sdNote','PUNCH','sdMiss','ptTask','sdAtt', 'stBal','stLeaves','stLeave', 'sdDocs','stTimes','sdLoan', 'sdProf','sdSop','ptMe'];
 const key=c=>c.id||(c.querySelector('#pIn')?'PUNCH':c.querySelector('#stBal')?'stBal':c.querySelector('#stLeaves')?'stLeaves':c.querySelector('#stLeave')?'stLeave':c.querySelector('#stTimes')?'stTimes':'');
 
 function init(){

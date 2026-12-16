@@ -692,5 +692,32 @@ function renderStaff(){
   const rows=ts.map(x=>`<tr><td>${ddmm(x.date)}</td><td>${esc(x.in)}</td><td>${x.out?esc(x.out):'<span class="tag ok">sedang bekerja</span>'}</td></tr>`).join('');
   $('#stTimes').innerHTML=ts.length?`<table><thead><tr><th>Tarikh</th><th>Masuk</th><th>Keluar</th></tr></thead><tbody>${rows}</tbody></table>`
     :'<div class="empty">Tiada rekod dalam tempoh ini.</div>';
+  staffMiss(today);
+}
+/* Peringatan staff: hari bekerja tanpa punch (7 hari lepas, kecuali hari mohon cuti) */
+function staffMiss(today){
+  const host=$('#pIn')&&$('#pIn').closest('.card'); if(!host) return;
+  const T=[...myT].map(([id,d])=>normTime(id,d)), first=T.reduce((a,t)=>!a||t.date<a?t.date:a,'');
+  const addD=(d,n)=>{ const x=new Date(d+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
+  const K=window.alfazKt, rd=String(db.settings.restDay??''), L=[...myL.values()], miss=[];
+  if(first&&T.some(t=>t.date>=addD(today,-30))) for(let i=7;i>=1;i--){ const d=addD(today,-i);
+    if(d<first||(me.end&&me.end<d)) continue;
+    if(String(new Date(d+'T00:00').getDay())===rd||(db.holidays||[]).some(h=>h.date===d)) continue;
+    if(K&&K.isClosed&&K.isClosed(d)) continue;
+    if(T.some(t=>t.date===d)||L.some(l=>l.status!=='R'&&l.from<=d&&l.to>=d)) continue;
+    miss.push(d); }
+  let c=$('#sdMiss');
+  if(!miss.length){ if(c) c.remove(); return; }
+  if(!c){ c=document.createElement('div'); c.className='card'; c.id='sdMiss'; host.after(c); }
+  const HR=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+  const html=`<h2 style="margin-top:0">⚠️ Tak punch masuk <span class="tag bad">${miss.length} hari</span></h2>
+    <div class="muted" style="font-size:13.5px;margin-bottom:10px">Tiada rekod punch dan tiada permohonan cuti pada hari bekerja ini (7 hari lepas). Kalau anda cuti, tekan tarikh untuk mohon cuti. Kalau terlupa punch, maklumkan majikan.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">${miss.map(d=>`<button type="button" class="btn sm" data-mlv="${d}" style="border-color:color-mix(in srgb,var(--bad) 45%,var(--line))">${HR[new Date(d+"T00:00").getDay()]}, ${d.slice(8,10)}/${d.slice(5,7)} · <b style="color:var(--ok)">Mohon cuti</b></button>`).join('')}</div>`;
+  if(c.dataset.h!==html){ c.dataset.h=html; c.innerHTML=html; }
+  c.onclick=e=>{ const b=e.target.closest('[data-mlv]'); if(!b) return; const d=b.dataset.mlv;
+    const nav=document.querySelector('#ptNav [data-t="leave"]'); if(nav) nav.click();
+    const f=$('#stLeave'); if(!f) return; const cd=f.closest('.card'); if(cd) cd.classList.add('open');
+    $('#slFrom').value=d; $('#slTo').value=d; ['input','change'].forEach(ev=>{ $('#slFrom').dispatchEvent(new Event(ev,{bubbles:true})); $('#slTo').dispatchEvent(new Event(ev,{bubbles:true})); });
+    setTimeout(()=>{ (cd||f).scrollIntoView({block:'start',behavior:'smooth'}); },60); };
 }
 })();
