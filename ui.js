@@ -314,7 +314,7 @@ function compactEmp(){
     const pay=isMonthly(e)?rm(e.basic)+'/bln':rm(e.rate)+'/jam', on=e.uid&&e.access!==false;
     const st=!online?'':!e.uid?'<span class="tag" style="background:var(--bg);color:var(--muted);border:1px solid var(--line)">Tiada akaun</span>':on?`<span class="tag ok">ID: ${esc(e.login||'')}</span>`:'<span class="tag bad">Akses dibuang</span>';
     return `<div class="tl-it" data-em="${e.id}"><div class="tl-nm">${esc(e.name)}</div><div class="tl-rm">${pay}</div>
-      <div class="tl-sub">${e.pos?`<span>${esc(e.pos)}</span>`:''}${e.role==='manager'?'<span class="tag pri">Manager</span>':''}${e.end?`<span class="tag warn">Berhenti ${e.end.slice(8,10)}/${e.end.slice(5,7)}/${e.end.slice(0,4)}</span>`:''}<span>${e.freq==='monthly'?'Bayar bulanan':'Bayar 15 hari'}</span>${e.phone?`<span>· ${esc(e.phone)}</span>`:''}${st}</div></div>`;}).join('')}</div>
+      <div class="tl-sub">${e.pos?`<span>${esc(e.pos)}</span>`:''}${e.role==='manager'?'<span class="tag pri">Manager</span>':''}${e.uid&&window.alfazAdm&&alfazAdm.has(e.uid)?'<span class="tag ok">🛠 Admin</span>':''}${e.end?`<span class="tag warn">Berhenti ${e.end.slice(8,10)}/${e.end.slice(5,7)}/${e.end.slice(0,4)}</span>`:''}<span>${e.freq==='monthly'?'Bayar bulanan':'Bayar 15 hari'}</span>${e.phone?`<span>· ${esc(e.phone)}</span>`:''}${st}</div></div>`;}).join('')}</div>
     <div class="tl-tot"><span>Jumlah pekerja</span><span>${db.employees.length}</span></div>`;
 }
 document.addEventListener('click',e=>{
@@ -323,7 +323,9 @@ document.addEventListener('click',e=>{
   const online=typeof window.accCreate==='function', on=x.uid&&x.access!==false, B=[['Edit maklumat pekerja','pri',()=>editEmp(x.id)]];
   if(online){
     if(!x.uid) B.push(['Cipta akaun staff','',()=>accCreate(x.id)]);
-    else if(on){ B.push(['Tukar PIN','',()=>accPin(x.id)]); B.push(['Buang akses','bad',()=>accRevoke(x.id)]); }
+    else if(on){ B.push(['Tukar PIN','',()=>accPin(x.id)]);
+      if(window.alfazAdm&&alfazAdm.main()) B.push(alfazAdm.has(x.uid)?['🛠 Buang akses admin','bad',()=>accAdmin(x.id,false)]:['🛠 Jadikan admin','',()=>accAdmin(x.id,true)]);
+      B.push(['Buang akses','bad',()=>accRevoke(x.id)]); }
     else B.push(['Beri akses semula','ok',()=>accRestore(x.id)]);
   }
   B.push(['Padam pekerja','bad',()=>delEmp(x.id)]);

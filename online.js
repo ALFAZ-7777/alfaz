@@ -383,7 +383,8 @@ function startOwner(user){
   const lo=document.createElement('button'); lo.className='btn sm'; lo.textContent='Log keluar'; lo.onclick=logout;
   top.append(syncEl,lo);
   if(!isMainOwner){ const ps=document.createElement('button'); ps.className='btn sm'; ps.id='toPortal'; ps.textContent='Portal staff'; ps.onclick=()=>setMode('staff'); top.insertBefore(ps,lo); }
-  fs.collection('admins').onSnapshot(q=>{ ADM=new Set(q.docs.map(d=>d.id)); renderAcc(); },()=>{});
+  fs.collection('admins').onSnapshot(q=>{ ADM=new Set(q.docs.map(d=>d.id)); try{ renderEmp(); }catch(_){ renderAcc(); } },()=>{});
+  window.alfazAdm={has:u=>ADM.has(u),main:()=>isMainOwner};
   document.querySelector('#t-set .card:last-child p.muted').textContent='Data disimpan dalam talian dan sama di semua peranti. "Simpan Backup" masih boleh digunakan untuk salinan tambahan, atau untuk memindahkan data dari versi lama.';
   const fail=e=>{ setSync('⚠ '+msg(e),true); if(!ready) loadFail(msg(e)); };
   fs.doc('state/main').onSnapshot(s=>{
