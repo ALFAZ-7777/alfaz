@@ -193,6 +193,11 @@ css.textContent=`.sp-it{border-top:1px solid var(--line)}.sp-it:first-child{bord
 .sp-sw.on{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}.sp-sw.on i{background:var(--ok)}.sp-sw.on i::after{left:14px}
 .sp-r{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
 .sp-f{display:flex;gap:8px}.sp-f select{width:auto}
+.sp-nag{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
+.sp-nb{background:var(--card);color:var(--text);border-radius:18px;padding:22px 18px 16px;width:100%;max-width:380px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.sp-nb h2{margin:8px 0 4px}.sp-nb p{margin:0 0 12px;font-size:14px}
+.sp-nl{display:grid;gap:6px;margin-bottom:14px;text-align:left;max-height:40vh;overflow:auto}
+.sp-nl div{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}.sp-nl b{flex:1}
 #sdSop .sp-h{padding:9px 0}#sdSop .sp-it .sp-body{border:0;padding:0 2px}`;
 document.head.appendChild(css);
 
@@ -211,7 +216,18 @@ window.addEventListener('alfaz:owner',()=>{
 let sOn=false;
 window.addEventListener('alfaz:staff',ev=>{
   const me=ev.detail||{}; if(sOn||!me.empId) return; sOn=true;
-  const f=firebase.firestore(); let L=[], R=new Map(), op='';
+  const f=firebase.firestore(); let L=[], R=new Map(), op='', gL=false, gR=false, nag=false;
+  /* Peringatan wajib baca SOP: sekali setiap kali portal dibuka */
+  const remind=S=>{ if(nag||!gL||!gR) return; const U=S.filter(s=>(R.get(s.id)||0)<(s.at||0)); if(!U.length) return; nag=true;
+    const o=document.createElement('div'); o.id='sopNag'; o.className='sp-nag';
+    o.innerHTML=`<div class="sp-nb" role="dialog" aria-modal="true"><div style="font-size:34px;line-height:1">📘</div><h2>Wajib baca SOP</h2>
+      <p class="muted">Ada <b>${U.length} SOP</b> yang anda belum baca. Sila baca dan tekan <b>"Saya faham"</b>.</p>
+      <div class="sp-nl">${U.map(s=>`<div><span>${E(s.icon||'📘')}</span><b>${E(s.title)}</b><span class="tag bad">${R.has(s.id)?'Dikemas kini':'Baru'}</span></div>`).join('')}</div>
+      <button type="button" class="btn pri" data-go style="width:100%">Baca sekarang</button><button type="button" class="btn" data-x style="width:100%;margin-top:8px">Nanti</button></div>`;
+    o.onclick=e=>{ if(e.target.closest('[data-go]')){ o.remove(); const t=document.querySelector('#ptNav [data-t="me"]'); if(t) t.click(); op=U[0].id; draw();
+        setTimeout(()=>{ const h=document.querySelector('#sdSop [data-o="'+op+'"]'); if(h) h.scrollIntoView({block:'start',behavior:'smooth'}); },60); }
+      else if(e.target.closest('[data-x]')||e.target===o) o.remove(); };
+    document.body.appendChild(o); };
   const draw=()=>{ let c=document.getElementById('sdSop');
     if(!L.length){ if(c) c.remove(); return; }
     if(!c){ const h=$('#pIn')&&$('#pIn').closest('.card'); if(!h) return; c=document.createElement('div'); c.className='card'; c.id='sdSop'; h.after(c); }
@@ -224,8 +240,9 @@ window.addEventListener('alfaz:staff',ev=>{
       if(b){ const s=L.find(x=>x.id===b.dataset.f); b.disabled=true;
         try{ await f.doc('sopread/'+s.id+'_'+me.empId).set({s:s.id,emp:me.empId,name:me.name||'',at:Date.now(),v:s.at||0}); R.set(s.id,s.at||0); op=''; draw(); }
         catch(err){ b.disabled=false; alert('Gagal: '+(err.code==='permission-denied'?'tiada kebenaran':err.message)); } return; }
-      const h=e.target.closest('[data-o]'); if(h){ op=op===h.dataset.o?'':h.dataset.o; draw(); if(op) h.scrollIntoView({block:'nearest'}); } }; };
-  f.collection('sop').where('on','==',true).onSnapshot(q=>{ L=q.docs.map(d=>({id:d.id,...d.data()})); draw(); },()=>{});
-  f.collection('sopread').where('emp','==',me.empId).onSnapshot(q=>{ R=new Map(q.docs.map(d=>[d.data().s,d.data().v||0])); draw(); },()=>{});
+      const h=e.target.closest('[data-o]'); if(h){ op=op===h.dataset.o?'':h.dataset.o; draw(); if(op) h.scrollIntoView({block:'nearest'}); } };
+    remind(S); };
+  f.collection('sop').where('on','==',true).onSnapshot(q=>{ L=q.docs.map(d=>({id:d.id,...d.data()})); gL=true; draw(); },()=>{});
+  f.collection('sopread').where('emp','==',me.empId).onSnapshot(q=>{ R=new Map(q.docs.map(d=>[d.data().s,d.data().v||0])); gR=true; draw(); },()=>{});
 });
 })();
