@@ -315,6 +315,13 @@ save=function(){
     .catch(e=>{ setSync('⚠ Gagal simpan: '+msg(e),true); alert('Gagal simpan ke pangkalan data: '+msg(e)); });
 };
 
+// Kekalkan objek pekerja yang sama (ikut id) bila data baru sampai dari pelayan, supaya kod yang
+// sedang menunggu (cth. cipta akaun) tidak mengubah objek lama yang sudah dibuang dari db.employees.
+function keepRefs(cur,next){
+  const old=new Map((cur||[]).map(e=>[e.id,e]));
+  return next.map(n=>{ const o=old.get(n.id); if(!o||o===n) return n;
+    Object.keys(o).forEach(k=>{ if(!(k in n)) delete o[k]; }); return Object.assign(o,n); });
+}
 function liveRender(){
   if(!ready) return;
   const a=document.activeElement;
@@ -373,7 +380,7 @@ function startOwner(user){
   const fail=e=>{ setSync('⚠ '+msg(e),true); if(!ready) loadFail(msg(e)); };
   fs.doc('state/main').onSnapshot(s=>{
     const d=s.data();
-    if(d){ db.settings={...DEFAULT.settings,...d.settings}; db.employees=d.employees||[]; db.holidays=d.holidays||[]; db.adj=d.adj||{}; db.paid=d.paid||{}; lastState=J(stateObj()); }
+    if(d){ db.settings={...DEFAULT.settings,...d.settings}; db.employees=keepRefs(db.employees,d.employees||[]); db.holidays=d.holidays||[]; db.adj=d.adj||{}; db.paid=d.paid||{}; lastState=J(stateObj()); }
     else lastState=null;
     rebuildTimes(); gotAll('s'); liveRender();
   },fail);
@@ -524,7 +531,8 @@ window.accCreate=id=>{
     }
     await a.signOut();
     if(db.employees.some(x=>x.uid===cr.user.uid&&x.id!==id)) throw new Error('Akaun ini sudah disambung kepada pekerja lain.');
-    Object.assign(e,{uid:cr.user.uid,login,pin,access:true}); save(); render();
+    // ambil semula rekod terkini: data dari pelayan mungkin sampai semasa menunggu di atas
+    Object.assign(emp(id)||e,{uid:cr.user.uid,login,pin,access:true}); save(); render();
     if(again) return alert(`Akaun ${login} disambung semula kepada ${e.name}.`);
     alert(`Akaun dicipta.\n\nBeri kepada ${e.name}:\nPautan: ${location.origin+location.pathname}\nID: ${login}\nPIN: ${pin}`);
   });
@@ -534,7 +542,7 @@ window.accPin=id=>{
   accDialog(`Tukar PIN – ${esc(e.name)}`,`<div><label for="acPin">PIN baru (6 digit)</label><input id="acPin" inputmode="numeric" required pattern="\\d{6}" maxlength="6"></div>`,async()=>{
     const pin=$('#acPin').value.trim(); if(!pinOk(pin)) throw new Error('PIN mesti 6 digit.');
     const a=await secAuth(); const cr=await a.signInWithEmailAndPassword(loginEmail(e.login),e.pin); await cr.user.updatePassword(pin); await a.signOut();
-    e.pin=pin; save(); render();
+    (emp(id)||e).pin=pin; save(); render();
   });
 };
 window.accRevoke=id=>{ const e=emp(id); if(!confirm(`Buang akses ${e.name}? Dia tidak lagi boleh punch kad atau mohon cuti.`)) return; e.access=false; save(); render(); };
