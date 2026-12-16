@@ -15,6 +15,11 @@ const HM=h=>{ const t=Math.round((+h||0)*60); return Math.floor(t/60)+'j'+(t%60?
 
 const css=document.createElement('style');
 css.textContent=`
+.ms-l{display:grid;gap:10px;max-height:60vh;overflow:auto}
+.ms-s{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.ms-n{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.ms-r{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.ms-r:first-of-type{border-top:0}
 #hmTop{display:grid;gap:12px;margin-bottom:14px}
 #hmTop .card{margin:0}
 .hm-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
@@ -68,7 +73,7 @@ function ensure(){
   const grab=()=>{ ['hrReq','hrBank','hrDash','ktDash'].forEach(id=>{ const el=document.getElementById(id); if(el&&el.parentElement===host) $('#hmActL').appendChild(el); }); if(top.parentElement===host&&host.firstElementChild!==top) host.prepend(top); count(); };
   new MutationObserver(grab).observe(host,{childList:true});
   new MutationObserver(count).observe($('#hmActL'),{childList:true});
-  $('#hmOwn').onclick=e=>{ const r=e.target.closest('[data-go]'); if(r) goT(r.dataset.go); };
+  $('#hmOwn').onclick=e=>{ const r=e.target.closest('[data-go]'); if(!r) return; if(r.dataset.go==='miss') return showMiss(); goT(r.dataset.go); };
   grab();
   return top;
 }
@@ -184,12 +189,31 @@ function own(){
         if((db.leaves||[]).some(l=>l.emp===e.id&&l.status!=='R'&&l.from<=d&&l.to>=d)) return;
         (miss.get(e)||miss.set(e,[]).get(e)).push(d); }); }
     if(miss.size){ const n=[...miss.values()].reduce((a,x)=>a+x.length,0);
-      items.push(['time',`🚫 <b>${miss.size} staff tak punch masuk</b> · ${n} hari`,'7 hari lepas, tiada cuti · '+[...miss].map(([e,ds])=>E(String(e.name).split(/[ /]/)[0])+' ('+ds.map(d=>+d.slice(8)).join(', ')+'/'+ds[ds.length-1].slice(5,7)+')').join(', ')]); }
+      MISS=miss; items.push(['miss',`🚫 <b>${miss.size} staff tak punch masuk</b> · ${n} hari`,'7 hari lepas, tiada cuti · '+[...miss].map(([e,ds])=>E(String(e.name).split(/[ /]/)[0])+' ('+ds.map(d=>+d.slice(8)).join(', ')+'/'+ds[ds.length-1].slice(5,7)+')').join(', ')]); }
+    else MISS=null;
   }catch(e){ console.error(e); }
   el.innerHTML=items.map(([g,t,s])=>`<div data-go="${g}">${t}<span class="hm-sub">${s}</span></div>`).join('');
   count();
 }
 
+/* Senarai staff tak punch (tekan dari Perlu tindakan) */
+let MISS=null;
+const HRI=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+function showMiss(){
+  if(!MISS||!window.dlg) return goT('time');
+  const n=[...MISS.values()].reduce((a,x)=>a+x.length,0);
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">🚫 Tak punch masuk</h2>
+    <div class="muted" style="font-size:13.5px;margin-bottom:12px">${MISS.size} staff · ${n} hari · 7 hari lepas, tiada cuti dimohon. Tekan <b>+ Jam</b> kalau staff terlupa punch, atau <b>Cuti</b> untuk rekod cuti.</div>
+    <div class="ms-l">${[...MISS].map(([e,ds])=>`<div class="ms-s"><div class="ms-n"><b>${E(e.name)}</b><span class="tag bad">${ds.length} hari</span></div>
+      ${ds.map(d=>`<div class="ms-r"><span>${HRI[new Date(d+'T00:00').getDay()]}, ${d.slice(8,10)}/${d.slice(5,7)}</span><button type="button" class="btn sm" data-mt="${e.id}|${d}">+ Jam</button><button type="button" class="btn sm" data-ml="${e.id}|${d}">Cuti</button></div>`).join('')}</div>`).join('')}</div>
+    <div class="row" style="margin-top:14px"><button type="button" class="btn" onclick="dlg.close()">Tutup</button></div>`;
+  $('#dlgBody').onclick=ev=>{ const b=ev.target.closest('[data-mt],[data-ml]'); if(!b) return; const [id,d]=(b.dataset.mt||b.dataset.ml).split('|'); dlg.close();
+    if(b.dataset.mt){ goT('time'); const f=$('#timeForm'); if(typeof resetTimeForm==='function') resetTimeForm(); f.elements.emp.value=id; f.elements.date.value=d; if(typeof autoDayType==='function') autoDayType(f);
+      const a=$('#t-time .m-add'); if(a&&a.offsetParent) a.click(); else f.scrollIntoView({behavior:'smooth'}); }
+    else { goT('leave'); const f=$('#leaveForm'); f.elements.emp.value=id; f.elements.from.value=d; f.elements.to.value=d; f.elements.from.dispatchEvent(new Event('change',{bubbles:true}));
+      const a=$('#t-leave .m-add'); if(a&&a.offsetParent) a.click(); else f.scrollIntoView({behavior:'smooth'}); } };
+  dlg.showModal();
+}
 function draw(){ if(!ensure()) return; try{ today(); }catch(e){ console.error(e); } try{ cost(); }catch(e){ console.error(e); } try{ own(); }catch(e){ console.error(e); } }
 let ready=false, tm=null; const later=()=>{ clearTimeout(tm); tm=setTimeout(draw,150); };
 window.addEventListener('alfaz:owner',()=>{
