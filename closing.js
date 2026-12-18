@@ -75,7 +75,7 @@ function countHTML(){
       <div class="cl-st ${s.k}" data-st="${b.id}">${E(s.t)}</div>
       <div class="cl-sub">min ${+b.min||0}${b.target?` · sasaran ${+b.target}`:''}${b.shop?` · ${E(b.shop)}`:''}</div></div>`; }).join('');
   return `<div class="cl-list">${rows}</div><div class="cl-sum" data-sum="1">${sumHTML()}</div>
-    <div class="cl-act"${canSend?'':' style="grid-template-columns:1fr"'}><button type="button" class="btn pri" data-save="1">Simpan stok</button>${canSend?'<button type="button" class="btn" data-send="1">🛒 Ke senarai barang</button>':''}</div>
+    <div class="cl-act" style="grid-template-columns:1fr"><button type="button" class="btn pri" data-save="1">Simpan stok</button></div>
     <div class="cl-meta" data-meta="1">${metaHTML()}</div>`;
 }
 function metaHTML(){ const saved=closings.get(day);
