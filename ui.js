@@ -520,4 +520,30 @@ let pend=false;
 const scan=()=>{ pend=false; document.querySelectorAll('main table, #gate table').forEach(cardify); };
 new MutationObserver(()=>{ if(!pend){ pend=true; requestAnimationFrame(scan); } }).observe(document.body,{childList:true,subtree:true});
 scan(); syncNav();
+
+/* AM / PM jelas untuk kotak masa (tetingkap jam Android sukar dibaca) */
+const cssAp=document.createElement('style');
+cssAp.textContent=`.ap{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
+.ap button{border:1.5px solid var(--line);background:var(--card);color:var(--muted);font:700 14px system-ui,sans-serif;border-radius:10px;padding:6px 14px;cursor:pointer;min-width:52px}
+.ap button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.ap span{font-size:13.5px;color:var(--text);font-weight:600}`;
+document.head.appendChild(cssAp);
+const apWord=h=>h<5?'pagi':h<12?'pagi':h<14?'tengah hari':h<19?'petang':'malam';
+function apSync(i){
+  const w=i.nextElementSibling; if(!w||!w.classList.contains('ap')) return;
+  const v=i.value, h=v?+v.slice(0,2):null, pm=h!=null&&h>=12;
+  const [a,b]=w.querySelectorAll('button'); a.classList.toggle('on',h!=null&&!pm); b.classList.toggle('on',pm);
+  w.querySelector('span').textContent=v?`${(h%12)||12}:${v.slice(3,5)} ${pm?'PM':'AM'} · ${h===0?'tengah malam':apWord(h)}`:'';
+}
+function apAdd(){
+  document.querySelectorAll('input[type=time]').forEach(i=>{
+    if(i.dataset.ap) return apSync(i); i.dataset.ap='1';
+    const w=document.createElement('div'); w.className='ap'; w.innerHTML='<button type="button">AM</button><button type="button">PM</button><span></span>';
+    i.after(w);
+    w.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; let v=i.value||(i.name==='out'?'06:00':'09:00'); let h=+v.slice(0,2); const want=b.textContent==='PM';
+      if(want&&h<12) h+=12; if(!want&&h>=12) h-=12; i.value=String(h).padStart(2,'0')+v.slice(2,5); i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); apSync(i); };
+    ['input','change'].forEach(ev=>i.addEventListener(ev,()=>apSync(i))); apSync(i); });
+}
+apAdd(); setInterval(()=>document.querySelectorAll('input[type=time][data-ap]').forEach(i=>{ if(i.offsetParent) apSync(i); }),600);
+new MutationObserver(()=>{ if(document.querySelector('input[type=time]:not([data-ap])')) apAdd(); }).observe(document.body,{childList:true,subtree:true});
 })();
