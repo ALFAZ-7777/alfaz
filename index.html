@@ -303,6 +303,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Cuti umum – OT</label><input name="m_ph_ot" type="number" step="0.1"></div>
       <div style="grid-column:1/-1"><h2 style="margin:8px 0 0">Had OT</h2><div class="note" style="margin-top:2px">0 = tiada had. OT melebihi had tidak dibayar dan ditanda &#9888;.</div></div>
       <div><label>Minimum OT sehari (minit)</label><input name="otMinMin" type="number" min="0" step="1"></div>
+      <div><label>Minimum OT manager sehari (minit)</label><input name="otMinMgr" type="number" min="0" step="1"><div class="muted" style="font-size:12px;margin-top:2px">Manager: OT hanya dikira jika melebihi ini (60 = lebih sejam)</div></div>
       <div><label>Maksimum OT sehari (jam)</label><input name="otMaxDay" type="number" min="0" step="0.5"></div>
       <div><label>Maksimum OT sebulan (jam)</label><input name="otMaxMonth" type="number" min="0" step="1"></div>
       <div><label>Kadar OT minimum (RM/jam)</label><input name="otRateMin" type="number" min="0" step="0.01"></div>
@@ -356,7 +357,7 @@ const DEFAULT={
   settings:{company:'Syarikat Saya',coSSM:'202603153971 (AS0516563-X)',coAddr:'349 Jalan Belakang Hospital, 23000 Dungun, Terengganu',coTel:'019-581 3004',restDay:0,
     m_normal_n:1,m_normal_ot:1.5,m_rest_n:2,m_rest_ot:2,m_ph_n:2,m_ph_ot:3,
     epfE:11,epfR:13,socsoE:0.5,socsoR:1.75,eisE:0.2,eisR:0.2,socsoCap:6000,punchBrk:60,labTgt:30,geoOn:false,geoLat:null,geoLng:null,geoRadius:50,geoMode:'block',
-    otMinMin:0,otMaxDay:0,otMaxMonth:0,otRateMin:0,otRateMax:0,
+    otMinMin:0,otMinMgr:60,otMaxDay:0,otMaxMonth:0,otRateMin:0,otRateMax:0,
     attAmt:0,attSL:0,attEL:1,attAL:0},
   employees:[],times:[],leaves:[],holidays:[],adj:{},paid:{}
 };
@@ -395,7 +396,7 @@ const rawOT=t=>{const e=emp(t.emp);return e?Math.max(0,workedHours(t)-e.hours):0
 const otAdd=t=>Math.max(0,+t.otAdd||0);   // OT tambahan diisi admin (di atas OT automatik)
 // Had jam OT: ikut tarikh dalam bulan — minimum & maksimum sehari, kemudian baki maksimum sebulan
 function otPaidHours(t){
-  const s=db.settings, minH=(+s.otMinMin||0)/60, maxD=+s.otMaxDay||Infinity;
+  const s=db.settings, e=emp(t.emp), minH=(e&&e.role==='manager'?(s.otMinMgr==null||s.otMinMgr===''?60:+s.otMinMgr):(+s.otMinMin||0))/60, maxD=+s.otMaxDay||Infinity;
   let left=+s.otMaxMonth||Infinity;
   const list=db.times.filter(x=>x.emp===t.emp&&x.date.slice(0,7)===t.date.slice(0,7))
     .sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in)||a.id.localeCompare(b.id));
