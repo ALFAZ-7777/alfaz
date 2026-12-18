@@ -381,6 +381,7 @@ function setSummary(){
   const el=$('#setMenu'); if(!el) return;
   const st=db.settings, HR=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
   const lim=[]; if(+st.otMinMin) lim.push('min '+st.otMinMin+'m'); if(+st.otMaxDay) lim.push('maks '+st.otMaxDay+'j/hari'); if(+st.otMaxMonth) lim.push(st.otMaxMonth+'j/bulan'); if(+st.otRateMin||+st.otRateMax) lim.push('kadar RM'+(+st.otRateMin||0)+'–'+(+st.otRateMax||'∞'));
+  { const m=[]; const mm=st.otMinMgr==null||st.otMinMgr===''?60:+st.otMinMgr; if(mm) m.push('min '+mm+'m'); if(+st.otMaxDayMgr) m.push('maks '+st.otMaxDayMgr+'j/hari'); if(+st.otMaxMonthMgr) m.push(st.otMaxMonthMgr+'j/bulan'); if(m.length) lim.push('Manager: '+m.join(', ')); }
   const td=today(), nx=db.holidays.filter(h=>h.date>=td).sort((a,b)=>a.date.localeCompare(b.date))[0];
   const R=[['sg0',SG_TITLE[0],`${st.company||'–'} · Rehat: ${+st.restDay<0?'Tiada':HR[+st.restDay]}${typeof window.appLogout==='function'?' · Rehat punch '+(+st.punchBrk||0)+'m':''}`],
     ['sg1',SG_TITLE[1],`Biasa ${st.m_normal_n}/${st.m_normal_ot}x · Rehat ${st.m_rest_n}/${st.m_rest_ot}x · Cuti umum ${st.m_ph_n}/${st.m_ph_ot}x`],
