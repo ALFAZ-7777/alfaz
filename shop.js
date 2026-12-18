@@ -116,6 +116,7 @@ function startK(){
 }
 function stop(){ if(unsub){ unsub(); unsub=null; } if(unsubK){ unsubK(); unsubK=null; } items.clear(); kedai.clear(); kSeen=iSeen=false; }
 
+const qaF=(k,w)=>`<form class="sh-qa" data-qa="${E(k)}" data-qw="${w}"><input maxlength="100" placeholder="+ Tambah barang di ${E(k)}…" aria-label="Tambah barang di ${E(k)}" enterkeyhint="done"><button class="btn sm pri" aria-label="Tambah">+</button></form>`;
 function listHTML(){
   const all=[...items.values()];
   const todo=all.filter(isNeed);
@@ -136,14 +137,14 @@ function listHTML(){
   // 1) Perlu dibeli: hanya kedai yang ada barang perlu dibeli
   const G={}; todo.forEach(x=>{const k=(x.shop||'').trim(); (G[k]=G[k]||[]).push(x);});
   const grp=k=>`<div class="sh-card"><div class="sh-shop">${head(k,G[k].length)}<span></span></div>
-    <div class="sh-list">${G[k].sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(a.needAt||a.at||0)-(b.needAt||b.at||0)).map(it).join('')}</div></div>`;
+    <div class="sh-list">${G[k].sort((a,b)=>(b.urgent?1:0)-(a.urgent?1:0)||(a.needAt||a.at||0)-(b.needAt||b.at||0)).map(it).join('')}</div>${k?qaF(k,'g'):''}</div>`;
   // 2) Senarai barang kedai: semua barang lain, tekan untuk naik ke Perlu dibeli
   const C={}; all.filter(inCat).forEach(x=>{const k=(x.shop||'').trim(); (C[k]=C[k]||[]).push(x);});
   sk.forEach(k=>{ if(!C[k]) C[k]=[]; });
   const cat=k=>{ const kd=saved.find(x=>x.name===k), L=(C[k]||[]).sort((a,b)=>String(a.name).localeCompare(b.name,'ms')), op=openK.has(k), ur=urusK.has(k);
     return `<div class="sh-card sh-cat${op?' open':''}${ur?' urus':''}"><div class="sh-shop" data-kt="${E(k)}"><span><span class="sh-chev">▸</span>${k?'🏪 '+E(k):'📦 Tiada kedai'}${L.length?`<span class="sh-cnt">${L.length}</span>`:''}</span><span>${op&&L.length?`<button type="button" class="sh-urus" data-urus="${E(k)}">${ur?'Siap':'Urus'}</button>`:''}${kd?`<button type="button" class="sh-ked" data-ked="${kd.id}" aria-label="Edit kedai ${E(k)}">✎</button>`:''}</span></div>
     ${op?`${L.length?`<div class="sh-chips">${L.map(x=>`<button type="button" class="sh-chip" data-nd="${x.id}">${E(x.name)}${qtyTxt(x)?`<small>${E(qtyTxt(x))}</small>`:''}</button>`).join('')}</div>`:`<div class="sh-none">${(G[k]||[]).length?'Semua barang kedai ini dalam senarai Perlu dibeli':'Belum ada barang. Taip di bawah.'}</div>`}
-    ${k?`<form class="sh-qa" data-qa="${E(k)}"><input maxlength="100" placeholder="Tambah barang baru…" aria-label="Tambah barang di ${E(k)}" enterkeyhint="done"><button class="btn sm pri" aria-label="Tambah">+</button></form>`:''}`:''}</div>`; };
+    ${k?qaF(k,'c'):''}`:''}</div>`; };
   const gk=order(Object.keys(G)), ck=order(Object.keys(C));
   return `<div class="sh-sec"><span>PERLU DIBELI HARI INI (${todo.length})</span></div>
     ${gk.length?gk.map(grp).join(''):'<div class="sh-empty">Tiada barang perlu dibeli. 👍<br><small>Tekan barang dalam senarai kedai di bawah untuk tambah.</small></div>'}
@@ -215,7 +216,7 @@ function formHTML(){
 }
 function boxHTML(){
   const n=[...items.values()].filter(isNeed).length;
-  return `<div class="sh-head"><h2>🛒 Perlu beli${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode||kForm?'':'<div class="sh-btns"><button type="button" class="btn pri" data-add="1">+ Barang</button><button type="button" class="btn" data-paste="1">📋 Tampal</button><button type="button" class="btn" data-kadd="1">🏪 + Kedai</button></div>'}</div>
+  return `<div class="sh-head"><h2>🛒 Perlu beli${n?` <span class="tag warn">${n}</span>`:''}</h2>${showForm||pasteMode||kForm?'':'<div class="sh-btns"><button type="button" class="btn" data-paste="1">📋 Tampal</button><button type="button" class="btn pri" data-kadd="1">🏪 + Kedai</button></div>'}</div>
     ${kForm?kFormHTML():''}${showForm?formHTML():''}${pasteMode?pasteHTML():''}<div class="sh-body">${listHTML()}</div>`;
 }
 // full=true: lukis semula semua (tutup borang). Jika tidak: kekalkan borang yang sedang diisi, kemas kini bilangan & senarai sahaja.
@@ -224,12 +225,12 @@ function renderAll(full){
   boxes.forEach(b=>{
     // simpan teks & fokus kotak "Tambah barang di kedai" semasa senarai dikemas kini
     const qa={}; let foc=null;
-    b.querySelectorAll('[data-qa]').forEach(f=>{ const i=f.querySelector('input'); if(i.value) qa[f.dataset.qa]=i.value; if(document.activeElement===i) foc=f.dataset.qa; });
+    b.querySelectorAll('[data-qa]').forEach(f=>{ const i=f.querySelector('input'), q=f.dataset.qa+'|'+f.dataset.qw; if(i.value) qa[q]=i.value; if(document.activeElement===i) foc=q; });
     const keep=!full&&b.querySelector('[data-form],[data-pt],[data-kf]');
     if(keep){ const body=b.querySelector('.sh-body'); if(body) body.innerHTML=listHTML();
       const h=b.querySelector('.sh-head h2'); if(h) h.innerHTML=`🛒 Perlu beli${n?` <span class="tag warn">${n}</span>`:''}`; }
     else b.innerHTML=boxHTML();
-    b.querySelectorAll('[data-qa]').forEach(f=>{ const i=f.querySelector('input'), k=f.dataset.qa; if(qa[k]) i.value=qa[k]; if(foc===k) i.focus(); });
+    b.querySelectorAll('[data-qa]').forEach(f=>{ const i=f.querySelector('input'), k=f.dataset.qa+'|'+f.dataset.qw; if(qa[k]) i.value=qa[k]; if(foc===k) i.focus(); });
   });
   dashCard();
 }
@@ -307,6 +308,7 @@ function attach(box){
           its.forEach(x=>b.update(fs.doc('shop/'+x.id),{shop:to})); await b.commit();
         }
         kForm=null; renderAll(true);
+        if(!k) setTimeout(()=>{ const q=[...box.querySelectorAll('[data-qa]')].find(f=>f.dataset.qa===nm&&f.dataset.qw==='c'); if(q){ q.closest('.sh-card').scrollIntoView({block:'center',behavior:'smooth'}); q.querySelector('input').focus({preventScroll:true}); } },400);
       }catch(err){ btn.disabled=false; alert('Gagal: '+errTxt(err)); }
       return; }
     if(e.target.dataset.qa!==undefined){ e.preventDefault();
