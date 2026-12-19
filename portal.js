@@ -6,7 +6,7 @@ const $=s=>document.querySelector(s);
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TABS=[['home','🏠','Utama'],['work','🧰','Kerja'],['leave','📅','Cuti'],['pay','💰','Gaji'],['me','👤','Saya']];
 // Segmen dalam tab Kerja: [id kad, label]
-const SEG=[['ktBoxM','💵 Closing'],['closeBoxM','📦 Stok'],['shopBoxM','🛒 Perlu beli'],['wasteBoxM','🗑 Wastage'],['leaveBoxM','📅 Cuti staff']];
+const SEG=[['ktBoxM','💵 Closing'],['closeBoxM','📦 Stok'],['shopBoxM','🛒 Perlu beli'],['wasteBoxM','🗑 Wastage']];
 
 const css=document.createElement('style');
 css.textContent=`
@@ -43,12 +43,12 @@ function where(c){
   const id=c.id||'';
   if(c.querySelector('#pIn')||id==='ptAdm2'||id==='sdNote'||id==='ptTask'||id==='ptBan'||id==='sdAtt'||id==='sdMiss') return 'home';
   if(SEG.some(s=>s[0]===id)||id==='ktMgr'||id==='mgrNav') return 'work';
-  if(c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
+  if(id==='leaveBoxM'||c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
   if(id==='sdDocs'||id==='sdLoan'||c.querySelector('#stTimes')) return 'pay';
   if(id==='sdProf'||id==='sdSop'||id==='ptMe') return 'me';
   return 'home';
 }
-const ORD=['ptAdm2','ptBan','sdNote','PUNCH','sdMiss','ptTask','sdAtt', 'stBal','stLeaves','stLeave', 'sdDocs','stTimes','sdLoan', 'sdProf','sdSop','ptMe'];
+const ORD=['ptAdm2','ptBan','sdNote','PUNCH','sdMiss','ptTask','sdAtt', 'leaveBoxM','stBal','stLeaves','stLeave', 'sdDocs','stTimes','sdLoan', 'sdProf','sdSop','ptMe'];
 const key=c=>c.id||(c.querySelector('#pIn')?'PUNCH':c.querySelector('#stBal')?'stBal':c.querySelector('#stLeaves')?'stLeaves':c.querySelector('#stLeave')?'stLeave':c.querySelector('#stTimes')?'stTimes':'');
 
 function init(){
@@ -97,6 +97,10 @@ function tasks(){
     R.push(['work','closeBoxM','📦','Stok harian','Kira baki bahan sebelum balik',d==null?'':d?'<span class="tag ok">✔ Siap</span>':'<span class="tag warn">Belum</span>']); }
   const sh=$('#shopBoxM'); if(sh){ const n=+((sh.querySelector('.sh-head h2 .tag')||{}).textContent||0);
     R.push(['work','shopBoxM','🛒','Perlu beli',n?n+' barang perlu dibeli':'Tekan untuk tambah barang',n?`<span class="tag">${n}</span>`:'']); }
+  const lb=$('#leaveBoxM'), lp=lb?+(((lb.textContent||'').match(/MENUNGGU KELULUSAN \((\d+)\)/i)||[])[1]||0):0;
+  const lo=lp&&lb?lb.querySelectorAll('[data-ok]').length:0;
+  if(lo) R.push(['leave','','📅','Cuti staff menunggu',lo+' permohonan perlu diluluskan',`<span class="tag warn">${lo}</span>`]);
+  window.__ptLv=lo;
   const sp=$('#sdSop'); const su=sp?(sp.querySelector('h2 .tag.bad')||{}).textContent||'':'';
   if(su) R.push(['me','','📘','SOP kedai',su+' · baca & tekan "Saya faham"','<span class="tag bad">Baru</span>']);
   t.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;margin-top:0">📋 Tugasan hari ini ${todo?`<span class="tag warn">${todo} belum</span>`:R.length?'<span class="tag ok">✔ Beres</span>':''}</h2>`+
@@ -121,7 +125,8 @@ function apply(){
   const km=$('#ktMgr'); if(km) km.hidden=seg!=='ktBoxM';
   const mn=$('#mgrNav'); if(mn&&mn.style.display!=='none') mn.style.display='none';
   if(!have.length&&panes.work.querySelector('#ptSeg')){ let e=$('#ptWorkE'); if(!e){ e=document.createElement('div'); e.id='ptWorkE'; e.className='card muted'; e.textContent='Tiada tugasan kerja untuk akaun anda.'; panes.work.appendChild(e); } } else { const e=$('#ptWorkE'); if(e) e.remove(); }
-  const n=tasks(), b=$('#ptNav [data-t="work"]'); if(b){ let d=b.querySelector('.d'); if(n){ if(!d){ d=document.createElement('span'); d.className='d'; b.appendChild(d); } d.textContent=n; } else if(d) d.remove(); }
+  const n=tasks(), lv=window.__ptLv||0, bl=$('#ptNav [data-t="leave"]'); if(bl){ let d=bl.querySelector('.d'); if(lv){ if(!d){ d=document.createElement('span'); d.className='d'; bl.appendChild(d); } d.textContent=lv; } else if(d) d.remove(); }
+  const b=$('#ptNav [data-t="work"]'); if(b){ let d=b.querySelector('.d'); if(n){ if(!d){ d=document.createElement('span'); d.className='d'; b.appendChild(d); } d.textContent=n; } else if(d) d.remove(); }
 }
 function go(t,s){ tab=t; if(s) seg=s; try{ sessionStorage.setItem('alfaz.ptTab',tab); if(s) sessionStorage.setItem('alfaz.ptSeg',seg); }catch(_){} apply(); window.scrollTo(0,0); }
 const later=()=>{ if(busy) return; clearTimeout(tm); tm=setTimeout(()=>{ if(!init()) return; sort(); apply(); if(obs) obs.takeRecords(); },60); };
