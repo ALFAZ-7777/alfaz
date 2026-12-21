@@ -233,6 +233,7 @@ function compactTime(){
       if(p.total>16) tags.push(`<span class="tag bad">&#9888; Semak masa keluar</span>`);
       else if(!open&&dayHours(t.emp,t.date)>LONG_H+0.001) tags.push(`<span class="tag bad">&#9888; Lebih ${LONG_H} jam</span>`);
       if(p.otUnpaid>0.001) tags.push(`<span class="tag ot">&#9888; OT lebih had</span>`);
+      if(t.fix==='lupa') tags.push('<span class="tag warn">✎ Lupa punch</span>');
       const r=+db.settings.geoRadius||50;
       [t.gIn,t.gOut].filter(g=>g!=null).forEach(g=>tags.push(`<span class="tag ${g>r?'warn':'ok'}">&#128205; ${fmtDist(g)}</span>`));
       return `<div class="tl-it" data-id="${t.id}"><div class="tl-nm">${esc(emp(t.emp)?.name||'?')}</div><div class="tl-rm">${open?'':rm(amt)}</div>

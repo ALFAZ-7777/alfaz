@@ -98,11 +98,14 @@ const clean=o=>JSON.parse(JSON.stringify(o));
 const brkAuto=window.brkAuto=new Set();
 function normTime(id,d){
   const oa=+d.otAdd>0?{otAdd:+d.otAdd}:{};
+  if(d.fix) oa.fix=d.fix;
   if(!d.punch) return {id,emp:d.emp,date:d.date,type:d.type,in:d.in,out:d.out,brk:d.brk==null?0:d.brk,...oa};
   const i=d.inAt?kl(d.inAt.toDate()):null, o=d.outAt?kl(d.outAt.toDate()):null;
   const date=d.date||(i?i.date:klToday());
   let brk=d.brk; if(brk==null) brkAuto.add(id); else brkAuto.delete(id);
-  if(brk==null){ brk=(d.inAt&&d.outAt&&(d.outAt.toMillis()-d.inAt.toMillis())/36e5>=5)?(+db.settings.punchBrk||0):0; }
+  if(brk==null){ let h=d.inAt&&d.outAt?(d.outAt.toMillis()-d.inAt.toMillis())/36e5:0;
+    if(!d.outAt&&d.out&&(d.in||i)){ const m=x=>{ const [a,b]=String(x).split(':').map(Number); return a*60+b; }; h=(m(d.out)-m(d.in||i.time)+1440)%1440/60; }
+    brk=h>=5?(+db.settings.punchBrk||0):0; }
   const gIn=d.inGeo?d.inGeo.dist:d.gIn, gOut=d.outGeo?d.outGeo.dist:d.gOut;
   return {id,emp:d.emp,date,type:d.type||dayTypeOf(date),in:d.in||(i?i.time:''),out:d.out||(o?o.time:''),brk,punch:true,gIn,gOut,...oa};
 }
@@ -638,7 +641,12 @@ function buildStaff(){
   const tick=()=>{const n=new Date(); $('#stClock').textContent=n.toLocaleTimeString('ms-MY',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kuala_Lumpur'}); $('#stDate').textContent=n.toLocaleDateString('ms-MY',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Kuala_Lumpur'});};
   tick(); clearInterval(clockTimer); clockTimer=setInterval(tick,15000);
 }
-const openPunch=()=>[...myT].filter(([,d])=>d.punch&&!d.outAt&&!d.out).sort((a,b)=>(b[1].inAt?.toMillis()||0)-(a[1].inAt?.toMillis()||0))[0];
+// Punch terbuka: hanya yang masuk dalam 16 jam lepas dikira "sedang bekerja". Yang lebih lama = terlupa punch keluar
+// (tidak menyekat punch masuk hari ini; staff mohon betulkan melalui "Lupa punch").
+const STALE=16*36e5, inMs=d=>d.inAt?d.inAt.toMillis():d.date&&d.in?Date.parse(d.date+'T'+d.in+':00+08:00'):0;
+const opens=()=>[...myT].filter(([,d])=>d.punch&&!d.outAt&&!d.out).sort((a,b)=>inMs(b[1])-inMs(a[1]));
+const openPunch=()=>opens().find(([,d])=>Date.now()-inMs(d)<STALE);
+window.alfazMine={T:()=>myT,L:()=>myL,me:()=>me,norm:(id,d)=>normTime(id,d),stale:()=>opens().filter(([,d])=>Date.now()-inMs(d)>=STALE),today:()=>klToday()};
 // Semak lokasi sebelum punch. Pulangkan {lat,lng,acc,dist} atau null jika semakan dimatikan.
 async function checkGeo(){
   const g=pubGeo; if(!g) return null;
@@ -722,6 +730,7 @@ function renderStaff(){
   $('#stTimes').innerHTML=ts.length?`<table><thead><tr><th>Tarikh</th><th>Masuk</th><th>Keluar</th></tr></thead><tbody>${rows}</tbody></table>`
     :'<div class="empty">Tiada rekod dalam tempoh ini.</div>';
   staffMiss(today);
+  window.dispatchEvent(new Event('alfaz:mine'));
 }
 /* Peringatan staff: hari bekerja tanpa punch (7 hari lepas, kecuali hari mohon cuti) */
 function staffMiss(today){
@@ -740,10 +749,11 @@ function staffMiss(today){
   if(!c){ c=document.createElement('div'); c.className='card'; c.id='sdMiss'; host.after(c); }
   const HR=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
   const html=`<h2 style="margin-top:0">⚠️ Tak punch masuk <span class="tag bad">${miss.length} hari</span></h2>
-    <div class="muted" style="font-size:13.5px;margin-bottom:10px">Tiada rekod punch dan tiada permohonan cuti pada hari bekerja ini (7 hari lepas). Kalau anda cuti, tekan tarikh untuk mohon cuti. Kalau terlupa punch, maklumkan majikan.</div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px">${miss.map(d=>`<button type="button" class="btn sm" data-mlv="${d}" style="border-color:color-mix(in srgb,var(--bad) 45%,var(--line))">${HR[new Date(d+"T00:00").getDay()]}, ${d.slice(8,10)}/${d.slice(5,7)} · <b style="color:var(--ok)">Mohon cuti</b></button>`).join('')}</div>`;
+    <div class="muted" style="font-size:13.5px;margin-bottom:10px">Tiada rekod punch dan tiada permohonan cuti pada hari bekerja ini (7 hari lepas). Kalau anda cuti, tekan <b>Mohon cuti</b>. Kalau anda bekerja tapi terlupa punch, tekan <b>Lupa punch</b>.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">${miss.map(d=>`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--bad) 45%,var(--line));border-radius:10px;padding:4px 4px 4px 10px"><b style="font-size:13.5px">${HR[new Date(d+"T00:00").getDay()]}, ${d.slice(8,10)}/${d.slice(5,7)}</b><button type="button" class="btn sm" data-mlv="${d}" style="color:var(--ok)">Mohon cuti</button><button type="button" class="btn sm" data-mlp="${d}" style="color:var(--pri)">Lupa punch</button></div>`).join('')}</div>`;
   if(c.dataset.h!==html){ c.dataset.h=html; c.innerHTML=html; }
-  c.onclick=e=>{ const b=e.target.closest('[data-mlv]'); if(!b) return; const d=b.dataset.mlv;
+  c.onclick=e=>{ const p=e.target.closest('[data-mlp]'); if(p){ if(window.alfazLupa) window.alfazLupa.open(p.dataset.mlp,'both'); return; }
+    const b=e.target.closest('[data-mlv]'); if(!b) return; const d=b.dataset.mlv;
     const nav=document.querySelector('#ptNav [data-t="leave"]'); if(nav) nav.click();
     const f=$('#stLeave'); if(!f) return; const cd=f.closest('.card'); if(cd) cd.classList.add('open');
     $('#slFrom').value=d; $('#slTo').value=d; ['input','change'].forEach(ev=>{ $('#slFrom').dispatchEvent(new Event(ev,{bubbles:true})); $('#slTo').dispatchEvent(new Event(ev,{bubbles:true})); });

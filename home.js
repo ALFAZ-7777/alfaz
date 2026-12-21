@@ -73,7 +73,7 @@ function ensure(){
   const grab=()=>{ ['hrReq','hrBank','hrDash','ktDash'].forEach(id=>{ const el=document.getElementById(id); if(el&&el.parentElement===host) $('#hmActL').appendChild(el); }); if(top.parentElement===host&&host.firstElementChild!==top) host.prepend(top); count(); };
   new MutationObserver(grab).observe(host,{childList:true});
   new MutationObserver(count).observe($('#hmActL'),{childList:true});
-  $('#hmOwn').onclick=e=>{ const r=e.target.closest('[data-go]'); if(!r) return; if(r.dataset.go==='miss') return showMiss(); goT(r.dataset.go); };
+  $('#hmOwn').onclick=e=>{ const r=e.target.closest('[data-go]'); if(!r) return; if(r.dataset.go==='miss') return showMiss(); if(r.dataset.go.startsWith('lp:')&&window.alfazPR) return window.alfazPR.show(r.dataset.go); goT(r.dataset.go); };
   grab();
   return top;
 }
@@ -192,6 +192,7 @@ function own(){
       MISS=miss; items.push(['miss',`🚫 <b>${miss.size} staff tak punch masuk</b> · ${n} hari`,'7 hari lepas, tiada cuti · '+[...miss].map(([e,ds])=>E(String(e.name).split(/[ /]/)[0])+' ('+ds.map(d=>+d.slice(8)).join(', ')+'/'+ds[ds.length-1].slice(5,7)+')').join(', ')]); }
     else MISS=null;
   }catch(e){ console.error(e); }
+  try{ if(window.alfazPR) window.alfazPR.items().forEach(x=>items.push(x)); }catch(e){ console.error(e); }
   el.innerHTML=items.map(([g,t,s])=>`<div data-go="${g}">${t}<span class="hm-sub">${s}</span></div>`).join('');
   count();
 }
@@ -219,7 +220,7 @@ let ready=false, tm=null; const later=()=>{ clearTimeout(tm); tm=setTimeout(draw
 window.addEventListener('alfaz:owner',()=>{
   if(ready) return; ready=true;
   if(typeof window.renderDash==='function'){ const o=window.renderDash; window.renderDash=function(){ const r=o.apply(this,arguments); later(); return r; }; }
-  ['alfaz:kt','alfaz:stok'].forEach(ev=>window.addEventListener(ev,later));
+  ['alfaz:kt','alfaz:stok','alfaz:pr'].forEach(ev=>window.addEventListener(ev,later));
   setInterval(()=>{ if(!document.hidden&&$('#t-dash')&&!$('#t-dash').classList.contains('hide')) draw(); },60000);
   draw();
 });

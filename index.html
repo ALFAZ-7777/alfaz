@@ -1228,7 +1228,8 @@ function delHoliday(d){db.holidays=db.holidays.filter(h=>h.date!==d); save(); re
 const fmtDist=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km';
 function geoTag(t){
   const r=+db.settings.geoRadius||50, one=(d,lbl)=>d==null?'':`<span class="tag ${d>r?'warn':'ok'}" title="Jarak punch ${lbl} dari kedai" style="margin-left:4px">${d>r?'&#9888; ':''}&#128205; ${fmtDist(d)}</span>`;
-  return (t.gIn!=null||t.gOut!=null)?`<div style="margin-top:3px">${one(t.gIn,'masuk')}${one(t.gOut,'keluar')}</div>`:'';
+  const fx=t.fix==='lupa'?'<span class="tag warn" title="Dibetulkan melalui permohonan Lupa punch" style="margin-left:4px">✎ Lupa punch</span>':'';
+  return (t.gIn!=null||t.gOut!=null||fx)?`<div style="margin-top:3px">${one(t.gIn,'masuk')}${one(t.gOut,'keluar')}${fx}</div>`:'';
 }
 function renderSet(){
   if(db.settings.state) $('#phState').value=db.settings.state;
@@ -1310,6 +1311,7 @@ setTimeout(function(){
 <script src="hr3.js"></script>
 <script src="sop.js"></script>
 <script src="home.js"></script>
+<script src="lupa.js"></script>
 <script src="portal.js"></script>
 <script>/* skrin pembuka: buang selepas semua skrip siap (elak paparan lama berkelip) */
 (function(){var c=document.getElementById('bootCss');if(c)c.remove();if(!(window.firebase&&window.FIREBASE_CONFIG)){var b=document.getElementById('boot');if(b)b.remove();}})();</script>

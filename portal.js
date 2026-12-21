@@ -41,14 +41,14 @@ try{ tab=sessionStorage.getItem('alfaz.ptTab')||'home'; seg=sessionStorage.getIt
 // tab untuk setiap kad (ikut id atau elemen di dalamnya)
 function where(c){
   const id=c.id||'';
-  if(c.querySelector('#pIn')||id==='ptAdm2'||id==='sdNote'||id==='ptTask'||id==='ptBan'||id==='sdAtt'||id==='sdMiss') return 'home';
+  if(c.querySelector('#pIn')||id==='ptAdm2'||id==='sdNote'||id==='ptTask'||id==='ptBan'||id==='sdAtt'||id==='sdMiss'||id==='lpBan') return 'home';
   if(SEG.some(s=>s[0]===id)||id==='ktMgr'||id==='mgrNav') return 'work';
-  if(id==='leaveBoxM'||c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
-  if(id==='sdDocs'||id==='sdLoan'||c.querySelector('#stTimes')) return 'pay';
+  if(id==='leaveBoxM'||id==='prBoxM'||c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
+  if(id==='sdDocs'||id==='sdLoan'||id==='lpCard'||c.querySelector('#stTimes')) return 'pay';
   if(id==='sdProf'||id==='sdSop'||id==='ptMe') return 'me';
   return 'home';
 }
-const ORD=['ptAdm2','ptBan','sdNote','PUNCH','sdMiss','ptTask','sdAtt', 'leaveBoxM','stBal','stLeaves','stLeave', 'sdDocs','stTimes','sdLoan', 'sdProf','sdSop','ptMe'];
+const ORD=['ptAdm2','ptBan','sdNote','PUNCH','lpBan','sdMiss','ptTask','sdAtt', 'leaveBoxM','prBoxM','stBal','stLeaves','stLeave', 'sdDocs','stTimes','lpCard','sdLoan', 'sdProf','sdSop','ptMe'];
 const key=c=>c.id||(c.querySelector('#pIn')?'PUNCH':c.querySelector('#stBal')?'stBal':c.querySelector('#stLeaves')?'stLeaves':c.querySelector('#stLeave')?'stLeave':c.querySelector('#stTimes')?'stTimes':'');
 
 function init(){
@@ -100,7 +100,10 @@ function tasks(){
   const lb=$('#leaveBoxM'), lp=lb?+(((lb.textContent||'').match(/MENUNGGU KELULUSAN \((\d+)\)/i)||[])[1]||0):0;
   const lo=lp&&lb?lb.querySelectorAll('[data-ok]').length:0;
   if(lo) R.push(['leave','','📅','Cuti staff menunggu',lo+' permohonan perlu diluluskan',`<span class="tag warn">${lo}</span>`]);
-  window.__ptLv=lo;
+  const pb=$('#prBoxM'), po=pb?pb.querySelectorAll('[data-pa]').length:0;
+  if(po) R.push(['leave','','✎','Lupa punch staff',po+' permohonan perlu diluluskan',`<span class="tag warn">${po}</span>`]);
+  const lb2=$('#lpBan'); if(lb2&&lb2.querySelector('[data-lpo]')){ R.unshift(['home','','⏰','Anda tidak punch keluar','Tekan "Isi masa keluar" di atas','<span class="tag warn">Belum</span>']); }
+  window.__ptLv=lo+po;
   const sp=$('#sdSop'); const su=sp?(sp.querySelector('h2 .tag.bad')||{}).textContent||'':'';
   if(su) R.push(['me','','📘','SOP kedai',su+' · baca & tekan "Saya faham"','<span class="tag bad">Baru</span>']);
   t.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;margin-top:0">📋 Tugasan hari ini ${todo?`<span class="tag warn">${todo} belum</span>`:R.length?'<span class="tag ok">✔ Beres</span>':''}</h2>`+

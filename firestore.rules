@@ -228,6 +228,36 @@ service cloud.firestore {
         && resource.data.outAt == null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt', 'outGeo'])
         && request.resource.data.outAt == request.time;
+      // Manager lulus "Lupa punch" staff lain: hanya masa masuk/keluar, mesti ada permohonan yang diluluskan dalam batch yang sama
+      allow update: if isManager() && resource.data.emp != myEmp()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['in', 'out', 'fix', 'req'])
+        && request.resource.data.fix == 'lupa'
+        && getAfter(/databases/$(database)/documents/punchreq/$(request.resource.data.req)).data.status == 'A'
+        && getAfter(/databases/$(database)/documents/punchreq/$(request.resource.data.req)).data.tid == id
+        && getAfter(/databases/$(database)/documents/punchreq/$(request.resource.data.req)).data.emp == resource.data.emp;
+      allow create: if isManager() && request.resource.data.emp != myEmp()
+        && request.resource.data.keys().hasOnly(['emp', 'date', 'type', 'in', 'out', 'brk', 'fix', 'req'])
+        && request.resource.data.fix == 'lupa'
+        && getAfter(/databases/$(database)/documents/punchreq/$(request.resource.data.req)).data.status == 'A'
+        && getAfter(/databases/$(database)/documents/punchreq/$(request.resource.data.req)).data.kind == 'both'
+        && getAfter(/databases/$(database)/documents/punchreq/$(request.resource.data.req)).data.emp == request.resource.data.emp
+        && getAfter(/databases/$(database)/documents/punchreq/$(request.resource.data.req)).data.date == request.resource.data.date;
+    }
+
+    // Lupa punch: staff mohon (Menunggu) & batal; admin & manager lulus / tolak (manager bukan permohonan sendiri).
+    match /punchreq/{id} {
+      allow read, write: if isOwner();
+      allow read: if isManager() || (isStaff() && resource.data.emp == myEmp());
+      allow create: if isStaff() && request.resource.data.emp == myEmp()
+        && request.resource.data.keys().hasOnly(['emp', 'name', 'date', 'kind', 'in', 'out', 'tid', 'reason', 'status', 'at'])
+        && request.resource.data.status == 'P'
+        && request.resource.data.kind in ['in', 'out', 'both']
+        && request.resource.data.reason is string && request.resource.data.reason.size() >= 1 && request.resource.data.reason.size() <= 150
+        && (request.resource.data.tid == '' || get(/databases/$(database)/documents/times/$(request.resource.data.tid)).data.emp == myEmp());
+      allow delete: if isStaff() && resource.data.emp == myEmp() && resource.data.status == 'P';
+      allow update: if isManager() && resource.data.emp != myEmp() && resource.data.status == 'P'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'in', 'out', 'remark', 'decBy', 'decAt'])
+        && request.resource.data.status in ['A', 'R'];
     }
 
     // Pendaftaran staff sendiri: menunggu kelulusan pemilik. Pemilik nampak ID & PIN.
