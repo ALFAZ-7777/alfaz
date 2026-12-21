@@ -107,6 +107,20 @@ function normTime(id,d){
   return {id,emp:d.emp,date,type:d.type||dayTypeOf(date),in:d.in||(i?i.time:''),out:d.out||(o?o.time:''),brk,punch:true,gIn,gOut,...oa};
 }
 /* GPS */
+/* Ambil beberapa bacaan GPS (sehingga 12 saat) dan guna yang terbaik: bacaan pertama telefon selalunya kasar */
+function bestPos(g){ return new Promise((res,rej)=>{ if(!navigator.geolocation) return rej({code:9});
+  let best=null, n=0, done=false, id=null; const t0=Date.now();
+  const score=c=>Math.max(0,distM(g.lat,g.lng,c.latitude,c.longitude)-Math.min(c.accuracy,30));
+  const fin=()=>{ if(done) return; done=true; if(id!=null) navigator.geolocation.clearWatch(id); clearTimeout(tm); best?res(best):rej({code:3}); };
+  const tm=setTimeout(fin,12000);
+  setTimeout(()=>{ if(best&&best.accuracy<=20) fin(); },6000); // bacaan tepat tapi masih di luar: tak perlu tunggu penuh
+  id=navigator.geolocation.watchPosition(p=>{ const c=p.coords; n++;
+    if(!best||score(c)<score(best)) best=c;
+    const d=distM(g.lat,g.lng,best.latitude,best.longitude);
+    const el=document.getElementById('stGeo'); if(el) el.textContent=`📍 Mendapatkan lokasi… (±${Math.round(c.accuracy)} m)`;
+    if(d<=g.radius) return fin();                       // dah dalam kawasan
+    if(n>=2&&best.accuracy<=20&&Date.now()-t0>5000) fin(); // bacaan tepat & stabil: memang di luar
+  },e=>{ if(best) fin(); else { done=true; clearTimeout(tm); if(id!=null) navigator.geolocation.clearWatch(id); rej(e); } },{enableHighAccuracy:true,timeout:12000,maximumAge:0}); }); }
 function getPos(){return new Promise((res,rej)=>{ if(!navigator.geolocation) return rej({code:9});
   navigator.geolocation.getCurrentPosition(p=>res(p.coords),rej,{enableHighAccuracy:true,timeout:20000,maximumAge:0}); });}
 function distM(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
@@ -629,10 +643,10 @@ const openPunch=()=>[...myT].filter(([,d])=>d.punch&&!d.outAt&&!d.out).sort((a,b
 async function checkGeo(){
   const g=pubGeo; if(!g) return null;
   $('#stGeo').textContent='📍 Mendapatkan lokasi…';
-  let c; try{ c=await getPos(); }catch(e){ throw new Error(geoErrMsg(e)); } finally{ $('#stGeo').textContent=''; }
+  let c; try{ c=await bestPos(g); }catch(e){ throw new Error(geoErrMsg(e)); } finally{ $('#stGeo').textContent=''; }
   const dist=Math.round(distM(g.lat,g.lng,c.latitude,c.longitude)), acc=Math.round(c.accuracy);
   if(dist>g.radius&&g.mode!=='flag')
-    throw new Error(`Anda ${fmtDist(dist)} dari kedai (had ${g.radius} m). Punch hanya boleh dibuat di kedai.`+(acc>g.radius?` Ketepatan GPS sekarang ±${acc} m — cuba dekat pintu / tingkap, kemudian cuba lagi.`:''));
+    throw new Error(`Anda ${fmtDist(dist)} dari kedai (had ${g.radius} m, ketepatan GPS ±${acc} m). Punch hanya boleh dibuat di kedai. Jika anda memang di kedai: hidupkan Lokasi "Ketepatan tinggi", buka Google Maps sekejap supaya GPS kunci lokasi, kemudian cuba lagi dekat pintu / tingkap.`);
   return {lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc,dist};
 }
 async function punchIn(){
