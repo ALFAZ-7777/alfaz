@@ -253,10 +253,10 @@ document.addEventListener('click',e=>{
   const p=timePay(t);
   sh.innerHTML=`<div class="in"><div class="grab"></div><div style="padding:4px 10px 12px"><b>${esc(emp(t.emp)?.name||'?')}</b>
     <div class="muted" style="font-size:14px">${t.date} · ${esc(t.in)}–${esc(t.out||'')} · ${HM(p.total)}${p.otPaid?' · OT '+HM(p.otPaid):''}</div></div>
-    <div class="tl-act"><button class="btn pri" data-x="edit">Edit</button><button class="btn" data-x="copy">Salin ke pekerja lain</button><button class="btn bad" data-x="del">Padam</button></div></div>`;
+    <div class="tl-act"><button class="btn pri" data-x="edit">Edit</button>${t.out?'<button class="btn" data-x="ot">➕ Tambah OT</button>':''}<button class="btn" data-x="copy">Salin ke pekerja lain</button><button class="btn bad" data-x="del">Padam</button></div></div>`;
   sh.hidden=false;
   sh.querySelector('.tl-act').onclick=ev=>{const b=ev.target.closest('[data-x]'); if(!b) return; sh.hidden=true;
-    if(b.dataset.x==='edit') editTime(t.id); if(b.dataset.x==='copy') copyTime(t.id); if(b.dataset.x==='del') delTime(t.id);};
+    if(b.dataset.x==='edit') editTime(t.id); if(b.dataset.x==='ot') addOTDay(t.id); if(b.dataset.x==='copy') copyTime(t.id); if(b.dataset.x==='del') delTime(t.id);};
 });
 wrap('renderTime',o=>function(){ const r=o.apply(this,arguments); compactTime(); return r; });
 
@@ -491,7 +491,7 @@ document.addEventListener('click',e=>{
   const id=it.dataset.py, h=+it.dataset.h, m=$('#payMonth').value, p=payroll(id,m,h);
   actionSheet(p.e.name,`${esc(periodLabel(m,p.half))} · Bersih ${rm(p.net)}${p.paid?' · ✔ Dibayar '+dmy(p.paid.date):''}`,[
     ['Lihat slip','pri',()=>slip(id,h)],
-    ['➕ Tambah OT','',()=>addOT(id,h)],
+    ...(p.otx?[[`Ubah OT tambahan (${HM(p.otx)})`,'',()=>addOT(id,h)]]:[]),
     ['Laras (bonus / potongan / PCB)','',()=>adjust(id,h)],
     p.paid?['Batal tanda dibayar','bad',()=>unmarkPaid(id,h)]:['✔ Tanda dibayar','ok',()=>markPaid(id,h)]]);
 });

@@ -490,9 +490,24 @@ function otXRate(e){ const s=db.settings; let r=hourlyRate(e)*(+s.m_normal_ot||1
 const LONG_H=11;
 function longDays(empId,from,to){ const d={}; db.times.filter(t=>t.emp===empId&&t.date>=from&&t.date<=to&&t.out).forEach(t=>d[t.date]=(d[t.date]||0)+workedHours(t)); return Object.keys(d).filter(k=>d[k]>LONG_H+0.001).sort(); }
 function dayHours(empId,date){ return db.times.filter(t=>t.emp===empId&&t.date===date&&t.out).reduce((a,t)=>a+workedHours(t),0); }
+// Tambah OT pada satu rekod jam (tab Jam): simpan dalam medan otAdd rekod itu
+function addOTDay(id){
+  const t=db.times.find(x=>x.id===id); if(!t) return; const cur=otAdd(t), r=timePay(t).otRate;
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">Tambah OT – ${esc(emp(t.emp)?.name||'?')}</h2><p class="muted" style="margin-top:-6px">${ddmm(t.date)} · ${esc(t.in)}–${esc(t.out)} · kadar ${rm(r)} / jam</p>
+  <form class="form" id="otdF"><div style="grid-column:1/-1"><label for="otdIn">Jam OT tambahan pada ${ddmm(t.date)}</label><input id="otdIn" type="number" min="0" max="24" step="0.25" inputmode="decimal" value="${cur||''}" placeholder="cth: 2.5"></div>
+    <div style="grid-column:1/-1" class="muted">Bayaran: <b id="otdAmt">${rm(cur*r)}</b> · ditambah atas OT automatik, tidak tertakluk had OT</div>
+    <div class="row"><button class="btn pri">Simpan</button>${cur?'<button type="button" class="btn bad" id="otdRm">Buang</button>':''}<button type="button" class="btn" onclick="dlg.close()">Batal</button></div></form>`;
+  // cari semula rekod semasa simpan: data mungkin dimuat semula dari pelayan semasa tetingkap terbuka
+  const put=v=>{ const x=db.times.find(y=>y.id===id); dlg.close(); if(!x) return alert('Rekod ini sudah dipadam.'); if(v>0) x.otAdd=v; else delete x.otAdd; save(); render(); };
+  $('#otdIn').oninput=ev=>$('#otdAmt').textContent=rm((+ev.target.value||0)*r);
+  $('#otdF').onsubmit=ev=>{ev.preventDefault(); put(Math.round((+$('#otdIn').value||0)*100)/100);};
+  if($('#otdRm')) $('#otdRm').onclick=()=>put(0);
+  dlg.showModal(); setTimeout(()=>$('#otdIn').focus(),50);
+}
+// OT tambahan ikut tempoh gaji (cara lama): hanya untuk ubah / buang nilai yang sudah diisi
 function addOT(empId,half){
   const m=$('#payMonth').value, a=getAdj(empId,m,half), e=emp(empId), r=otXRate(e);
-  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">Tambah OT – ${esc(e.name)}</h2><p class="muted" style="margin-top:-6px">${esc(periodLabel(m,half))} · kadar ${rm(r)} / jam</p>
+  $('#dlgBody').innerHTML=`<h2 style="margin-top:0">Ubah OT tambahan – ${esc(e.name)}</h2><p class="muted" style="margin-top:-6px">${esc(periodLabel(m,half))} · kadar ${rm(r)} / jam</p>
   <form class="form" id="otxF"><div style="grid-column:1/-1"><label>Jam OT tambahan untuk tempoh ini</label><input name="otx" id="otxIn" type="number" min="0" max="300" step="0.25" inputmode="decimal" value="${+a.otx||''}" placeholder="cth: 2.5"></div>
     <div style="grid-column:1/-1" class="muted">Bayaran: <b id="otxAmt">${rm((+a.otx||0)*r)}</b> · dibayar penuh, tidak tertakluk had OT, tiada KWSP</div>
     <div class="row"><button class="btn pri">Simpan</button>${+a.otx?'<button type="button" class="btn bad" id="otxRm">Buang</button>':''}<button type="button" class="btn" onclick="dlg.close()">Batal</button></div></form>`;
@@ -793,7 +808,7 @@ function renderTime(){
     const otCell=(p.otUnpaid>0.001?`<b>${hrs(p.otPaid)}</b> <span class="tag warn" title="${hrs(p.otUnpaid)} jam melebihi had OT, tidak dibayar">&#9888; (${hrs(p.ot)})</span>`:(p.ot?'<b>'+hrs(p.ot)+'</b>':'–'))+(otAdd(t)?` <span class="tag pri" title="OT tambahan oleh admin">+${hrs(otAdd(t))} admin</span>`:'');
     const tc=(t.type==='normal'?'':`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`)+(p.total>16?' <span class="tag bad">&#9888; Semak masa keluar</span>':dayHours(t.emp,t.date)>LONG_H+0.001?` <span class="tag bad">&#9888; Lebih ${LONG_H} jam</span>`:'');
     return `<tr><td>${t.date}</td><td>${esc(emp(t.emp)?.name||'?')}</td><td>${tc}</td><td>${t.in} – ${t.out}${geoTag(t)}</td><td class="n">${hrs(p.total)}</td><td class="n">${otCell}</td><td class="n">${rm(p.normalPay)}</td><td class="n">${rm(p.otPay)}</td>
-    <td><button class="btn sm" onclick="editTime('${t.id}')">Edit</button> <button class="btn sm" onclick="copyTime('${t.id}')">Salin</button> <button class="btn sm bad" onclick="delTime('${t.id}')">Padam</button></td></tr>`;}).join('');
+    <td><button class="btn sm" onclick="editTime('${t.id}')">Edit</button> ${t.out?`<button class="btn sm" onclick="addOTDay('${t.id}')">+ OT</button> `:''}<button class="btn sm" onclick="copyTime('${t.id}')">Salin</button> <button class="btn sm bad" onclick="delTime('${t.id}')">Padam</button></td></tr>`;}).join('');
   const nD=new Set(rows.map(t=>t.emp+'|'+t.date)).size;
   $('#timeList').innerHTML=rows.length?`<div class="muted" style="margin:0 0 8px;font-weight:600">${nD} hari kerja · ${rows.length} rekod</div><table><thead><tr><th>Tarikh</th><th>Pekerja</th><th>Hari</th><th>Masa</th><th class="n">Jam</th><th class="n">OT dibayar</th><th class="n">Bayaran biasa</th><th class="n">Bayaran OT</th><th></th></tr></thead><tbody>${body}</tbody>
   <tfoot><tr><td colspan="4">Jumlah</td><td class="n">${hrs(T.total)}</td><td class="n">${hrs(T.ot)}</td><td class="n">${rm(T.normalPay)}</td><td class="n">${rm(T.otPay)}</td><td></td></tr></tfoot></table>`
@@ -927,7 +942,7 @@ function paidCell(p){
 function payRows(P){
   return P.map(p=>`<tr><td><b>${esc(p.e.name)}</b><div class="muted" style="font-size:12px">${p.monthly?'Bulanan':'Per jam'}</div>${p.unpaidDays?`<div class="muted" style="font-size:12px">${p.unpaidDays} hari tanpa gaji</div>`:''}${p.otUnpaid>0.001?`<div style="font-size:12px;color:var(--warn)">&#9888; ${hrs(p.otUnpaid)} jam OT melebihi had</div>`:''}${p.attI?`<div style="font-size:12px;color:${p.attI.ok?'var(--ok)':'var(--muted)'};white-space:normal">${p.attI.ok?'&#11088; Kehadiran penuh +'+rm(p.attI.amt):'&#10007; Tiada elaun kehadiran'+(p.attI.why.length?': '+esc(p.attI.why.join(', ')):'')}${p.attI.ov?' (laras)':''}</div>`:''}</td>
     <td>${p.half==1?'1–15':p.half==2?'16–'+lastDay(p.month):'1–'+lastDay(p.month)}</td><td class="n">${hrs(p.hN)}</td><td class="n">${hrs(p.hOT)}</td><td class="n">${rm(p.basic-p.unpaidDed+p.normalPay)}</td><td class="n">${rm(p.otPay)}</td><td class="n">${rm(p.leavePay)}</td><td class="n">${rm(p.allow+p.bonus+p.att+p.pb+p.lvPay+p.lsPay)}</td><td class="n">${rm(p.gross)}</td><td class="n">${rm(p.totalDed)}</td><td class="n"><b>${rm(p.net)}</b></td>
-    <td>${paidCell(p)}</td><td><button class="btn sm" onclick="adjust('${p.e.id}',${p.half})">Laras</button> <button class="btn sm" onclick="addOT('${p.e.id}',${p.half})">+ OT</button> <button class="btn sm pri" onclick="slip('${p.e.id}',${p.half})">Slip</button></td></tr>`).join('');
+    <td>${paidCell(p)}</td><td><button class="btn sm" onclick="adjust('${p.e.id}',${p.half})">Laras</button> ${p.otx?`<button class="btn sm" onclick="addOT('${p.e.id}',${p.half})">Ubah OT</button> `:''}<button class="btn sm pri" onclick="slip('${p.e.id}',${p.half})">Slip</button></td></tr>`).join('');
 }
 // Pekerja aktif bagi tempoh: staff yang sudah berhenti (e.end) tidak muncul selepas tarikh akhir
 const activeIn=(e,from)=>!e.end||e.end>=from;
