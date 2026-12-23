@@ -944,9 +944,11 @@ function payRows(P){
     <td>${p.half==1?'1–15':p.half==2?'16–'+lastDay(p.month):'1–'+lastDay(p.month)}</td><td class="n">${hrs(p.hN)}</td><td class="n">${hrs(p.hOT)}</td><td class="n">${rm(p.basic-p.unpaidDed+p.normalPay)}</td><td class="n">${rm(p.otPay)}</td><td class="n">${rm(p.leavePay)}</td><td class="n">${rm(p.allow+p.bonus+p.att+p.pb+p.lvPay+p.lsPay)}</td><td class="n">${rm(p.gross)}</td><td class="n">${rm(p.totalDed)}</td><td class="n"><b>${rm(p.net)}</b></td>
     <td>${paidCell(p)}</td><td><button class="btn sm" onclick="adjust('${p.e.id}',${p.half})">Laras</button> ${p.otx?`<button class="btn sm" onclick="addOT('${p.e.id}',${p.half})">Ubah OT</button> `:''}<button class="btn sm pri" onclick="slip('${p.e.id}',${p.half})">Slip</button></td></tr>`).join('');
 }
-// Pekerja aktif bagi tempoh: staff yang sudah berhenti (e.end) tidak muncul selepas tarikh akhir
-const activeIn=(e,from)=>!e.end||e.end>=from;
-const curPay=()=>{const m=$('#payMonth').value,h=+$('#payHalf').value;return db.employees.filter(e=>activeIn(e,periodRange(m,e.freq==='monthly'?0:h)[0])).map(e=>payroll(e.id,m,h));};
+// Pekerja aktif bagi tempoh: staff yang sudah berhenti (e.end) tidak muncul selepas tarikh akhir,
+// dan staff baru (e.start) tidak muncul dalam tempoh sebelum dia mula bekerja
+const activeIn=(e,from,to)=>(!e.end||e.end>=from)&&(!to||!e.start||e.start<=to);
+window.activeIn=activeIn;
+const curPay=()=>{const m=$('#payMonth').value,h=+$('#payHalf').value;return db.employees.filter(e=>activeIn(e,...periodRange(m,e.freq==='monthly'?0:h))).map(e=>payroll(e.id,m,h));};
 function renderPay(){
   const m=$('#payMonth').value, h=+$('#payHalf').value;
   if(!db.employees.length){$('#payList').innerHTML='<div class="empty">Tiada pekerja.</div>';$('#payAllBtn').hidden=true;return;}
@@ -1089,11 +1091,11 @@ function exportCSV(){
 
 /* ---------- Utama ---------- */
 function renderDash(){
-  const m=$('#dashMonth').value, P=db.employees.filter(e=>activeIn(e,m+'-01')).map(e=>payroll(e.id,m)), s=k=>P.reduce((a,p)=>a+p[k],0);
+  const m=$('#dashMonth').value, P=db.employees.filter(e=>activeIn(e,m+'-01',m+'-'+lastDay(m))).map(e=>payroll(e.id,m)), s=k=>P.reduce((a,p)=>a+p[k],0);
   const pend=db.leaves.filter(l=>l.status==='P');
   const onLeave=db.leaves.filter(l=>l.status==='A'&&l.from<=today()&&l.to>=today()).length;
-  const AE=db.employees.filter(e=>activeIn(e,m+'-01'));
-  $('#dashStats').innerHTML=[['Pekerja',db.employees.filter(e=>activeIn(e,today())).length],['Jumlah jam',hrs(s('hN')+s('hOT'))],['Jam OT',hrs(s('hOT'))],['Bayaran OT',rm(s('otPay'))],
+  const AE=db.employees.filter(e=>activeIn(e,m+'-01',m+'-'+lastDay(m)));
+  $('#dashStats').innerHTML=[['Pekerja',db.employees.filter(e=>activeIn(e,today(),today())).length],['Jumlah jam',hrs(s('hN')+s('hOT'))],['Jam OT',hrs(s('hOT'))],['Bayaran OT',rm(s('otPay'))],
     ['Gaji kasar',rm(s('gross'))],['Gaji bersih',rm(s('net'))],['Cuti menunggu',pend.length],['Bercuti hari ini',onLeave]]
     .map(([k,v])=>`<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
   const st=(h,f)=>AE.filter(f).filter(e=>!db.paid[adjKey(e.id,m,h)]).length;

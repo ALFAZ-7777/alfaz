@@ -73,7 +73,8 @@ function ensure(){
   const grab=()=>{ ['hrReq','hrBank','hrDash','ktDash'].forEach(id=>{ const el=document.getElementById(id); if(el&&el.parentElement===host) $('#hmActL').appendChild(el); }); if(top.parentElement===host&&host.firstElementChild!==top) host.prepend(top); count(); };
   new MutationObserver(grab).observe(host,{childList:true});
   new MutationObserver(count).observe($('#hmActL'),{childList:true});
-  $('#hmOwn').onclick=e=>{ const r=e.target.closest('[data-go]'); if(!r) return; if(r.dataset.go==='miss') return showMiss(); if(r.dataset.go.startsWith('lp:')&&window.alfazPR) return window.alfazPR.show(r.dataset.go); goT(r.dataset.go); };
+  $('#hmOwn').onclick=e=>{ const r=e.target.closest('[data-go]'); if(!r) return; if(r.dataset.go==='miss') return showMiss(); if(r.dataset.go.startsWith('lp:')&&window.alfazPR) return window.alfazPR.show(r.dataset.go);
+    if(r.dataset.go.startsWith('pay|')){ const [,mm,h]=r.dataset.go.split('|'); goT('pay'); const pm=$('#payMonth'), ph=$('#payHalf'); if(pm) pm.value=mm; if(ph&&+h) ph.value=h; if(typeof renderPay==='function') renderPay(); return; } goT(r.dataset.go); };
   grab();
   return top;
 }
@@ -167,11 +168,11 @@ function own(){
   // gaji: tempoh yang dah tamat / hampir tamat tapi belum dibayar
   if(typeof payroll==='function'&&typeof adjKey==='function'){
     const m=td.slice(0,7), d=+td.slice(8,10), ld=+lastDay(m), pm=prevM(m);
-    const chk=(mm,h,lbl,due)=>{ const E2=db.employees.filter(e=>(!e.end||e.end>=mm+'-01')&&(h===0?e.freq==='monthly':e.freq!=='monthly'));
+    const chk=(mm,h,lbl,due)=>{ const [pf,pt]=periodRange(mm,h), E2=db.employees.filter(e=>(!e.end||e.end>=pf)&&(!e.start||e.start<=pt)&&(h===0?e.freq==='monthly':e.freq!=='monthly'));
       const net=e=>{ try{ return payroll(e.id,mm,h).net||0; }catch(_){ return 0; } };
       const U=E2.filter(e=>!db.paid[adjKey(e.id,mm,h)]&&net(e)>0.004); if(!U.length) return;
       const amt=U.reduce((a,e)=>a+net(e),0);
-      items.push(['pay',`💰 <b>Gaji ${lbl} ${due}</b>`,`${E2.length-U.length}/${E2.length} dibayar · baki ${RM0(amt)}`]); };
+      items.push([`pay|${mm}|${h}`,`💰 <b>Gaji ${lbl} ${due}</b>`,`${E2.length-U.length}/${E2.length} dibayar · baki ${RM0(amt)}`]); };
     chk(pm,2,'16–'+lastDay(pm)+' '+monthLabel(pm).split(' ')[0],'belum dibayar'); chk(pm,0,'sebulan '+monthLabel(pm).split(' ')[0],'belum dibayar');
     if(d>=14) chk(m,1,'1–15 '+monthLabel(m).split(' ')[0],d>15?'belum dibayar':d===15?'perlu dibayar hari ini':'perlu dibayar esok');
     if(d>=ld-1){ const w=d===ld?'perlu dibayar hari ini':'perlu dibayar esok'; chk(m,2,'16–'+ld+' '+monthLabel(m).split(' ')[0],w); chk(m,0,'sebulan '+monthLabel(m).split(' ')[0],w); }
