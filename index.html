@@ -948,7 +948,10 @@ function payRows(P){
 // dan staff baru (e.start) tidak muncul dalam tempoh sebelum dia mula bekerja
 const activeIn=(e,from,to)=>(!e.end||e.end>=from)&&(!to||!e.start||e.start<=to);
 window.activeIn=activeIn;
-const curPay=()=>{const m=$('#payMonth').value,h=+$('#payHalf').value;return db.employees.filter(e=>activeIn(e,...periodRange(m,e.freq==='monthly'?0:h))).map(e=>payroll(e.id,m,h));};
+// staff tanpa jam & gaji RM 0 (contoh: pemilik yang tak punch) tidak dipapar / dikira dalam status bayaran
+const payZero=p=>!p.paid&&Math.abs(p.gross)<0.005&&Math.abs(p.net)<0.005;
+window.payZero=payZero;
+const curPay=()=>{const m=$('#payMonth').value,h=+$('#payHalf').value;const A=db.employees.filter(e=>activeIn(e,...periodRange(m,e.freq==='monthly'?0:h))).map(e=>payroll(e.id,m,h)), P=A.filter(p=>!payZero(p)); window.payHidden=A.length-P.length; return P;};
 function renderPay(){
   const m=$('#payMonth').value, h=+$('#payHalf').value;
   if(!db.employees.length){$('#payList').innerHTML='<div class="empty">Tiada pekerja.</div>';$('#payAllBtn').hidden=true;return;}

@@ -469,25 +469,102 @@ function payTot(P,lbl){
     <div style="display:flex;justify-content:space-between;gap:8px;font-size:16px;font-weight:700;border-top:1px solid var(--line);padding-top:6px"><span>Baki belum dibayar</span><span>${rm(left)}</span></div></div>`;
 }
 window.payTot=payTot;
+const cssPay=document.createElement('style');
+cssPay.textContent=`
+@media ${PHONE}{
+  #t-pay>.card{background:none;border:0;box-shadow:none;padding:0}
+  #t-pay>.card>.row,#t-pay>.card>.note,#t-pay>.card>h2{display:none}
+  .py-c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;position:relative}
+  .py-m{display:flex;align-items:center;gap:8px}
+  .py-m button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:20px;line-height:1;cursor:pointer;flex:none;padding:0}
+  .py-m b{flex:1;text-align:center;font-size:17px}
+  .py-menu{position:absolute;right:14px;top:58px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:5;min-width:190px;overflow:hidden}
+  .py-menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:11px 14px;font-size:14px;color:var(--text);cursor:pointer}
+  .py-seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:3px;margin-top:10px}
+  .py-seg button{border:0;background:none;padding:8px;border-radius:9px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+  .py-seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+  .py-sum{background:var(--brand,#0a5430);color:#fff;border-radius:14px;padding:14px}
+  .py-sum .l{font-size:12.5px;opacity:.85}.py-sum .v{font-size:28px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+  .py-sum .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.22);margin-top:10px;overflow:hidden}.py-sum .bar i{display:block;height:100%;background:#7ee2a2;border-radius:99px}
+  .py-sum .r{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
+  .py-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .py-act .btn{width:100%;min-width:0;justify-content:center;margin:0;white-space:normal;padding:10px 6px;font-size:14px;line-height:1.25}
+  .py-act .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+  .py-act .btn:disabled{opacity:.5}
+  .py-gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:4px}
+  .py-gh b{color:var(--text);font-size:14px}
+  .py-r{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .py-r:first-of-type{border-top:0}
+  .py-ck{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:none;flex:none;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;cursor:pointer;padding:0}
+  .py-ck.y{background:var(--ok);border-color:var(--ok)}
+  .py-tx{flex:1;min-width:0}
+  .py-nm{display:flex;justify-content:space-between;gap:8px;font-weight:650}
+  .py-nm span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .py-nm span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .py-r.pd .py-nm span:last-child{color:var(--ok)}
+  .py-mt{color:var(--muted);font-size:12.5px;margin-top:1px;font-variant-numeric:tabular-nums}
+  .py-tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.py-tg .tag{font-size:11.5px;padding:1px 8px}
+  .py-st{display:flex;justify-content:space-between;font-size:13px;padding-top:9px;border-top:1px dashed var(--line);color:var(--muted)}
+  .py-st b{color:var(--text)}
+  .py-hid{font-size:12.5px;color:var(--muted);text-align:center;padding-top:6px}
+  .py-i{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);background:none;border:0;padding:2px 4px;cursor:pointer;text-align:left}
+  .py-i i{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;flex:none}
+  .py-note{font-size:13px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+}`;
+document.head.appendChild(cssPay);
+let pyMenu=false, pyNote=false;
+const n2=v=>(+v||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
 function compactPay(){
-  const el=$('#payList'); if(!el||!isPhone()||!db.employees.length||typeof curPay!=='function') return;
-  const m=$('#payMonth').value, h=+$('#payHalf').value, P=curPay();
-  const item=p=>{const per=p.half==1?'1–15':p.half==2?'16–'+lastDay(m):'1–'+lastDay(m), tags=[];
-    if(p.paid){ tags.push(`<span class="tag ok">&#10004; Dibayar ${dmy(p.paid.date)}</span>`); if(Math.abs(p.net-p.paid.net)>0.004) tags.push(`<span class="tag warn">&#9888; Jumlah berubah</span>`); }
-    else tags.push('<span class="tag warn">Belum dibayar</span>');
-    if(p.unpaidDays) tags.push(`<span class="tag bad">${p.unpaidDays} hari tanpa gaji</span>`);
-    if(p.otx) tags.push(`<span class="tag pri">+OT admin ${HM(p.otx)}</span>`);
-    if(p.long&&p.long.length) tags.push(`<span class="tag bad">&#9888; ${p.long.length} hari lebih ${LONG_H} jam</span>`);
-    if(p.otUnpaid>0.001) tags.push('<span class="tag ot">&#9888; OT lebih had</span>');
-    return `<div class="tl-it" data-py="${p.e.id}" data-h="${p.half}"><div class="tl-nm">${esc(p.e.name)}</div><div class="tl-rm">${rm(p.net)}</div>
-      <div class="tl-sub"><span>${per}</span><span>· Kasar ${rm(p.gross)}</span>${p.totalDed?`<span>· Potongan ${rm(p.totalDed)}</span>`:''}${p.hOT?`<span>· OT ${HM(p.hOT)}</span>`:''}${tags.join('')}</div></div>`;};
-  const H=P.filter(p=>p.half), M=P.filter(p=>!p.half), net=P.reduce((a,p)=>a+p.net,0);
-  el.innerHTML=(H.length?`<div class="tl-day"><span>Setiap 15 hari — ${esc(periodLabel(m,h))}</span><span>${H.filter(p=>p.paid).length}/${H.length} dibayar</span></div><div class="tl-list">${H.map(item).join('')}</div>${payTot(H,'15 hari sekali')}`:'')
-    +(M.length?`<div class="tl-day"><span>Sebulan sekali — ${esc(monthLabel(m))}</span><span>${M.filter(p=>p.paid).length}/${M.length} dibayar</span></div><div class="tl-list">${M.map(item).join('')}</div>${payTot(M,'sebulan sekali')}`:'')
-    +(H.length&&M.length?payTot(P).replace('Jumlah gaji bersih','Jumlah keseluruhan'):payTot(P));
+  const el=$('#payList'); if(!el||!isPhone()||typeof curPay!=='function') return;
+  const m=$('#payMonth').value, h=+$('#payHalf').value, ld=lastDay(m), mn=monthLabel(m).split(' ')[0], ms=mn.slice(0,3);
+  const ctl=`<div class="py-c"><div class="py-m"><button type="button" data-pym="-1" aria-label="Bulan sebelum">‹</button><b>${esc(monthLabel(m))}</b><button type="button" data-pym="1" aria-label="Bulan seterusnya">›</button><button type="button" data-pymenu aria-label="Lagi">⋯</button></div>
+    ${pyMenu?'<div class="py-menu"><button type="button" data-pycsv>⬇ Muat turun CSV</button></div>':''}
+    <div class="py-seg"><button type="button" data-pyh="1" class="${h===1?'on':''}">1–15 ${ms}</button><button type="button" data-pyh="2" class="${h===2?'on':''}">16–${ld} ${ms}</button></div></div>`;
+  if(!db.employees.length){ el.innerHTML=ctl+'<div class="py-c"><div class="empty">Tiada pekerja.</div></div>'; return; }
+  const all=curPay(), hid=(window.payHidden||0), P=all;
+  const net=P.reduce((a,p)=>a+p.net,0), paid=P.reduce((a,p)=>a+(p.paid?(+p.paid.net||p.net):0),0), left=P.reduce((a,p)=>a+(p.paid?0:p.net),0), np=P.filter(p=>p.paid).length;
+  const H=P.filter(p=>p.half), M=P.filter(p=>!p.half);
+  const lbl=[H.length?(h===1?'1–15':'16–'+ld)+' '+ms:'',M.length?(H.length?'sebulan':mn):''].filter(Boolean).join(' + ');
+  const sum=`<div class="py-c"><div class="py-sum"><div class="l">Jumlah gaji bersih · ${esc(lbl)}</div><div class="v">${rm(net)}</div>
+      <div class="bar"><i style="width:${net>0?Math.min(100,paid/net*100):(P.length&&np===P.length?100:0)}%"></i></div>
+      <div class="r"><span>✔ Dibayar ${rm(paid)} · ${np}/${P.length}</span><span>Baki <b>${rm(left)}</b></span></div></div>
+    <div class="py-act"><button type="button" class="btn ok" data-pyall ${left>0.004||P.some(p=>!p.paid)?'':'disabled'}>✔ Tanda semua dibayar</button><button type="button" class="btn" data-pyslip>📤 Hantar semua slip</button></div></div>`;
+  const item=p=>{ const t=[];
+    if(p.paid&&Math.abs(p.net-p.paid.net)>0.004) t.push(`<span class="tag warn">⚠ Jumlah berubah (dibayar ${rm(p.paid.net)})</span>`);
+    if(p.unpaidDays) t.push(`<span class="tag bad">${p.unpaidDays} hari tanpa gaji</span>`);
+    if(p.otx) t.push(`<span class="tag pri">+OT admin ${HM(p.otx)}</span>`);
+    if(p.long&&p.long.length) t.push(`<span class="tag bad" data-pylong="${p.e.id}|${p.long[0].date||p.long[0]}">⚠ ${p.long.length} hari lebih ${LONG_H} jam ›</span>`);
+    if(p.otUnpaid>0.001) t.push('<span class="tag ot">⚠ OT lebih had</span>');
+    return `<div class="py-r ${p.paid?'pd':''}" data-py="${p.e.id}" data-h="${p.half}"><button type="button" class="py-ck ${p.paid?'y':''}" data-pyck="${p.e.id}|${p.half}" aria-label="${p.paid?'Dibayar':'Tanda dibayar'}">${p.paid?'✓':''}</button>
+      <div class="py-tx"><div class="py-nm"><span>${esc(p.e.name)}</span><span>${rm(p.net)}</span></div>
+      <div class="py-mt">Kasar ${n2(p.gross)}${p.totalDed?' · Potong '+n2(p.totalDed):''}${p.hOT?' · OT '+HM(p.hOT):''}${p.paid?' · dibayar '+dmy(p.paid.date):''}</div>${t.length?`<div class="py-tg">${t.join('')}</div>`:''}</div></div>`; };
+  const grp=(X,t)=>X.length?`<div class="py-c"><div class="py-gh"><b>${t}</b><span>${X.filter(p=>p.paid).length}/${X.length} dibayar</span></div>${X.map(item).join('')}
+    <div class="py-st"><span>Jumlah</span><b>${rm(X.reduce((a,p)=>a+p.net,0))}</b></div></div>`:'';
+  const note=$('#t-pay .note');
+  el.innerHTML=ctl+(P.length?sum:'')+grp(H,'Setiap 15 hari · '+(h===1?'1–15':'16–'+ld)+' '+ms)+grp(M,'Sebulan sekali · '+mn)
+    +(!P.length?'<div class="py-c"><div class="empty">Tiada gaji untuk tempoh ini.</div></div>':'')
+    +(hid?`<div class="py-hid">${hid} staff tiada jam / gaji tempoh ini (disembunyikan)</div>`:'')
+    +`<button type="button" class="py-i" data-pynote><i>i</i>Cara gaji dikira (KWSP, PERKESO, PCB, OT)</button>${pyNote&&note?`<div class="py-note">${note.innerHTML}</div>`:''}`;
 }
 document.addEventListener('click',e=>{
-  const it=e.target.closest('[data-py]'); if(!it) return;
+  if(pyMenu&&!e.target.closest('[data-pymenu],.py-menu')){ pyMenu=false; compactPay(); }
+  if(!e.target.closest('#payList')) return;
+  const t=e.target, pm=$('#payMonth');
+  const mv=t.closest('[data-pym]'); if(mv){ const [y,mo]=pm.value.split('-').map(Number), d=new Date(y,mo-1+(+mv.dataset.pym),1); pm.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); pyMenu=false; renderPay(); return; }
+  if(t.closest('[data-pymenu]')){ pyMenu=!pyMenu; compactPay(); return; }
+  if(t.closest('[data-pycsv]')){ pyMenu=false; compactPay(); exportCSV(); return; }
+  const hh=t.closest('[data-pyh]'); if(hh){ $('#payHalf').value=hh.dataset.pyh; renderPay(); return; }
+  if(t.closest('[data-pyall]')){ markAllPaid(); return; }
+  if(t.closest('[data-pyslip]')){ const b=[...document.querySelectorAll('#t-pay button')].find(x=>/Hantar semua slip/.test(x.textContent)&&!x.closest('#payList')); b&&b.click(); return; }
+  if(t.closest('[data-pynote]')){ pyNote=!pyNote; compactPay(); return; }
+  const lg=t.closest('[data-pylong]'); if(lg){ e.stopPropagation(); const [id,d]=lg.dataset.pylong.split('|'); go('time'); syncNav();
+    const f=$('#timeFilterEmp'), tm=$('#timeMonth'); if(f) f.value=id; if(tm&&/^\d{4}-\d\d/.test(d)) tm.value=d.slice(0,7); if(typeof renderTime==='function') renderTime(); return; }
+  const ck=t.closest('[data-pyck]'); if(ck){ e.stopPropagation(); const [id,h]=ck.dataset.pyck.split('|'), m=pm.value, k=adjKey(id,m,+h);
+    if(db.paid[k]) return unmarkPaid(id,+h);
+    const p=payroll(id,m,+h); db.paid[k]={date:today(),net:p.net}; save(); render(); return; }
+},true);
+document.addEventListener('click',e=>{
+  const it=e.target.closest('[data-py]'); if(!it||e.target.closest('[data-pyck],[data-pylong]')) return;
   const id=it.dataset.py, h=+it.dataset.h, m=$('#payMonth').value, p=payroll(id,m,h);
   actionSheet(p.e.name,`${esc(periodLabel(m,p.half))} · Bersih ${rm(p.net)}${p.paid?' · ✔ Dibayar '+dmy(p.paid.date):''}`,[
     ['Lihat slip','pri',()=>slip(id,h)],

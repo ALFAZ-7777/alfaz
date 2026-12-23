@@ -189,6 +189,7 @@ function own(){
     const m=td.slice(0,7), d=+td.slice(8,10), ld=+lastDay(m), pm=prevM(m);
     const chk=(mm,h,lbl,due)=>{ const [pf,pt]=periodRange(mm,h), E2=db.employees.filter(e=>(!e.end||e.end>=pf)&&(!e.start||e.start<=pt)&&(h===0?e.freq==='monthly':e.freq!=='monthly'));
       const net=e=>{ try{ return payroll(e.id,mm,h).net||0; }catch(_){ return 0; } };
+      const E3=E2.filter(e=>{ try{ return !(window.payZero&&payZero(payroll(e.id,mm,h))); }catch(_){ return true; } }); E2.length=0; E2.push(...E3);
       const U=E2.filter(e=>!db.paid[adjKey(e.id,mm,h)]&&net(e)>0.004); if(!U.length) return;
       const amt=U.reduce((a,e)=>a+net(e),0);
       items.push([`pay|${mm}|${h}`,`💰 <b>Gaji ${lbl} ${due}</b>`,`${E2.length-U.length}/${E2.length} dibayar · baki ${RM0(amt)}`]); };
@@ -248,7 +249,7 @@ function pay(){
   const act=typeof activeIn==='function'?activeIn:(e,f,t)=>(!e.end||e.end>=f)&&(!e.start||e.start<=t);
   const AE=db.employees.filter(e=>act(e,m+'-01',m+'-'+ld)), P=AE.map(e=>{ try{ return payroll(e.id,m); }catch(_){ return null; } }).filter(Boolean), s=k=>P.reduce((a,p)=>a+(+p[k]||0),0);
   const H=AE.filter(e=>e.freq!=='monthly'), M=AE.filter(e=>e.freq==='monthly');
-  const row=(lbl,list,h)=>{ const L=list.filter(e=>act(e,...periodRange(m,h))), n=L.length; if(!n) return ''; const pd=L.filter(e=>db.paid[adjKey(e.id,m,h)]).length;
+  const row=(lbl,list,h)=>{ const L=list.filter(e=>act(e,...periodRange(m,h))&&!(window.payZero&&(()=>{ try{ return payZero(payroll(e.id,m,h)); }catch(_){ return false; } })())), n=L.length; if(!n) return ''; const pd=L.filter(e=>db.paid[adjKey(e.id,m,h)]).length;
     return `<div class="hm-pr" data-go="pay|${m}|${h}"><span>${lbl}</span><i><b style="width:${Math.round(pd/n*100)}%"></b></i><em style="color:${pd===n?'var(--ok)':'var(--warn)'}">${pd}/${n} dibayar</em></div>`; };
   el.hidden=false;
   el.innerHTML=`<div class="hm-h"><h2>💰 Gaji ${E(mn)}</h2></div>
