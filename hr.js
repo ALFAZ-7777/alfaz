@@ -385,7 +385,7 @@ function reqBadge(){
   if(!n){ if(c) c.remove(); return; }
   if(!c){ c=document.createElement('div'); c.id='hrReq'; c.className='hr-alert'; c.style.cssText='cursor:pointer;margin-bottom:12px;background:var(--warn-soft);color:var(--warn);border-color:transparent'; host.prepend(c);
     c.onclick=()=>{ view='loan'; cur=null; const b=$('#nav [data-t="hr"]'); b&&b.click(); }; }
-  c.innerHTML=`💵 <b>${n} permohonan ambil gaji awal</b> menunggu kelulusan — <u>semak</u>`;
+  c.innerHTML=`<b>${n} permohonan ambil gaji awal</b> menunggu kelulusan — <u>semak</u>`;
 }
 /* ---------- Dashboard: amaran KKM ---------- */
 function dashAlert(){
@@ -394,12 +394,12 @@ function dashAlert(){
     if(!B.length){ if(c) c.remove(); }
     else { if(!c){ c=document.createElement('div'); c.id='hrBank'; c.className='hr-alert'; c.style.cssText='cursor:pointer;margin-bottom:12px'; host.prepend(c); }
       c.onclick=()=>{ view='emp'; cur=B[0].id; docsFor=null; const b=$('#nav [data-t="hr"]'); b&&b.click(); };
-      c.innerHTML=`🏦 <b>${B.map(e=>E(e.name.split(' ')[0])).join(', ')}</b> menukar no. akaun bank — <u>semak</u>`; } }
+      c.innerHTML=`<b>${B.map(e=>E(e.name.split(' ')[0])).join(', ')}</b> menukar no. akaun bank — <u>semak</u>`; } }
   let c=$('#hrDash'); const {bad,warn}=kkmIssues();
   if(!bad&&!warn){ if(c) c.remove(); return; }
   if(!c){ c=document.createElement('div'); c.id='hrDash'; c.className='hr-alert'; c.style.cssText='cursor:pointer;margin-bottom:12px'; host.prepend(c);
     c.onclick=()=>{ view='kkm'; cur=null; const b=$('#nav [data-t="hr"]'); b&&b.click(); }; }
-  c.innerHTML=`⚠ <b>Dokumen KKM:</b> ${bad?bad+' tamat / tiada':''}${bad&&warn?' · ':''}${warn?warn+' hampir tamat':''} — <u>semak</u>`;
+  c.innerHTML=`<b>Dokumen KKM:</b> ${bad?bad+' tamat / tiada':''}${bad&&warn?' · ':''}${warn?warn+' hampir tamat':''} — <u>semak</u>`;
 }
 
 let ready=false;

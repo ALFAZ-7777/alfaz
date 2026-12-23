@@ -51,11 +51,29 @@ css.textContent=`
 .hm-bar i{position:absolute;top:0;bottom:0;left:0;border-radius:99px}
 .hm-bar u{position:absolute;top:0;bottom:0;border-left:2px dashed var(--ok);text-decoration:none}
 .hm-sc{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
-#hmActL>*,#hmOwn>*{display:block;background:none!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;margin:0!important;padding:11px 2px!important;color:var(--text)!important;cursor:pointer;font-size:14px}
-#hmAct .first{border-top:0!important}
-#hmAct .hm-sub{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
-#hmActL>*,#hmOwn>*{position:relative;padding-right:22px!important}
-#hmActL>*:after,#hmOwn>*:after{content:"›";position:absolute;right:4px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:18px}
+#hmOwn .hm-sec[hidden]{display:none}
+#hmOwn .hm-st{font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--muted);margin:12px 0 2px;display:flex;align-items:center;gap:6px}
+#hmOwn .hm-sec:first-child .hm-st{margin-top:0}
+#hmOwn .hm-st:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
+#hmOwn .s1 .hm-st:before{background:var(--bad)}#hmOwn .s2 .hm-st:before{background:var(--warn)}
+#hmOwn .hm-g{display:none!important}
+#hmOwn .hm-sl>:not(.hm-g){display:block;position:relative;min-height:54px;background:none!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;margin:0!important;padding:9px 22px 9px 46px!important;color:var(--text)!important;cursor:pointer;font-size:14px;line-height:1.35}
+#hmOwn .hm-sl>:first-child,#hmOwn .hm-g:first-child+*{border-top:0!important}
+#hmOwn .hm-sl>:not(.hm-g):before{content:attr(data-ic);position:absolute;left:0;top:10px;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:16px;background:var(--bg)}
+#hmOwn .s1 .hm-sl>:not(.hm-g):before{background:var(--bad-soft)}#hmOwn .s2 .hm-sl>:not(.hm-g):before{background:var(--warn-soft)}
+#hmOwn .hm-sl>:not(.hm-g):after{content:"›";position:absolute;right:4px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:18px}
+#hmOwn .hm-sl u{text-decoration:none}
+#hmOwn .hm-sub{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+.hm-old{display:none!important}
+.hm-i{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--muted);font:600 12px system-ui,sans-serif;cursor:pointer;flex:none}
+.hm-tip{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--muted);margin-top:8px}
+.hm-pay{background:var(--brand,#0a5430);color:#fff;border-radius:14px;padding:12px 14px;cursor:pointer}
+.hm-pay .l{font-size:12.5px;opacity:.85}.hm-pay .v{font-size:26px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.hm-pay .r{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12.5px;opacity:.9;margin-top:4px}
+.hm-pr{display:grid;grid-template-columns:minmax(0,7em) 1fr auto;gap:8px;align-items:center;font-size:13px;margin-top:10px;cursor:pointer}
+.hm-pr i{display:block;height:8px;border-radius:99px;background:var(--bg);overflow:hidden}.hm-pr i b{display:block;height:100%;background:var(--ok);border-radius:99px}
+.hm-pr em{font-style:normal;font-weight:700;font-size:12.5px}
+.hm-go{display:block;width:100%;margin-top:12px}
 .hm-cnt{background:var(--bad-soft);color:var(--bad);font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px}
 .hm-done{color:var(--ok);font-size:14px;padding:4px 2px}
 `;
@@ -66,23 +84,27 @@ function ensure(){
   const host=$('#t-dash'); if(!host) return null;
   if(top&&host.contains(top)) return top;
   top=document.createElement('div'); top.id='hmTop';
-  top.innerHTML=`<div class="card" id="hmToday"></div><div class="card" id="hmCost"></div>
-    <div class="card" id="hmAct"><div class="hm-h"><h2>✅ Perlu tindakan</h2><span class="hm-cnt" id="hmCnt" hidden></span></div><div id="hmActL"></div><div id="hmOwn"></div><div class="hm-done" id="hmDone" hidden>✔ Tiada tindakan. Semua beres!</div></div>`;
+  const sec=(n,t)=>`<div class="hm-sec s${n}" hidden><div class="hm-st">${t}</div><div class="hm-sl"><span class="hm-g" hidden></span></div></div>`;
+  top.innerHTML=`<div class="card" id="hmToday"></div>
+    <div class="card" id="hmAct"><div class="hm-h"><h2>✅ Perlu tindakan</h2><span class="hm-cnt" id="hmCnt" hidden></span></div><div id="hmOwn">${sec(1,'SEGERA')}${sec(2,'PERLU DILULUSKAN')}${sec(3,'PERINGATAN')}</div><div class="hm-done" id="hmDone" hidden>✔ Tiada tindakan. Semua beres!</div></div>
+    <div class="card" id="hmCost"></div><div class="card" id="hmPay"></div>`;
   host.prepend(top);
-  // pindahkan amaran sedia ada ke dalam senarai
-  const grab=()=>{ ['hrReq','hrBank','hrDash','ktDash'].forEach(id=>{ const el=document.getElementById(id); if(el&&el.parentElement===host) $('#hmActL').appendChild(el); }); if(top.parentElement===host&&host.firstElementChild!==top) host.prepend(top); count(); };
+  // dashboard lama: maklumat yang sama kini dalam kad di atas
+  ['#dashStats','#dashPay','#dashLeave','#dashMonth'].forEach(q=>{ const x=$(q); if(!x) return; const w=q==='#dashStats'?x:x.closest('.card,.row'); if(w) w.classList.add('hm-old'); });
+  // pindahkan amaran modul lain ke kumpulan yang betul (ikon seragam)
+  const G={ktDash:[1,'💵'],hrReq:[2,'💸'],hrBank:[3,'🏦'],hrDash:[3,'📄'],shopDash:[3,'🛒']};
+  const grab=()=>{ Object.entries(G).forEach(([id,[n,ic]])=>{ const el=document.getElementById(id); if(el&&el.parentElement===host){ el.dataset.ic=ic; el.className=''; const g=top.querySelector(`.s${n} .hm-g`); g.before(el); } }); if(top.parentElement===host&&host.firstElementChild!==top&&host.firstElementChild.id!=='notifCard') host.prepend(top); count(); };
   new MutationObserver(grab).observe(host,{childList:true});
-  new MutationObserver(count).observe($('#hmActL'),{childList:true});
+  top.querySelectorAll('.hm-sl').forEach(x=>new MutationObserver(count).observe(x,{childList:true}));
   $('#hmOwn').onclick=e=>{ const r=e.target.closest('[data-go]'); if(!r) return; if(r.dataset.go==='miss') return showMiss(); if(r.dataset.go.startsWith('lp:')&&window.alfazPR) return window.alfazPR.show(r.dataset.go);
-    if(r.dataset.go.startsWith('pay|')){ const [,mm,h]=r.dataset.go.split('|'); goT('pay'); const pm=$('#payMonth'), ph=$('#payHalf'); if(pm) pm.value=mm; if(ph&&+h) ph.value=h; if(typeof renderPay==='function') renderPay(); return; } goT(r.dataset.go); };
+    if(r.dataset.go.startsWith('pay|')) return goPay(r.dataset.go); goT(r.dataset.go); };
   grab();
   return top;
 }
 function count(){
-  const n=($('#hmActL')?.children.length||0)+($('#hmOwn')?.children.length||0);
+  let n=0; document.querySelectorAll('#hmOwn .hm-sec').forEach(s=>{ const k=s.querySelectorAll('.hm-sl>:not(.hm-g)').length; s.hidden=!k; n+=k; });
   const c=$('#hmCnt'); if(c){ c.hidden=!n; c.textContent=n; }
   const d=$('#hmDone'); if(d) d.hidden=!!n;
-  const all=[...($('#hmActL')?.children||[]),...($('#hmOwn')?.children||[])]; all.forEach((x,i)=>x.classList.toggle('first',i===0));
 }
 
 /* Graf jualan 7 hari (berakhir semalam). Satu siri, bar nipis; tekan bar untuk lihat nilai. */
@@ -106,12 +128,10 @@ function today(){
   let sales='';
   if(K&&K.ready()){
     const rows=K.rows(), y=K.lastOpen(K.prevD(K.bday(Date.now()))), r=rows.get(y);
-    const prev=[...rows.values()].filter(x=>x.date<y).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,7);
-    const avg=prev.length?prev.reduce((a,x)=>a+(+x.total||0),0)/prev.length:0;
     if(r){ const d=K.ed(r), tag=Math.abs(d)<0.005?'<span class="tag ok">Tepat</span>':d>0?`<span class="tag" style="background:#1e3a66;color:#9cc3ff">Lebih ${RM(d)}</span>`:`<span class="tag ${-d>K.TOL?'bad':'warn'}">Kurang ${RM(-d)}</span>`;
       const rv=Math.abs(d)>K.TOL?(r.ok?'<span class="tag ok">✔ Disemak</span>':'<span class="tag warn">● Belum disemak</span>'):'';
       sales=`<div class="hm-m">Jualan semalam (${dl(y)})</div><div class="hm-big">${RM(r.total)}</div>
-        <div class="hm-tags">${tag}${rv}${avg?`<span class="hm-m">· purata 7 hari ${RM0(avg)}</span>`:''}</div>`; }
+        <div class="hm-tags">${tag}${rv}</div>`; }
     else sales=`<div class="hm-m">Jualan semalam (${dl(y)})</div><div class="hm-big" style="color:var(--warn)">Belum closing</div>`;
     const st=S&&S.ready()?(S.has(y)?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum kira</b>'):'<b class="hm-m">…</b>';
     sales+=chart(K,y);
@@ -126,7 +146,7 @@ function today(){
     if((db.leaves||[]).some(l=>l.emp===e.id&&l.status==='A'&&l.from<=td&&l.to>=td)) lv.push(e);
     else if(tt.some(t=>t.punch&&!t.out)) on.push(e); else if(tt.length) out.push(e); else no.push(e); });
   const nm=e=>E(String(e.name||'').split(/[ /]/)[0]);
-  const ppl=L.length?`<div class="hm-m" style="margin-top:12px">Sedang kerja: <b style="color:var(--text)">${on.length}</b> / ${L.length - lv.length}</div><div class="hm-ppl">${
+  const ppl=L.length?`<div class="hm-m" style="margin-top:12px">Sedang kerja: <b style="color:var(--text)">${on.length}</b> / ${L.length - lv.length}${lv.length?` · bercuti ${lv.length}`:''}</div><div class="hm-ppl">${
     on.map(e=>`<span class="hm-chip on">${nm(e)}</span>`).join('')+out.map(e=>`<span class="hm-chip out">${nm(e)} · balik</span>`).join('')+
     no.map(e=>`<span class="hm-chip no">${nm(e)}</span>`).join('')+lv.map(e=>`<span class="hm-chip lv">${nm(e)} · cuti</span>`).join('')}</div>`:'';
   el.innerHTML=`<div class="hm-h"><h2>☀️ Hari ini · ${dl(td)}</h2></div>${sales}${ppl}`;
@@ -148,15 +168,14 @@ function cost(){
   el.hidden=false;
   if(!S){ el.innerHTML=`<div class="hm-h"><h2>📊 Kos gaji vs jualan</h2></div><div class="hm-m">Belum ada jualan dari Closing cashier untuk ${E(monthLabel(m))}.</div>`; return; }
   const cur=m===new Date().toISOString().slice(0,7), [lc,lt]=lbl(pct), w=Math.min(100,pct/50*100);
-  el.innerHTML=`<div class="hm-h"><h2>📊 Kos gaji vs jualan · ${E(monthLabel(m).split(' ')[0])}</h2></div>
-    <div style="display:flex;align-items:baseline;gap:10px"><div class="hm-big" style="color:${col(pct)}">${pct.toFixed(0)}%</div><span class="tag ${lc}">${lt}</span></div>
-    <div class="hm-m">Kos gaji ${RM0(C)} ÷ jualan ${RM0(S)}${cur?' (setakat ini)':''}</div>
+  const tipOn=!!(el.querySelector('.hm-tip')&&!el.querySelector('.hm-tip').hidden);
+  el.innerHTML=`<div class="hm-h"><h2>📊 Kos gaji vs jualan · ${E(monthLabel(m).split(' ')[0])}</h2><button type="button" class="hm-i" data-tip aria-label="Penerangan">i</button></div>
+    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><div class="hm-big" style="color:${col(pct)}">${pct.toFixed(0)}%</div><span class="tag ${lc}">${lt} · sasaran ≤ ${tg}%</span></div>
     <div class="hm-bar"><i style="width:${w}%;background:${col(pct)}"></i><u style="left:${tg/50*100}%"></u></div>
-    <div class="hm-sc"><span>0%</span><span style="color:var(--ok)">Sasaran ≤ ${tg}%</span><span>50%</span></div>
-    <div class="hm-g2"><div class="hm-mini" style="cursor:default"><span class="hm-m">${E(monthLabel(pm).split(' ')[0])}</span><b style="color:${Sp?col(pp):'inherit'}">${Sp?pp.toFixed(0)+'%':'–'}</b></div>
-      <div class="hm-mini" data-go="pay"><span class="hm-m">Gaji kasar + caruman majikan</span><b>${RM0(C)}</b></div></div>
-    <div class="hm-m" style="margin-top:10px">💡 Hijau ≤ ${tg}% · Kuning ${tg}–${tg+5}% · Merah &gt; ${tg+5}%. ${cur?'Gaji bulanan dikira penuh, jadi peratus awal bulan nampak lebih tinggi. ':''}Sasaran boleh ubah di Tetapan.</div>`;
-  el.onclick=e=>{ const g=e.target.closest('[data-go]'); if(g) goT(g.dataset.go); };
+    <div class="hm-sc"><span>0%</span><span>50%</span></div>
+    <div class="hm-m" style="margin-top:6px">Kos gaji ${RM0(C)} ÷ jualan ${RM0(S)}${cur?' (setakat ini)':''}${Sp?` · ${E(monthLabel(pm).split(' ')[0])} <b style="color:${col(pp)}">${pp.toFixed(0)}%</b>`:''}</div>
+    <div class="hm-tip" ${tipOn?'':'hidden'}>Kos gaji = gaji kasar + caruman majikan (KWSP, PERKESO, SIP). Hijau ≤ ${tg}% · Kuning ${tg}–${tg+5}% · Merah &gt; ${tg+5}%. ${cur?'Gaji bulanan dikira penuh, jadi peratus awal bulan nampak lebih tinggi. ':''}Sasaran boleh ubah di Tetapan.</div>`;
+  el.onclick=e=>{ if(e.target.closest('[data-tip]')){ const t=el.querySelector('.hm-tip'); t.hidden=!t.hidden; return; } const g=e.target.closest('[data-go]'); if(g) goT(g.dataset.go); };
 }
 
 /* ③ Perlu tindakan (item sendiri) */
@@ -194,7 +213,12 @@ function own(){
     else MISS=null;
   }catch(e){ console.error(e); }
   try{ if(window.alfazPR) window.alfazPR.items().forEach(x=>items.push(x)); }catch(e){ console.error(e); }
-  el.innerHTML=items.map(([g,t,s])=>`<div data-go="${g}">${t}<span class="hm-sub">${s}</span></div>`).join('');
+  // kumpulan: 1 segera, 2 perlu diluluskan, 3 peringatan. Ikon dikeluarkan dari tajuk ke kotak ikon.
+  const SEC={miss:1,'lp:open':1,leave:2,'lp:req':2}, IC={leave:'🏖',time:'⏱',miss:'🚫','lp:req':'✎','lp:open':'⏰'};
+  const box={1:[],2:[],3:[]};
+  items.forEach(([g,t,s])=>{ const m=String(t).match(/^\s*([^<\s]+)\s+/), ic=IC[g]||(g.startsWith('pay')?'💰':m?m[1]:'•');
+    box[SEC[g]||3].push(`<div data-go="${E(g)}" data-ic="${ic}">${m?t.slice(m[0].length):t}<span class="hm-sub">${s}</span></div>`); });
+  [1,2,3].forEach(n=>{ const g=el.querySelector(`.s${n} .hm-g`); if(!g) return; while(g.nextSibling) g.nextSibling.remove(); g.insertAdjacentHTML('afterend',box[n].join('')); });
   count();
 }
 
@@ -216,7 +240,26 @@ function showMiss(){
       const a=$('#t-leave .m-add'); if(a&&a.offsetParent) a.click(); else f.scrollIntoView({behavior:'smooth'}); } };
   dlg.showModal();
 }
-function draw(){ if(!ensure()) return; try{ today(); }catch(e){ console.error(e); } try{ cost(); }catch(e){ console.error(e); } try{ own(); }catch(e){ console.error(e); } }
+/* ④ Gaji bulan ini (ganti dashboard lama) */
+function pay(){
+  const el=$('#hmPay'); if(!el) return;
+  if(typeof payroll!=='function'||!db.employees.length){ el.hidden=true; return; }
+  const td=window.today?window.today():new Date().toISOString().slice(0,10), m=td.slice(0,7), ld=lastDay(m), mn=monthLabel(m).split(' ')[0];
+  const act=typeof activeIn==='function'?activeIn:(e,f,t)=>(!e.end||e.end>=f)&&(!e.start||e.start<=t);
+  const AE=db.employees.filter(e=>act(e,m+'-01',m+'-'+ld)), P=AE.map(e=>{ try{ return payroll(e.id,m); }catch(_){ return null; } }).filter(Boolean), s=k=>P.reduce((a,p)=>a+(+p[k]||0),0);
+  const H=AE.filter(e=>e.freq!=='monthly'), M=AE.filter(e=>e.freq==='monthly');
+  const row=(lbl,list,h)=>{ const L=list.filter(e=>act(e,...periodRange(m,h))), n=L.length; if(!n) return ''; const pd=L.filter(e=>db.paid[adjKey(e.id,m,h)]).length;
+    return `<div class="hm-pr" data-go="pay|${m}|${h}"><span>${lbl}</span><i><b style="width:${Math.round(pd/n*100)}%"></b></i><em style="color:${pd===n?'var(--ok)':'var(--warn)'}">${pd}/${n} dibayar</em></div>`; };
+  el.hidden=false;
+  el.innerHTML=`<div class="hm-h"><h2>💰 Gaji ${E(mn)}</h2></div>
+    <div class="hm-pay" data-go="pay|${m}|0"><div class="l">Gaji bersih setakat ini</div><div class="v">${RM(s('net'))}</div>
+      <div class="r"><span>Kasar ${RM(s('gross'))}</span><span>${HM(s('hN')+s('hOT'))}</span><span>OT ${HM(s('hOT'))} · ${RM(s('otPay'))}</span></div></div>
+    ${H.length?row('1–15 '+mn.slice(0,3),H,1)+row('16–'+ld+' '+mn.slice(0,3),H,2):''}${M.length?row('Sebulan',M,0):''}
+    <button type="button" class="btn hm-go" data-go="pay|${m}|0">Buka tab Gaji ›</button>`;
+  el.onclick=e=>{ const g=e.target.closest('[data-go]'); if(g) goPay(g.dataset.go); };
+}
+function goPay(go){ const [,mm,h]=go.split('|'); goT('pay'); const pm=$('#payMonth'), ph=$('#payHalf'); if(pm) pm.value=mm; if(ph&&+h) ph.value=h; if(typeof renderPay==='function') renderPay(); }
+function draw(){ if(!ensure()) return; try{ today(); }catch(e){ console.error(e); } try{ own(); }catch(e){ console.error(e); } try{ cost(); }catch(e){ console.error(e); } try{ pay(); }catch(e){ console.error(e); } }
 let ready=false, tm=null; const later=()=>{ clearTimeout(tm); tm=setTimeout(draw,150); };
 window.addEventListener('alfaz:owner',()=>{
   if(ready) return; ready=true;

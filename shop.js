@@ -343,8 +343,7 @@ function dashCard(){
   if(!c){ c=document.createElement('div'); c.id='shopDash'; c.className='card'; c.style.cursor='pointer';
     c.onclick=()=>{ const b=document.querySelector('#nav button[data-t="shop"]'); if(b){ b.click(); window.scrollTo(0,0); } };
     const st=$('#dashStats'); st&&st.after(c); }
-  c.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>🛒 ${todo.length} barang perlu dibeli</b>${urg?` <span class="tag bad">⚡ ${urg} segera</span>`:''}
-    <div class="muted" style="font-size:13px;margin-top:2px">${E(todo.slice(0,4).map(x=>x.name).join(', '))}${todo.length>4?'…':''}</div></div><span class="muted" style="font-size:20px">›</span></div>`;
+  c.innerHTML=`<b>${todo.length} barang perlu dibeli</b>${urg?` <span class="tag bad">⚡ ${urg} segera</span>`:''}<span class="hm-sub">${E(todo.slice(0,4).map(x=>x.name).join(', '))}${todo.length>4?'…':''}</span>`;
 }
 window.addEventListener('alfaz:owner',()=>{
   if(ownerReady) return; ownerReady=true;
