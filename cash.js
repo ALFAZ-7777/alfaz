@@ -11,6 +11,10 @@ const CAT_IN=['Jualan','Lain-lain'], CAT_OUT=['Bahan mentah','Gaji','Sewa','Util
 const METH={cash:'Tunai',bank:'Bank',qr:'QR / eWallet'};
 const HARI=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
 let fs=null, rows=new Map(), ready=false, month='', form=null; // form: {type, id?}
+// Hari yang dibuka / ditutup (diingat dalam pelayar ini). Lalai: hari terbaru dibuka, yang lain ditutup.
+let dayOpen={}; try{ dayOpen=JSON.parse(localStorage.getItem('alfaz.caDay')||'{}')||{}; }catch(_){}
+const keepDay=()=>{ try{ const k=Object.keys(dayOpen).sort().slice(-90), o={}; k.forEach(d=>o[d]=dayOpen[d]); dayOpen=o; localStorage.setItem('alfaz.caDay',JSON.stringify(o)); }catch(_){} };
+const isOpen=(d,first)=>d in dayOpen?dayOpen[d]:first;
 window.alfazCashRows=()=>[...rows.values()];
 
 const css=document.createElement('style');
@@ -30,7 +34,20 @@ css.textContent=`
 .ca-cat .bar i{display:block;height:100%;border-radius:99px;background:var(--bad)}
 .ca-cat.in .bar i{background:var(--ok)}
 .ca-cat b{font-variant-numeric:tabular-nums}
-.ca-day{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-weight:600;margin:14px 2px 6px}
+.ca-day{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 12px;font:600 13.5px system-ui,sans-serif;color:var(--text);margin:8px 0 0;cursor:pointer;text-align:left}
+.ca-day .l{display:flex;align-items:center;gap:8px;min-width:0}
+.ca-day .l:before{content:"▸";color:var(--muted);font-size:13px;transition:transform .15s}
+.ca-day.on .l:before{transform:rotate(90deg)}
+.ca-day .t{display:flex;flex-direction:column;min-width:0}.ca-day .t b{white-space:nowrap}
+.ca-day .n{color:var(--muted);font-weight:500;font-size:12px}
+.ca-day .s{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ca-day .s .i{color:var(--ok)}.ca-day .s .o{color:var(--bad)}
+.ca-day.on{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent}
+.ca-day.on+.ca-list{border-top-left-radius:0;border-top-right-radius:0}
+.ca-day:not(.on)+.ca-list{display:none}
+.ca-all{display:flex;justify-content:flex-end;margin:14px 0 0}
+.ca-all button{border:0;background:none;color:var(--pri);font:600 13px system-ui,sans-serif;cursor:pointer;padding:4px 2px}
+@media (prefers-reduced-motion:reduce){.ca-day .l:before{transition:none}}
 .ca-list{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
 .ca-it{display:grid;grid-template-columns:auto 1fr auto auto;gap:2px 10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
 .ca-it:first-child{border-top:0}
@@ -83,11 +100,13 @@ function render(){
       <div class="two"><div><b>${RM(tin)}</b><span>⬆ Masuk</span></div><div><b>${RM(tout)}</b><span>⬇ Keluar</span></div></div></div>
     ${co.length||ci.length?`<div class="ca-cats">${co.map(([c,v])=>`<div class="ca-cat"><span>${E(c)}</span><div class="bar"><i style="width:${v/mx*100}%"></i></div><b>${RM(v)}</b></div>`).join('')}
       ${ci.map(([c,v])=>`<div class="ca-cat in"><span>⬆ ${E(c)}</span><div class="bar"><i style="width:${v/mx*100}%"></i></div><b>${RM(v)}</b></div>`).join('')}</div>`:''}
-    ${R.length?Object.keys(days).sort().reverse().map(d=>{const L=days[d].sort((a,b)=>(b.at||0)-(a.at||0)), di=L.filter(r=>r.type==='in').reduce((a,r)=>a+r.amt,0), dout=L.filter(r=>r.type==='out').reduce((a,r)=>a+r.amt,0);
-      return `<div class="ca-day"><span>${dmy(d)}</span><span>${di?'+'+RM(di):''}${di&&dout?' · ':''}${dout?'−'+RM(dout):''}</span></div><div class="ca-list">${L.map(r=>`<div class="ca-it ${r.type}">
+    ${R.length?(()=>{ const D=Object.keys(days).sort().reverse(), any=D.some((d,i)=>isOpen(d,i===0));
+      return `<div class="ca-all"><button type="button" data-caall="${any?0:1}">${any?'Tutup semua':'Buka semua'}</button></div>`+D.map((d,ix)=>{const L=days[d].sort((a,b)=>(b.at||0)-(a.at||0)), di=L.filter(r=>r.type==='in').reduce((a,r)=>a+r.amt,0), dout=L.filter(r=>r.type==='out').reduce((a,r)=>a+r.amt,0);
+      const op=isOpen(d,ix===0);
+      return `<button type="button" class="ca-day${op?' on':''}" data-cad="${d}" aria-expanded="${op}"><span class="l"><span class="t"><b>${dmy(d)}</b><span class="n">${L.length} rekod</span></span></span><span class="s">${di?`<span class="i">+${RM(di)}</span>`:''}${dout?`<span class="o">−${RM(dout)}</span>`:''}</span></button><div class="ca-list">${L.map(r=>`<div class="ca-it ${r.type}">
         <div class="ca-ic">${r.type==='in'?'⬆':'⬇'}</div><div class="ca-nm">${E(r.cat)}</div><div class="ca-amt">${r.type==='in'?'+':'−'}${RM(r.amt)}</div>
         <div class="ca-tools">${r.auto?'':`<button type="button" data-caed="${r.id}" aria-label="Edit">✎</button><button type="button" data-carm="${r.id}" aria-label="Padam">✕</button>`}</div>
-        <div class="ca-sub"><span>${METH[r.method]||''}</span>${r.note?`<span>“${E(r.note)}”</span>`:''}${r.auto?`<span class="tag pri">Auto · ${r.auto==='zakat'?'dari kiraan Zakat':r.auto==='kaunter'?'dari Closing cashier':'dari tab Gaji'}</span>`:''}</div></div>`).join('')}</div>`;}).join('')
+        <div class="ca-sub"><span>${METH[r.method]||''}</span>${r.note?`<span>“${E(r.note)}”</span>`:''}${r.auto?`<span class="tag pri">Auto · ${r.auto==='zakat'?'dari kiraan Zakat':r.auto==='kaunter'?'dari Closing cashier':'dari tab Gaji'}</span>`:''}</div></div>`).join('')}</div>`;}).join(''); })()
       :'<div class="ca-empty">Tiada rekod untuk bulan ini. Tekan + Masuk atau − Keluar.</div>'}`;
   if(keepForm){ box.querySelector('.ca-body').innerHTML=body; return; }
   box.innerHTML=`<div class="ca-top"><h2>💰 Kewangan</h2><input type="month" id="caMonth" value="${month}" style="width:auto">
@@ -109,6 +128,8 @@ async function saveRow(f){
 function wire(box){
   box.addEventListener('click',async e=>{
     const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.cad){ const d=b.dataset.cad, on=!b.classList.contains('on'); dayOpen[d]=on; keepDay(); b.classList.toggle('on',on); b.setAttribute('aria-expanded',on); render(); return; }
+    if(b.dataset.caall){ const on=b.dataset.caall==='1'; [...new Set(monthRows().map(r=>r.date))].forEach(d=>dayOpen[d]=on); keepDay(); render(); return; }
     if(b.dataset.canew){ form={type:b.dataset.canew}; render(); box.querySelector('[name=amt]').focus(); return; }
     if(b.dataset.cacancel){ form=null; render(); return; }
     if(b.dataset.caed){ form={id:b.dataset.caed}; render(); return; }
