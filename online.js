@@ -585,7 +585,8 @@ window.accRestore=id=>{ emp(id).access=true; save(); render(); };
    ===================================================================== */
 let me=null, myT=new Map(), myL=new Map(), busy=false, clockTimer, pubGeo=null;
 function startStaff(user){
-  const pubP=Promise.race([fs.doc('pub/cal').get().then(x=>x.data()||{}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('Tiada jawapan dari pelayan (kalendar).')),15000))]);
+  const getPub=()=>Promise.race([fs.doc('pub/cal').get().then(x=>x.data()||{}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('Tiada jawapan dari pelayan (kalendar).')),15000))]);
+  const pubP=getPub(); pubP.catch(()=>{}); // akaun belum diluluskan tidak boleh baca kalendar: cuba semula selepas diluluskan
   fs.doc('staff/'+user.uid).onSnapshot(async s=>{
     if(!s.exists){
       let req=null; try{ const r=await fs.doc('requests/'+user.uid).get(); if(r.exists) req=r.data(); }catch(e){}
@@ -596,7 +597,7 @@ function startStaff(user){
     }
     const first=!me; me=s.data();
     if(first){
-      let p; try{ p=await pubP; }catch(e){ return loadFail(msg(e)); }
+      let p; try{ p=await pubP.catch(()=>getPub()); }catch(e){ return loadFail(msg(e)); }
       loaded();
       pubGeo=p.geo&&p.geo.on?p.geo:null;
       db=structuredClone(DEFAULT); db.settings.restDay=p.restDay??0; db.settings.punchBrk=p.punchBrk??60; db.holidays=p.holidays||[]; db.settings.company=p.company||'';

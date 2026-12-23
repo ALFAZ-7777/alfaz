@@ -194,9 +194,9 @@ service cloud.firestore {
     // Data gaji, pekerja & tetapan: pemilik sahaja.
     match /state/{doc} { allow read, write: if isOwner(); }
 
-    // Kalendar (hari rehat, cuti umum): semua yang log masuk boleh baca.
+    // Kalendar (hari rehat, cuti umum, lokasi kedai): admin & staff aktif sahaja.
     match /pub/{doc} {
-      allow read: if signedIn();
+      allow read: if isOwner() || isStaff();
       allow write: if isOwner();
     }
 
