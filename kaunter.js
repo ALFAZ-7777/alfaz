@@ -4,7 +4,7 @@
    Firestore:
    kaunter/{tarikh}    = rekod penuh (staff cipta sekali sahaja; admin baca / semak / padam)
    kaunterf/{tarikh}   = {date, keep, by, at} — modal ditinggal untuk esok & tanda sudah closing (staff boleh baca)
-   kaunterf/_def       = {keep, methods[]} — tetapan admin (modal awal lalai & cara bayaran)
+   kaunterf/_def       = {keep, methods[], flt[], closed[], open[]} — tetapan admin (modal awal, cara bayaran, hari tutup, tarikh buka khas)
    kaunterimg/{tarikh} = {data, type, at} — gambar buku bil / resit (pilihan)
    Jualan & duit keluar disalin automatik ke Kewangan (cash/kt_<tarikh>_*). */
 (function(){
@@ -99,6 +99,9 @@ css.textContent=`
 .kt-fi label{display:flex;align-items:center;gap:8px;margin:0;color:var(--text);font-size:14px}
 .kt-fi input{width:auto}
 .kt-st{font-size:12px;margin:-2px 0 6px;text-align:right}
+.kt-open{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;font-weight:600}
+.kt-open.on{background:var(--ok-soft,#e3f1e7);color:var(--ok)}
+.kt-open .btn{flex:none}
 .kt-empty{color:var(--muted);text-align:center;padding:16px;font-size:14px}
 @media (max-width:600px){.kt-kpi{grid-template-columns:1fr 1fr}}`;
 document.head.appendChild(css);
@@ -110,7 +113,10 @@ const isFlt=m=>m!=='Tunai'&&(Array.isArray(DEF.flt)?DEF.flt.includes(m):!isQR(m)
 const FP=(...a)=>new firebase.firestore.FieldPath(...a);
 // Hari kedai tutup (tiada closing): lalai setiap Jumaat
 const closedDays=()=>Array.isArray(DEF.closed)?DEF.closed:[5];
-const isClosed=d=>closedDays().includes(new Date(d+'T00:00').getDay());
+// DEF.open = tarikh buka khas (cth: Jumaat yang kedai buka) — closing dibenarkan pada tarikh itu
+const openDays=()=>Array.isArray(DEF.open)?DEF.open:[];
+const offDay=d=>closedDays().includes(new Date(d+'T00:00').getDay());
+const isClosed=d=>offDay(d)&&!openDays().includes(d);
 const lastOpen=d=>{ let x=d; for(let i=0;i<7&&isClosed(x);i++) x=prevD(x); return x; };
 
 /* ---------- Borang closing (dikongsi staff & admin) ---------- */
@@ -256,7 +262,7 @@ window.addEventListener('alfaz:staff',e=>{
     const b=c.querySelector('[data-start]'); if(b) b.onclick=async()=>{
       mode='form'; last=null; F.open(todo,()=>{ mode='list'; draw(); }); c.scrollIntoView({behavior:'smooth',block:'start'}); };
   };
-  if(!okDef){ okDef=true; fs.doc('kaunterf/_def').get().then(d=>{ if(d.exists){ DEF={...DEF,...d.data()}; draw(); } }).catch(()=>{}); }
+  if(!okDef){ okDef=true; fs.doc('kaunterf/_def').onSnapshot(d=>{ if(d.exists){ DEF={...DEF,...d.data()}; draw(); } },()=>{}); }
   if(stUnsub) stUnsub();
   stUnsub=fs.collection('kaunterf').where('date','>=',prevD(bday(Date.now()))).onSnapshot(s=>{
     done={}; s.forEach(d=>{ const x=d.data(); if(x.date) done[x.date]=x; }); draw();
@@ -370,6 +376,10 @@ function renderA(){
   const ms=Object.entries(bym).sort((a,b)=>b[1]-a[1]), mt=ms.reduce((a,b)=>a+b[1],0)||1;
   box.innerHTML=`<div class="kt-hd"><h2>💵 Closing cashier</h2><div style="display:flex;gap:6px;flex-wrap:wrap">
       <input type="month" data-km value="${month}" style="width:auto"><button type="button" class="btn ok" data-knew>+ Closing</button><button type="button" class="btn" data-kset aria-label="Tetapan">⚙</button></div></div>
+    ${(()=>{ const t=bday(Date.now()), y=prevD(t), d=offDay(t)?t:(offDay(y)&&!rows.has(y)?y:''); if(!d) return '';
+      const on=openDays().includes(d), nm=HARI[new Date(d+'T00:00').getDay()], lb=d===t?'hari ini':'semalam';
+      return on?`<div class="kt-open on">✔ Closing dibuka khas ${lb} (${dlab(d)}). Staff boleh buat closing. <button type="button" class="btn sm" data-kopen="${d}">Batal</button></div>`
+        :`<div class="kt-open">🔒 ${nm} ${lb} — kedai biasanya tutup, staff tak boleh closing. <button type="button" class="btn sm ok" data-kopen="${d}">Buka closing ${lb}</button></div>`; })()}
     ${setOpen?`<div class="kt-set"><div><label>Modal awal lalai (RM)</label><input data-sk type="number" min="0" step="0.01" value="${E(DEF.keep)}"></div>
       <div class="muted" style="font-size:12px;align-self:end">Digunakan jika tiada closing sebelumnya. Selepas itu modal = "tinggal modal esok" semalam.</div>
       <div class="full"><label>Cara bayaran selain Tunai (satu setiap baris)</label><textarea data-sm rows="4">${E((DEF.methods||[]).join('\n'))}</textarea></div>
@@ -403,12 +413,18 @@ function wireA(box){
     if(!b){ const d=e.target.closest('[data-kd]'); if(d&&!e.target.closest('[data-det]')){ exp=exp===d.dataset.kd?'':d.dataset.kd; const r=rows.get(exp); renderA(); if(r&&r.img) loadImg(exp); } return; }
     const r=rows.get(exp);
     if(b.dataset.kset!=null){ setOpen=!setOpen; renderA(); }
+    else if(b.dataset.kopen!=null){
+      const d=b.dataset.kopen, on=!openDays().includes(d), lim=prevD(prevD(bday(Date.now()).slice(0,8)+'01'));
+      if(!on&&rows.has(d)&&!confirm('Closing '+dlab(d)+' sudah dibuat. Tutup semula hari ini? (rekod closing tidak dipadam)')) return;
+      const open=[...openDays().filter(x=>x!==d&&x>=lim),...(on?[d]:[])].sort();
+      try{ await fs.doc('kaunterf/_def').set({open},{merge:true}); DEF={...DEF,open}; dashAlert(); renderA(); }catch(err){ alert('Gagal simpan: '+errTxt(err)); }
+    }
     else if(b.dataset.ksave!=null){
       const keep=r2(N(box.querySelector('[data-sk]').value)), m=box.querySelector('[data-sm]').value.split('\n').map(x=>x.trim()).filter(x=>x&&x.toLowerCase()!=='tunai').slice(0,10);
       const flt=[...box.querySelectorAll('[data-fl]:checked')].map(i=>i.value).filter(x=>m.includes(x));
       const closed=[...box.querySelectorAll('[data-cd]:checked')].map(i=>+i.value);
       box.querySelectorAll('[data-ka]').forEach(x=>{ const e=(db.employees||[]).find(y=>y.id===x.dataset.ka); if(e) e.ktAcc=x.value; }); save();
-      try{ await fs.doc('kaunterf/_def').set({keep,methods:m,flt,closed}); DEF={keep,methods:m,flt,closed}; dashAlert(); setOpen=false; renderA(); syncCash(); }catch(err){ alert('Gagal simpan: '+errTxt(err)); }
+      try{ const open=openDays(); await fs.doc('kaunterf/_def').set({keep,methods:m,flt,closed,open}); DEF={keep,methods:m,flt,closed,open}; dashAlert(); setOpen=false; renderA(); syncCash(); }catch(err){ alert('Gagal simpan: '+errTxt(err)); }
     }
     else if(b.dataset.knew!=null){
       const t=bday(Date.now()), todo=[t,prevD(t)].filter(d=>!rows.has(d));
