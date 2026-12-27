@@ -130,13 +130,13 @@ function today(){
     const rows=K.rows(), y=K.lastOpen(K.prevD(K.bday(Date.now()))), r=rows.get(y);
     if(r){ const d=K.ed(r), tag=Math.abs(d)<0.005?'<span class="tag ok">Tepat</span>':d>0?`<span class="tag" style="background:#1e3a66;color:#9cc3ff">Lebih ${RM(d)}</span>`:`<span class="tag ${-d>K.TOL?'bad':'warn'}">Kurang ${RM(-d)}</span>`;
       const rv=Math.abs(d)>K.TOL?(r.ok?'<span class="tag ok">✔ Disemak</span>':'<span class="tag warn">● Belum disemak</span>'):'';
-      sales=`<div class="hm-m">Jualan semalam (${dl(y)})</div><div class="hm-big">${RM(r.total)}</div>
+      sales=`<div class="hm-m">${y===K.prevD(K.bday(Date.now()))?'Jualan semalam':'Jualan terakhir'} (${dl(y)})</div><div class="hm-big">${RM(r.total)}</div>
         <div class="hm-tags">${tag}${rv}</div>`; }
-    else sales=`<div class="hm-m">Jualan semalam (${dl(y)})</div><div class="hm-big" style="color:var(--warn)">Belum closing</div>`;
+    else sales=`<div class="hm-m">${y===K.prevD(K.bday(Date.now()))?'Jualan semalam':'Jualan terakhir'} (${dl(y)})</div><div class="hm-big" style="color:var(--warn)">Belum closing</div>${K.setShut?`<button type="button" class="btn sm" data-ktshut="${y}" style="margin-top:2px">Kedai cuti ${E(dl(y).split(' ')[0])}? Tanda tutup</button>`:''}`;
     const st=S&&S.ready()?(S.has(y)?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum kira</b>'):'<b class="hm-m">…</b>';
     sales+=chart(K,y);
-    sales+=`<div class="hm-g2"><div class="hm-mini" data-go="kt"><span class="hm-m">Closing cashier semalam</span>${r?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum</b>'}</div>
-      <div class="hm-mini" data-go="closing"><span class="hm-m">Stok harian semalam</span>${st}</div></div>`;
+    sales+=`<div class="hm-g2"><div class="hm-mini" data-go="kt"><span class="hm-m">Closing cashier ${y===K.prevD(K.bday(Date.now()))?'semalam':E(dl(y))}</span>${r?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum</b>'}</div>
+      <div class="hm-mini" data-go="closing"><span class="hm-m">Stok harian ${y===K.prevD(K.bday(Date.now()))?'semalam':E(dl(y))}</span>${st}</div></div>`;
   }
   // staff: yang aktif punch dalam 14 hari lepas
   const lim=addD(td,-14), T=db.times||[];
@@ -150,7 +150,8 @@ function today(){
     on.map(e=>`<span class="hm-chip on">${nm(e)}</span>`).join('')+out.map(e=>`<span class="hm-chip out">${nm(e)} · balik</span>`).join('')+
     no.map(e=>`<span class="hm-chip no">${nm(e)}</span>`).join('')+lv.map(e=>`<span class="hm-chip lv">${nm(e)} · cuti</span>`).join('')}</div>`:'';
   el.innerHTML=`<div class="hm-h"><h2>☀️ Hari ini · ${dl(td)}</h2></div>${sales}${ppl}`;
-  el.onclick=e=>{ const g=e.target.closest('[data-go]'); if(g) return goT(g.dataset.go);
+  el.onclick=e=>{ const sh=e.target.closest('[data-ktshut]'); if(sh){ const d=sh.dataset.ktshut; if(confirm('Tanda kedai tutup pada '+dl(d)+'? Tiada closing diperlukan untuk hari itu.')){ sh.disabled=true; K.setShut(d,true).then(draw).catch(err=>{ alert('Gagal simpan: '+(err.message||err)); sh.disabled=false; }); } return; }
+    const g=e.target.closest('[data-go]'); if(g) return goT(g.dataset.go);
     const c=e.target.closest('[data-chd]'); if(c){ el.querySelectorAll('.hm-ch-c.sel').forEach(x=>x.classList.remove('sel')); c.classList.add('sel');
       const cap=el.querySelector('[data-chcap]'); if(cap) cap.innerHTML=`<b style="color:var(--text)">${dl(c.dataset.chd)}</b> · ${c.dataset.chv?RM(c.dataset.chv):c.dataset.chcl?'Kedai tutup':'Tiada closing'}`; } };
 }
