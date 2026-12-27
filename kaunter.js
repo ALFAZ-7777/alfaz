@@ -118,7 +118,8 @@ const openDays=()=>Array.isArray(DEF.open)?DEF.open:[];
 const offDay=d=>closedDays().includes(new Date(d+'T00:00').getDay());
 // DEF.shut = tarikh tutup khas (cth: cuti kedai pada hari biasa) — tiada closing, tiada peringatan
 const shutDays=()=>Array.isArray(DEF.shut)?DEF.shut:[];
-const isClosed=d=>(offDay(d)&&!openDays().includes(d))||shutDays().includes(d);
+// hari yang sudah ada rekod closing sentiasa dikira buka (cth: Jumaat yang kedai buka)
+const isClosed=d=>!(typeof rows!=='undefined'&&rows.has(d))&&((offDay(d)&&!openDays().includes(d))||shutDays().includes(d));
 const lastOpen=d=>{ let x=d; for(let i=0;i<7&&isClosed(x);i++) x=prevD(x); return x; };
 
 /* ---------- Borang closing (dikongsi staff & admin) ---------- */
