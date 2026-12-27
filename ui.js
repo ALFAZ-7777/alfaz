@@ -259,7 +259,6 @@ function compactTime(){
   const info=t=>{ const p=timePay(t), open=t.punch&&!t.out, stale=open&&t.date<td, iss=[];
     if(stale) iss.push('stale'); else if(!open&&p.total>16) iss.push('16');
     else if(!open&&lastOf[t.emp+'|'+t.date]===t&&dayHours(t.emp,t.date)>LONG_H+0.001) iss.push('long');
-    if(p.otUnpaid>0.001) iss.push('ot');
     if([t.gIn,t.gOut].some(g=>g!=null&&+g>r)) iss.push('geo');
     return {p,open,stale,iss}; };
   const I=new Map(all.map(t=>[t.id,info(t)])), nIss=all.filter(t=>I.get(t.id).iss.length).length;
@@ -290,10 +289,10 @@ function compactTime(){
       if(+t.otAdd>0) tags.push(`<span class="tag pri">+OT admin ${HM(+t.otAdd)}</span>`);
       if(iss.includes('16')) tags.push('<span class="tag bad">⚠ Semak masa keluar</span>');
       if(iss.includes('long')) tags.push(`<span class="tag bad">⚠ Lebih ${LONG_H} jam (${HM(dayHours(t.emp,t.date))})</span>`);
-      if(iss.includes('ot')) tags.push('<span class="tag ot">⚠ OT lebih had</span>');
+      if(p.otUnpaid>0.001) tags.push('<span class="tag ot">OT lebih had</span>');
       if(t.fix==='lupa') tags.push('<span class="tag warn">✎ Lupa punch</span>');
       [t.gIn,t.gOut].filter(g=>g!=null).forEach(g=>tags.push(`<span class="tag ${+g>r?'warn':'ok'}">&#128205; ${fmtDist(g)}</span>`));
-      const right=open?'':(e&&e.payType==='monthly'&&amt<0.005?'<span class="tm-m">bulanan</span>':rm(amt));
+      const right=open?'':(e&&e.payType==='monthly'&&amt<0.005?'<span class="tm-m">gaji bulanan</span>':rm(amt));
       return `<div class="tl-it" data-id="${t.id}"><div class="tl-nm">${esc(e?.name||'?')}</div><div class="tl-rm">${right}</div>
         <div class="tl-sub"><span>${esc(t.in)} – ${open?'…':esc(t.out)}</span>${open?'':`<span>· ${HM(p.total)}</span>`}${tags.join('')}</div></div>`;
     }).join('');
