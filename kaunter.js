@@ -259,9 +259,11 @@ window.addEventListener('alfaz:staff',e=>{
     if(mode==='form') return;
     const [t,y]=days(), todo=[t,y].filter(d=>!done[d]&&!isClosed(d));
     const line=(d,lbl)=>{ const x=done[d]; return `<div><span>${lbl} · ${dlab(d)}</span>${x?`<span style="color:var(--ok)">✔ ${E(x.by)} · ${fmtT(x.at)}</span>`:isClosed(d)?'<span class="muted">Kedai tutup</span>':'<span class="muted">Belum</span>'}</div>`; };
-    c.innerHTML=`<div class="kt-hd"><h3>💵 Closing cashier</h3></div>${last?resHTML(last):''}
+    const SK=window.alfazStok, stk=last&&SK&&SK.ready()&&!SK.has(SK.day())?`<button type="button" class="btn pri" data-gostok style="width:100%;padding:11px;margin:8px 0">📦 Seterusnya: kemaskini stok harian</button>`:'';
+    c.innerHTML=`<div class="kt-hd"><h3>💵 Closing cashier</h3></div>${last?resHTML(last)+stk:''}
       <div class="kt-stat">${line(t,'Hari ini')}${line(y,'Semalam')}</div>
       ${todo.length?`<button type="button" class="btn ok" data-start style="width:100%;padding:11px">Mula closing cashier</button>`:'<div class="muted" style="font-size:13px">Closing sudah lengkap. Terima kasih!</div>'}`;
+    const gs=c.querySelector('[data-gostok]'); if(gs) gs.onclick=()=>window.alfazStok.go();
     const b=c.querySelector('[data-start]'); if(b) b.onclick=async()=>{
       mode='form'; last=null; F.open(todo,()=>{ mode='list'; draw(); }); c.scrollIntoView({behavior:'smooth',block:'start'}); };
   };

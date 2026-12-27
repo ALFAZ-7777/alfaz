@@ -41,10 +41,13 @@ css.textContent=`
 .cl-ed input{padding:8px 10px}
 .cl-ed .row{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
 .cl-ed .row .btn{padding:6px 12px}
+.cl-upd{border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13.5px;background:color-mix(in srgb,#f59e0b 14%,transparent)}
+.cl-upd.ok{background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.cl-upd .m{color:var(--muted);font-size:13px;margin-top:3px}
 .cl-note{font-size:12px;color:var(--muted);margin:-4px 2px 10px}`;
 document.head.appendChild(css);
 
-let okCl=false; window.alfazStok={has:d=>closings.has(d),ready:()=>okCl};
+let okCl=false; window.alfazStok={has:d=>closings.has(d),ready:()=>okCl,day:()=>cday(Date.now()),go:()=>{ const b=document.getElementById('closeBoxM'), sg=document.querySelector('button[data-s="closeBoxM"]'); if(window.alfazPortal) window.alfazPortal.go('work','closeBoxM'); else if(sg) sg.click(); if(b) setTimeout(()=>b.scrollIntoView({behavior:'smooth',block:'start'}),50); else { const n=document.querySelector('#nav [data-t="closing"]'); n&&n.click(); } }};
 let fs=null, who='', bahan=new Map(), closings=new Map(), unsubB=null, unsubC=null, boxes=new Set(), mode='count', day='', draft={}, dirty=false, okB=false, canEdit=true, canSend=true;
 // Hari closing bertukar pukul 9 malam (MYT): closing dari 9 malam hingga sebelum 9 malam esok dikira untuk tarikh mula (closing dibuat selepas 9 malam)
 const cday=ms=>new Date((+ms||0)+(8-21)*3600e3).toISOString().slice(0,10);
@@ -64,7 +67,11 @@ function status(b,v){
   if(v<min) return {k:'add',t:`⚠ Tambah ${+(tg-v).toFixed(2)}`,need:+(tg-v).toFixed(2)};
   return {k:'ok',t:'✓ Cukup',need:0};
 }
-const curCounts=()=>({...(closings.get(day)?.counts||{}),...draft});
+// Stok tidak kosong setiap hari: baki dibawa dari kiraan terakhir sebelum tarikh ini, staff kemaskini yang berubah sahaja
+const prevRec=()=>{ let best=null; closings.forEach((v,k)=>{ if(k<day&&(!best||k>best.date)) best={...v,date:k}; }); return best; };
+const baseCounts=()=>{ const sv=closings.get(day), pv=prevRec(); return {...(pv?.counts||{}),...(sv?.counts||{})}; };
+const curCounts=()=>({...baseCounts(),...draft});
+const whenTxt=r=>{ if(!r||!r.at) return ''; const x=new Date(r.at); return `${HARI[x.getDay()]} ${String(x.getDate()).padStart(2,'0')}/${String(x.getMonth()+1).padStart(2,'0')}, ${fmtT(r.at)}`; };
 
 function countHTML(){
   const L=bList(), c=curCounts(), saved=closings.get(day);
@@ -74,12 +81,16 @@ function countHTML(){
       <div class="cl-in"><input type="number" inputmode="decimal" min="0" step="any" data-cnt="${b.id}" value="${v==null?'':v}" aria-label="Baki ${E(b.name)}"><span>${E(b.unit||'')}</span></div>
       <div class="cl-st ${s.k}" data-st="${b.id}">${E(s.t)}</div>
       <div class="cl-sub">min ${+b.min||0}${b.target?` · sasaran ${+b.target}`:''}${b.shop?` · ${E(b.shop)}`:''}</div></div>`; }).join('');
-  return `<div class="cl-list">${rows}</div><div class="cl-sum" data-sum="1">${sumHTML()}</div>
+  const pv=!saved&&prevRec(), last=saved||pv;
+  const upd=last?`<div class="cl-upd ${saved?'ok':''}"><div><b>${saved?'✔ Dikemaskini':'Kemaskini terakhir'}:</b> ${E(whenTxt(last))}${last.by?' · '+E(last.by):''}</div>
+      ${saved?'':`<div class="m">⏰ Semasa tutup kedai: semak baki di bawah (dibawa dari ${E(dayName(last.date))} ${ddmm(last.date)}), ubah yang berubah, kemudian tekan <b>Simpan stok</b>.</div>`}</div>`
+    :'<div class="cl-upd"><div class="m">Belum ada kiraan stok. Isi baki setiap bahan semasa tutup kedai.</div></div>';
+  return `${upd}<div class="cl-list">${rows}</div><div class="cl-sum" data-sum="1">${sumHTML()}</div>
     <div class="cl-act" style="grid-template-columns:1fr"><button type="button" class="btn pri" data-save="1">Simpan stok</button></div>
     <div class="cl-meta" data-meta="1">${metaHTML()}</div>`;
 }
 function metaHTML(){ const saved=closings.get(day);
-  return saved?`Disimpan oleh ${E(saved.by||'')} · ${ddmm(cday(saved.at))} ${fmtT(saved.at)}${dirty?' · <b>ada perubahan belum disimpan</b>':''}`:(dirty?'<b>Belum disimpan</b>':'Belum ada kiraan stok untuk tarikh ini.'); }
+  return saved?`Disimpan oleh ${E(saved.by||'')} · ${E(whenTxt(saved))}${dirty?' · <b>ada perubahan belum disimpan</b>':''}`:(dirty?'<b>Belum disimpan</b>':'Belum dikemaskini untuk tarikh ini.'); }
 function sumHTML(){
   const L=bList(), c=curCounts(); let n=0, out=0, blank=0;
   L.forEach(b=>{ const v=num(c[b.id]); if(v==null){ blank++; return; } const s=status(b,v); if(s.k!=='ok'){ n++; if(s.k==='out') out++; } });

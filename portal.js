@@ -131,6 +131,7 @@ function apply(){
   const n=tasks(), lv=window.__ptLv||0, bl=$('#ptNav [data-t="leave"]'); if(bl){ let d=bl.querySelector('.d'); if(lv){ if(!d){ d=document.createElement('span'); d.className='d'; bl.appendChild(d); } d.textContent=lv; } else if(d) d.remove(); }
   const b=$('#ptNav [data-t="work"]'); if(b){ let d=b.querySelector('.d'); if(n){ if(!d){ d=document.createElement('span'); d.className='d'; b.appendChild(d); } d.textContent=n; } else if(d) d.remove(); }
 }
+window.alfazPortal={go:(t,s)=>go(t,s)};
 function go(t,s){ tab=t; if(s) seg=s; try{ sessionStorage.setItem('alfaz.ptTab',tab); if(s) sessionStorage.setItem('alfaz.ptSeg',seg); }catch(_){} apply(); window.scrollTo(0,0); }
 const later=()=>{ if(busy) return; clearTimeout(tm); tm=setTimeout(()=>{ if(!init()) return; sort(); apply(); if(obs) obs.takeRecords(); },60); };
 
