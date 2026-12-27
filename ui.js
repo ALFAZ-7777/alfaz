@@ -214,41 +214,114 @@ document.head.appendChild(css2);
 const HM=h=>{const t=Math.round((+h||0)*60);return t<60?t+'m':Math.floor(t/60)+'j'+(t%60?' '+String(t%60).padStart(2,'0')+'m':'');};
 const HT=h=>h>=100?Math.round(h)+'j':HM(h);
 const HARI_P=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+const cssT=document.createElement('style');
+cssT.textContent=`
+@media ${PHONE}{
+  #t-time>.m-add{display:none}
+  #t-time>.card:not(.fsheet){background:none;border:0;box-shadow:none;padding:0}
+  #t-time>.card:not(.fsheet)>.row{display:none}
+  .tm-c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;position:relative}
+  .tm-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .tm-hd b{font-size:17px}
+  .tm-hd button{border:1px solid var(--brand,#0a5430);color:var(--brand,#0a5430);background:none;border-radius:10px;padding:6px 12px;font-weight:700;font-size:14px;cursor:pointer}
+  :root[data-theme="dark"] .tm-hd button{color:var(--ok);border-color:var(--ok)}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tm-hd button{color:var(--ok);border-color:var(--ok)}}
+  .tm-f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+  .tm-f select{width:100%;margin:0}
+  .tm-chk{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600;background:var(--card);color:var(--muted);cursor:pointer;white-space:nowrap}
+  .tm-chk.has{color:var(--bad);background:var(--bad-soft);border-color:transparent}
+  .tm-chk.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+  .tm-c .tl-sum{margin:12px 0 0}
+  .tm-dh{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:11px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;color:var(--text);font:inherit;cursor:pointer}
+  .tm-dh .cv{color:var(--muted);font-size:12px;width:12px;transition:transform .15s}
+  .tm-dh.on .cv{transform:rotate(90deg)}
+  .tm-dh .t{flex:1;min-width:0}.tm-dh .t b{font-size:14.5px}.tm-dh .t small{display:block;color:var(--muted);font-size:12.5px}
+  .tm-dh .w{font-size:12px;font-weight:700;color:var(--bad);background:var(--bad-soft);border-radius:99px;padding:2px 8px;white-space:nowrap}
+  .tm-dh.on{border-radius:14px 14px 0 0;margin-bottom:0}
+  .tm-dh:not(.on)+.tl-list{display:none}
+  .tm-dh.on+.tl-list{border-radius:0 0 14px 14px;border-top:1px dashed var(--line);margin-bottom:8px}
+  .tm-dh.on+.tl-list{border-top:0}
+  .tm-m{font-size:13px;color:var(--muted);font-weight:500}
+  .tm-fix{border:0;background:var(--bad);color:#fff;border-radius:8px;padding:2px 10px;font-size:12px;font-weight:700;cursor:pointer}
+  .tm-all{display:block;margin:6px auto 2px;background:none;border:0;color:var(--muted);font-size:13px;cursor:pointer}
+}`;
+document.head.appendChild(cssT);
+let tmMenu=false, tmChk=false, tmOpen={};
+try{ tmOpen=JSON.parse(localStorage.getItem('alfaz.tmDay')||'{}')||{}; }catch(_){ tmOpen={}; }
+const tmSave=()=>{ const k=Object.keys(tmOpen).sort().slice(-90), o={}; k.forEach(x=>o[x]=tmOpen[x]); tmOpen=o; try{ localStorage.setItem('alfaz.tmDay',JSON.stringify(o)); }catch(_){} };
 function compactTime(){
   const el=$('#timeList'); if(!el||!isPhone()) return;
-  const m=$('#timeMonth').value, fe=$('#timeFilterEmp').value;
-  const rows=timeRows()
-    .sort((a,b)=>b.date.localeCompare(a.date)||(emp(a.emp)?.name||'').localeCompare(emp(b.emp)?.name||''));
-  if(!rows.length){ el.innerHTML='<div class="empty">Tiada rekod untuk tempoh ini.</div>'; return; }
+  const m=$('#timeMonth').value, fe=$('#timeFilterEmp').value, h=+($('#timeHalf')?.value||0), ld=lastDay(m), ms=monthLabel(m).split(' ')[0].slice(0,3), td=today();
+  const all=timeRows().sort((a,b)=>b.date.localeCompare(a.date)||(emp(a.emp)?.name||'').localeCompare(emp(b.emp)?.name||'')||String(a.in).localeCompare(String(b.in)));
+  const r=+db.settings.geoRadius||50;
+  // rekod terakhir setiap staff setiap hari (tag "lebih 11 jam" sekali sahaja)
+  const lastOf={}; all.forEach(t=>{ const k=t.emp+'|'+t.date, x=lastOf[k]; if(!x||String(t.in)>String(x.in)) lastOf[k]=t; });
+  const info=t=>{ const p=timePay(t), open=t.punch&&!t.out, stale=open&&t.date<td, iss=[];
+    if(stale) iss.push('stale'); else if(!open&&p.total>16) iss.push('16');
+    else if(!open&&lastOf[t.emp+'|'+t.date]===t&&dayHours(t.emp,t.date)>LONG_H+0.001) iss.push('long');
+    if(p.otUnpaid>0.001) iss.push('ot');
+    if([t.gIn,t.gOut].some(g=>g!=null&&+g>r)) iss.push('geo');
+    return {p,open,stale,iss}; };
+  const I=new Map(all.map(t=>[t.id,info(t)])), nIss=all.filter(t=>I.get(t.id).iss.length).length;
+  if(tmChk&&!nIss) tmChk=false;
+  const rows=tmChk?all.filter(t=>I.get(t.id).iss.length):all;
+  const empOpts=($('#timeFilterEmp')?.innerHTML)||'';
+  const head=`<div class="tm-c"><div class="tm-hd"><b>🕘 Rekod jam</b><button type="button" data-tmadd>+ Rekod</button></div>
+    <div class="py-m"><button type="button" data-tmm="-1" aria-label="Bulan sebelum">‹</button><b>${esc(monthLabel(m))}</b><button type="button" data-tmm="1" aria-label="Bulan seterusnya">›</button><button type="button" data-tmmenu aria-label="Lagi">⋯</button></div>
+    ${tmMenu?'<div class="py-menu"><button type="button" data-tmcopy>📋 Salin semua jam</button></div>':''}
+    <div class="py-seg" style="grid-template-columns:repeat(3,1fr)"><button type="button" data-tmh="0" class="${h===0?'on':''}">Sebulan</button><button type="button" data-tmh="1" class="${h===1?'on':''}">1–15 ${ms}</button><button type="button" data-tmh="2" class="${h===2?'on':''}">16–${ld} ${ms}</button></div>
+    <div class="tm-f"><select data-tmemp aria-label="Pekerja">${empOpts}</select><button type="button" class="tm-chk ${nIss?'has':''} ${tmChk?'on':''}" data-tmchk ${nIss?'':'disabled'}>${nIss?`⚠ Perlu semak · ${nIss}`:'✔ Tiada masalah'}</button></div>`;
+  let TH=0,TO=0,TR=0; all.forEach(t=>{ const {p}=I.get(t.id); TH+=p.total; TO+=p.otPaid; TR+=p.normalPay+p.otPay; });
+  const nD=new Set(all.map(t=>t.emp+'|'+t.date)).size, nS=new Set(all.map(t=>t.emp)).size;
+  const sum=`<div class="tl-sum"><div><b>${nD}</b><span>${fe||nS<2?'Hari kerja':`Hari kerja<br><small>(${nS} staff)</small>`}</span></div><div><b>${HT(TH)}</b><span>Jumlah jam</span></div><div><b>${TO>=10?Math.round(TO)+'j':HM(TO)}</b><span>OT</span></div><div><b class="tl-pay">${TR>=10000?(TR/1000).toFixed(1)+'k':Math.round(TR).toLocaleString('en-MY')}</b><span>Bayaran RM</span></div></div></div>`;
+  if(!all.length){ el.innerHTML=head+sum.replace(/<div class="tl-sum">[\s\S]*$/,'</div>')+'<div class="tm-c"><div class="empty">Tiada rekod untuk tempoh ini.</div></div>'; const s=el.querySelector('[data-tmemp]'); if(s) s.value=fe; return; }
   const by={}; rows.forEach(t=>(by[t.date]=by[t.date]||[]).push(t));
-  let TH=0,TO=0,TR=0;
-  const html=Object.keys(by).map(d=>{
-    let dh=0;
+  const days=Object.keys(by), newest=days[0];
+  const isOn=d=>tmChk?true:(d in tmOpen?tmOpen[d]:d===newest);
+  const html=days.map(d=>{
+    let dh=0, w=0, st=0;
     const items=by[d].map(t=>{
-      const p=timePay(t), amt=p.normalPay+p.otPay, open=t.punch&&!t.out; dh+=p.total; TH+=p.total; TO+=p.otPaid; TR+=amt;
+      const {p,open,stale,iss}=I.get(t.id), e=emp(t.emp), amt=p.normalPay+p.otPay; dh+=p.total; if(iss.length){ if(stale) st++; else w++; }
       const tags=[];
+      if(stale) tags.push('<span class="tag bad">⏰ Belum punch keluar</span><button type="button" class="tm-fix" data-tmfix="'+t.id+'">Isi keluar</button>');
+      else if(open) tags.push('<span class="tag ok">● Sedang bekerja</span>');
       if(t.type!=='normal') tags.push(`<span class="tag ${t.type==='ph'?'bad':'pri'}">${DAYTYPE[t.type]}</span>`);
       if(p.otPaid>0) tags.push(`<span>OT ${HM(p.otPaid)}</span>`);
       if(+t.otAdd>0) tags.push(`<span class="tag pri">+OT admin ${HM(+t.otAdd)}</span>`);
-      if(p.total>16) tags.push(`<span class="tag bad">&#9888; Semak masa keluar</span>`);
-      else if(!open&&dayHours(t.emp,t.date)>LONG_H+0.001) tags.push(`<span class="tag bad">&#9888; Lebih ${LONG_H} jam</span>`);
-      if(p.otUnpaid>0.001) tags.push(`<span class="tag ot">&#9888; OT lebih had</span>`);
+      if(iss.includes('16')) tags.push('<span class="tag bad">⚠ Semak masa keluar</span>');
+      if(iss.includes('long')) tags.push(`<span class="tag bad">⚠ Lebih ${LONG_H} jam (${HM(dayHours(t.emp,t.date))})</span>`);
+      if(iss.includes('ot')) tags.push('<span class="tag ot">⚠ OT lebih had</span>');
       if(t.fix==='lupa') tags.push('<span class="tag warn">✎ Lupa punch</span>');
-      const r=+db.settings.geoRadius||50;
-      [t.gIn,t.gOut].filter(g=>g!=null).forEach(g=>tags.push(`<span class="tag ${g>r?'warn':'ok'}">&#128205; ${fmtDist(g)}</span>`));
-      return `<div class="tl-it" data-id="${t.id}"><div class="tl-nm">${esc(emp(t.emp)?.name||'?')}</div><div class="tl-rm">${open?'':rm(amt)}</div>
-        <div class="tl-sub"><span>${esc(t.in)}–${open?'':esc(t.out)}</span>${open?'<span class="tag ok">sedang bekerja</span>':`<span>· ${HM(p.total)}</span>`}${tags.join('')}</div></div>`;
+      [t.gIn,t.gOut].filter(g=>g!=null).forEach(g=>tags.push(`<span class="tag ${+g>r?'warn':'ok'}">&#128205; ${fmtDist(g)}</span>`));
+      const right=open?'':(e&&e.payType==='monthly'&&amt<0.005?'<span class="tm-m">bulanan</span>':rm(amt));
+      return `<div class="tl-it" data-id="${t.id}"><div class="tl-nm">${esc(e?.name||'?')}</div><div class="tl-rm">${right}</div>
+        <div class="tl-sub"><span>${esc(t.in)} – ${open?'…':esc(t.out)}</span>${open?'':`<span>· ${HM(p.total)}</span>`}${tags.join('')}</div></div>`;
     }).join('');
     const dt=new Date(d+'T00:00');
-    return `<div class="tl-day"><span>${HARI_P[dt.getDay()]}, ${dt.getDate()} ${MONTHS[dt.getMonth()]}</span><span>${by[d].length} rekod · ${HM(dh)}</span></div><div class="tl-list">${items}</div>`;
+    return `<button type="button" class="tm-dh ${isOn(d)?'on':''}" data-tmd="${d}"><span class="cv">▶</span><span class="t"><b>${HARI_P[dt.getDay()]} ${dmy(d)}</b><small>${by[d].length} rekod · ${HM(dh)}</small></span>${st?`<span class="w">⏰ ${st}</span>`:''}${w?`<span class="w">⚠ ${w}</span>`:''}</button><div class="tl-list">${items}</div>`;
   }).join('');
-  const nD=new Set(rows.map(t=>t.emp+'|'+t.date)).size, nS=new Set(rows.map(t=>t.emp)).size;
-  const sum=`<div class="tl-sum"><div><b>${nD}</b><span>${fe||nS<2?'Hari kerja':`Hari kerja<br><small>(${nS} staff)</small>`}</span></div><div><b>${HT(TH)}</b><span>Jumlah jam</span></div><div><b>${HT(TO)}</b><span>OT</span></div><div><b class="tl-pay">${TR>=10000?`<small>RM</small>${(TR/1000).toFixed(1)}k`:`<small>RM</small>${Math.round(TR).toLocaleString('en-MY')}`}</b><span>Bayaran</span></div></div>`;
-  el.innerHTML=sum+html+`<div class="tl-tot"><span>Jumlah: ${nD} hari · ${HM(TH)} · OT ${HM(TO)}</span><span>${rm(TR)}</span></div>`;
+  const anyOn=days.some(isOn);
+  el.innerHTML=head+sum+html+(tmChk||days.length<2?'':`<button type="button" class="tm-all" data-tmall="${anyOn?0:1}">${anyOn?'Tutup semua':'Buka semua'}</button>`);
+  const s=el.querySelector('[data-tmemp]'); if(s) s.value=fe;
 }
+document.addEventListener('click',e=>{
+  if(tmMenu&&!e.target.closest('[data-tmmenu],.py-menu')){ tmMenu=false; compactTime(); }
+  if(!e.target.closest('#timeList')) return;
+  const t=e.target;
+  const mv=t.closest('[data-tmm]'); if(mv){ const tm=$('#timeMonth'), [y,mo]=tm.value.split('-').map(Number), d=new Date(y,mo-1+(+mv.dataset.tmm),1); tm.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); renderTime(); return; }
+  if(t.closest('[data-tmmenu]')){ tmMenu=!tmMenu; compactTime(); return; }
+  if(t.closest('[data-tmcopy]')){ tmMenu=false; compactTime(); copyAll(); return; }
+  if(t.closest('[data-tmadd]')){ const b=$('#t-time>.m-add'); b&&b.click(); return; }
+  const hh=t.closest('[data-tmh]'); if(hh){ $('#timeHalf').value=hh.dataset.tmh; renderTime(); return; }
+  if(t.closest('[data-tmchk]')){ tmChk=!tmChk; compactTime(); return; }
+  const dd=t.closest('[data-tmd]'); if(dd){ const d=dd.dataset.tmd, on=!dd.classList.contains('on'); tmOpen[d]=on; tmSave(); dd.classList.toggle('on',on); const a=$('#timeList [data-tmall]'); if(a){ const any=!!$('#timeList .tm-dh.on'); a.dataset.tmall=any?0:1; a.textContent=any?'Tutup semua':'Buka semua'; } return; }
+  const al=t.closest('[data-tmall]'); if(al){ const on=al.dataset.tmall==='1'; document.querySelectorAll('#timeList [data-tmd]').forEach(x=>tmOpen[x.dataset.tmd]=on); tmSave(); compactTime(); return; }
+  const fx=t.closest('[data-tmfix]'); if(fx){ e.stopPropagation(); editTime(fx.dataset.tmfix); return; }
+},true);
+document.addEventListener('change',e=>{ const s=e.target.closest('#timeList [data-tmemp]'); if(!s) return; const f=$('#timeFilterEmp'); f.value=s.value; renderTime(); });
 // ketik rekod → pilihan Edit / Salin / Padam
 document.addEventListener('click',e=>{
-  const it=e.target.closest('#timeList .tl-it'); if(!it) return;
+  const it=e.target.closest('#timeList .tl-it'); if(!it||e.target.closest('[data-tmfix]')) return;
   const t=db.times.find(x=>x.id===it.dataset.id); if(!t) return;
   const p=timePay(t);
   sh.innerHTML=`<div class="in"><div class="grab"></div><div style="padding:4px 10px 12px"><b>${esc(emp(t.emp)?.name||'?')}</b>
