@@ -127,16 +127,18 @@ function today(){
   const K=window.alfazKt, S=window.alfazStok, td=window.today?window.today():new Date().toISOString().slice(0,10);
   let sales='';
   if(K&&K.ready()){
-    const rows=K.rows(), y=K.lastOpen(K.prevD(K.bday(Date.now()))), r=rows.get(y);
+    // closing hari ini sudah dibuat (cth: selepas tengah malam sebelum 6 pagi) → tunjuk hari ini; jika tidak, hari buka terakhir
+    const rows=K.rows(), t0=K.bday(Date.now()), y=rows.has(t0)?t0:K.lastOpen(K.prevD(t0)), r=rows.get(y);
+    const lab=(a,b)=>y===t0?a+' hari ini':y===K.prevD(t0)?a+' semalam':a+' '+E(dl(y));
     if(r){ const d=K.ed(r), tag=Math.abs(d)<0.005?'<span class="tag ok">Tepat</span>':d>0?`<span class="tag" style="background:#1e3a66;color:#9cc3ff">Lebih ${RM(d)}</span>`:`<span class="tag ${-d>K.TOL?'bad':'warn'}">Kurang ${RM(-d)}</span>`;
       const rv=Math.abs(d)>K.TOL?(r.ok?'<span class="tag ok">✔ Disemak</span>':'<span class="tag warn">● Belum disemak</span>'):'';
-      sales=`<div class="hm-m">${y===K.prevD(K.bday(Date.now()))?'Jualan semalam':'Jualan terakhir'} (${dl(y)})</div><div class="hm-big">${RM(r.total)}</div>
+      sales=`<div class="hm-m">${y===t0?'Jualan hari ini':y===K.prevD(t0)?'Jualan semalam':'Jualan terakhir'} (${dl(y)})</div><div class="hm-big">${RM(r.total)}</div>
         <div class="hm-tags">${tag}${rv}</div>`; }
-    else sales=`<div class="hm-m">${y===K.prevD(K.bday(Date.now()))?'Jualan semalam':'Jualan terakhir'} (${dl(y)})</div><div class="hm-big" style="color:var(--warn)">Belum closing</div>${K.setShut?`<button type="button" class="btn sm" data-ktshut="${y}" style="margin-top:2px">Kedai cuti ${E(dl(y).split(' ')[0])}? Tanda tutup</button>`:''}`;
+    else sales=`<div class="hm-m">${y===t0?'Jualan hari ini':y===K.prevD(t0)?'Jualan semalam':'Jualan terakhir'} (${dl(y)})</div><div class="hm-big" style="color:var(--warn)">Belum closing</div>${K.setShut?`<button type="button" class="btn sm" data-ktshut="${y}" style="margin-top:2px">Kedai cuti ${E(dl(y).split(' ')[0])}? Tanda tutup</button>`:''}`;
     const st=S&&S.ready()?(S.has(y)?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum kira</b>'):'<b class="hm-m">…</b>';
     sales+=chart(K,y);
-    sales+=`<div class="hm-g2"><div class="hm-mini" data-go="kt"><span class="hm-m">Closing cashier ${y===K.prevD(K.bday(Date.now()))?'semalam':E(dl(y))}</span>${r?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum</b>'}</div>
-      <div class="hm-mini" data-go="closing"><span class="hm-m">Stok harian ${y===K.prevD(K.bday(Date.now()))?'semalam':E(dl(y))}</span>${st}</div></div>`;
+    sales+=`<div class="hm-g2"><div class="hm-mini" data-go="kt"><span class="hm-m">${lab('Closing cashier')}</span>${r?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum</b>'}</div>
+      <div class="hm-mini" data-go="closing"><span class="hm-m">${lab('Stok harian')}</span>${st}</div></div>`;
   }
   // staff: yang aktif punch dalam 14 hari lepas
   const lim=addD(td,-14), T=db.times||[];
