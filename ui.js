@@ -292,7 +292,7 @@ function compactTime(){
       if(p.otUnpaid>0.001) tags.push('<span class="tag ot">OT lebih had</span>');
       if(t.fix==='lupa') tags.push('<span class="tag warn">✎ Lupa punch</span>');
       [t.gIn,t.gOut].filter(g=>g!=null).forEach(g=>tags.push(`<span class="tag ${+g>r?'warn':'ok'}">&#128205; ${fmtDist(g)}</span>`));
-      const right=open?'':(e&&e.payType==='monthly'&&amt<0.005?'<span class="tm-m">gaji bulanan</span>':rm(amt));
+      const right=open?'':(e&&e.payType==='monthly'&&amt<0.005?'<span class="tm-m">gaji pokok</span>':rm(amt));
       return `<div class="tl-it" data-id="${t.id}"><div class="tl-nm">${esc(e?.name||'?')}</div><div class="tl-rm">${right}</div>
         <div class="tl-sub"><span>${esc(t.in)} – ${open?'…':esc(t.out)}</span>${open?'':`<span>· ${HM(p.total)}</span>`}${tags.join('')}</div></div>`;
     }).join('');
