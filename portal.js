@@ -32,6 +32,29 @@ body.pt-on #gate{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 .pt-fold.open>h2:after{content:"✕ Tutup";color:var(--muted)}
 .pt-fold:not(.open)>form{display:none!important}
 #ptOut{width:100%;color:var(--bad)}
+#ptTask,#ptQuick{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0 2px!important}
+#ptTask h2,#ptQuick h2{font-size:16.5px;font-weight:800;margin:4px 2px 10px;display:flex;justify-content:space-between;align-items:center}
+.pt-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pt-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;border:1px solid var(--glass-b,var(--line));background:var(--glass,var(--card));border-radius:18px;padding:10px;font:inherit;color:var(--text);cursor:pointer;min-width:0;box-shadow:0 4px 14px rgba(10,84,48,.06)}
+.pt-tile .ic{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-size:17px;margin-bottom:6px}
+.pt-tile b{display:block;font-size:13.5px;line-height:1.25}.pt-tile small{display:block;color:var(--muted);font-size:11.5px;line-height:1.3;margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pt-tile.due small{color:var(--warn);font-weight:700}
+.pq{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 8px}
+.pq button{background:none;border:0;padding:0;font:600 11.5px system-ui,sans-serif;color:var(--text);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.pq i,#ptPlus i{font-style:normal;display:grid;place-items:center;width:100%;height:56px;border-radius:18px;font-size:23px;box-shadow:0 4px 12px rgba(0,0,0,.06)}
+.pt-hero{background:linear-gradient(135deg,#0a5430 0%,#138a4a 60%,#2fbf6e 100%)!important;color:#fff!important;border:0!important;position:relative;overflow:hidden}
+.pt-hero:after{content:"";position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(255,194,14,.5),transparent 65%);pointer-events:none}
+.pt-hero .clock{color:#fff!important;font-weight:800;letter-spacing:-.02em}
+.pt-hero .muted,.pt-hero .note,.pt-hero #stGeo{color:rgba(255,255,255,.85)!important}
+.pt-hero .punch .btn{border-radius:999px!important;font-weight:800;position:relative;z-index:1}
+.pt-hero .punch .btn:not([hidden]){background:#fff!important;color:#0a5430!important;border:0!important;box-shadow:0 6px 16px rgba(0,0,0,.15)}
+.pt-hero .punch .btn.out:not([hidden]){color:#b42318!important}
+.pt-hero #stStatus,.pt-hero #stErr{position:relative;z-index:1}
+#ptPlus{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.4);display:flex;align-items:flex-end}
+#ptPlus[hidden]{display:none}
+#ptPlus .in{background:var(--card);width:100%;border-radius:26px 26px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#ptPlus .grab,#ptPlus .pp-h{grid-column:1/-1}#ptPlus .pp-h{font-size:16px;margin:0 2px 4px}
+#ptPlus button{background:none;border:0;font:700 13px system-ui,sans-serif;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
 #ptPayB{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0;background:none;border:0;box-shadow:none}#ptPayB .btn{padding:12px 6px;font-weight:700;background:var(--card)}
 .pt-pane #lpCard>.muted,.pt-pane #lpNew{display:none}.pt-pane #lpCard:not(:has(.lp-l)){display:none}
 .pt-pane #sdLoan:not(.open){padding:12px 16px}
@@ -44,14 +67,14 @@ try{ tab=sessionStorage.getItem('alfaz.ptTab')||'home'; seg=sessionStorage.getIt
 // tab untuk setiap kad (ikut id atau elemen di dalamnya)
 function where(c){
   const id=c.id||'';
-  if(c.querySelector('#pIn')||id==='ptAdm2'||id==='sdNote'||id==='ptTask'||id==='ptBan'||id==='sdAtt'||id==='sdMiss'||id==='lpBan') return 'home';
+  if(c.querySelector('#pIn')||id==='ptAdm2'||id==='sdNote'||id==='ptTask'||id==='ptQuick'||id==='ptBan'||id==='sdAtt'||id==='sdMiss'||id==='lpBan') return 'home';
   if(SEG.some(s=>s[0]===id)||id==='ktMgr'||id==='mgrNav') return 'work';
   if(id==='leaveBoxM'||id==='prBoxM'||c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
   if(id==='sdDocs'||id==='sdLoan'||id==='lpCard'||id==='ptPayB'||c.querySelector('#stTimes')) return 'pay';
   if(id==='sdProf'||id==='sdSop'||id==='ptMe') return 'me';
   return 'home';
 }
-const ORD=['ptAdm2','sdNote','PUNCH','lpBan','sdMiss','ptTask','ptBan','sdAtt', 'leaveBoxM','prBoxM','stBal','stLeaves','stLeave', 'stTimes','ptPayB','sdDocs','lpCard','sdLoan', 'sdProf','sdSop','ptMe'];
+const ORD=['ptAdm2','sdNote','PUNCH','lpBan','sdMiss','ptTask','ptQuick','ptBan','sdAtt', 'leaveBoxM','prBoxM','stBal','stLeaves','stLeave', 'sdDocs','stTimes','ptPayB','lpCard','sdLoan', 'sdProf','sdSop','ptMe'];
 const key=c=>c.id||(c.querySelector('#pIn')?'PUNCH':c.querySelector('#stBal')?'stBal':c.querySelector('#stLeaves')?'stLeaves':c.querySelector('#stLeave')?'stLeave':c.querySelector('#stTimes')?'stTimes':'');
 
 function init(){
@@ -71,6 +94,9 @@ function init(){
   // tugasan
   const t=document.createElement('div'); t.className='card'; t.id='ptTask'; panes.home.appendChild(t);
   t.onclick=e=>{ const r=e.target.closest('[data-go]'); if(r) go(r.dataset.go,r.dataset.seg); };
+  // pintasan (ikon) & butang ＋
+  const q=document.createElement('div'); q.className='card'; q.id='ptQuick'; panes.home.appendChild(q);
+  q.onclick=e=>{ const b=e.target.closest('[data-q]'); if(b) quick(b.dataset.q); };
   // Saya: log keluar
   const lo=$('#stLo'); if(lo) lo.hidden=true;
   const m=document.createElement('div'); m.id='ptMe'; m.innerHTML=(window.alfazAdmin?'<button type="button" class="btn pri" id="ptAdm" style="width:100%;margin-bottom:10px">🛠 Buka app admin</button>':'')+(window.alfazThemeSeg?'<div class="card th-row" style="margin-bottom:10px"><span>Tema</span>'+alfazThemeSeg()+'</div>':'')+'<button type="button" class="btn" id="ptOut">Log keluar</button>';
@@ -79,8 +105,8 @@ function init(){
   m.querySelector('#ptOut').onclick=()=>{ const b=$('#stLo'); if(b) b.click(); };
   // nav bawah
   let n=$('#ptNav'); if(n) n.remove(); n=document.createElement('nav'); n.id='ptNav';
-  n.innerHTML=TABS.map(([k,i,l])=>`<button type="button" data-t="${k}"><i>${i}</i>${l}</button>`).join('');
-  n.onclick=e=>{ const b=e.target.closest('[data-t]'); if(b) go(b.dataset.t); };
+  n.innerHTML=TABS.map(([k,i,l])=>`<button type="button" data-t="${k}" aria-label="${l}"><i>${i}</i>${l}</button>`+(k==='work'?'<button type="button" class="pt-plus" data-plus aria-label="Tindakan cepat"><i>＋</i></button>':'')).join('');
+  n.onclick=e=>{ if(e.target.closest('[data-plus]')) return plus(); const b=e.target.closest('[data-t]'); if(b) go(b.dataset.t); };
   document.body.appendChild(n); document.body.classList.add('pt-on');
   // lipat borang yang jarang guna
   g.addEventListener('click',e=>{ const h=e.target.closest('.pt-fold>h2'); if(h){ h.parentElement.classList.toggle('open'); } });
@@ -95,7 +121,34 @@ function sort(){
   Object.entries(panes).forEach(([k,p])=>[...p.children].forEach(c=>{ if(c.id==='ptSeg') return; const w=where(c); if(w!==k) panes[w].appendChild(c); }));
   ['home','leave','pay','me'].forEach(k=>{ const p=panes[k]; put(p,[...p.children].sort((a,b)=>{ const x=ORD.indexOf(key(a)), y=ORD.indexOf(key(b)); return (x<0?50:x)-(y<0?50:y); })); });
   const ln=$('#sdLoan'); if(ln&&!ln.classList.contains('pt-fold')) ln.classList.add('pt-fold');
+  const pc=$('#pIn')&&$('#pIn').closest('.card'); if(pc&&!pc.classList.contains('pt-hero')) pc.classList.add('pt-hero');
   busy=false;
+}
+const QK=[['leave','📅','Mohon cuti','#0a5430','#fff'],['lp','✎','Lupa punch','#ffc20e','#1d1400'],['slip','💰','Slip gaji','#e6effc'],['loan','💵','Gaji awal','#f1e8fd'],
+  ['sop','📘','SOP','#fde8ea'],['prof','👤','Maklumat','#e3f4e9'],['waste','🗑','Wastage','#fff1dc'],['tema','🌙','Tema','#eceff3']];
+const qOK=k=>k==='loan'?!!$('#sdLoan'):k==='sop'?!!$('#sdSop'):k==='waste'?!!$('#wasteBoxM'):k==='prof'?!!$('#sdProf'):true;
+function quick(k){
+  const to=(t,sel,fn)=>{ go(t); setTimeout(()=>{ const el=sel&&$(sel); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); if(fn) fn(el); },60); };
+  if(k==='leave') return to('leave',null,()=>$('#slOpen')?.click());
+  if(k==='lp') return window.alfazLupa?window.alfazLupa.open('',''):to('pay');
+  if(k==='slip') return to('pay','#sdDocs');
+  if(k==='loan') return to('pay','#sdLoan',el=>{ if(el){ el.classList.add('open'); setTimeout(()=>el.querySelector('input')?.focus(),300); } });
+  if(k==='sop') return to('me','#sdSop');
+  if(k==='prof') return to('me','#sdProf');
+  if(k==='waste') return go('work','wasteBoxM');
+  if(k==='tema') return to('me','#ptMe .th-row');
+}
+function plus(){
+  let s=$('#ptPlus'); if(!s){ s=document.createElement('div'); s.id='ptPlus'; document.body.appendChild(s);
+    s.onclick=e=>{ const b=e.target.closest('[data-q]'); if(b||e.target===s){ s.hidden=true; if(b) quick(b.dataset.q); } }; }
+  s.innerHTML=`<div class="in"><div class="grab"></div><b class="pp-h">Tindakan cepat</b>${['leave','lp','loan'].filter(qOK).map(k=>{ const x=QK.find(q=>q[0]===k);
+    return `<button type="button" data-q="${k}"><i style="background:${x[3]};color:${x[4]||'inherit'}">${x[1]}</i>${x[2]}</button>`; }).join('')}</div>`;
+  s.hidden=false;
+}
+function quickDraw(){
+  const q=$('#ptQuick'); if(!q) return;
+  const h='<h2>Pintasan</h2><div class="pq">'+QK.filter(x=>qOK(x[0])).map(([k,i,l,bg,fg])=>`<button type="button" data-q="${k}"><i style="background:${bg};color:${fg||'inherit'}">${i}</i>${l}</button>`).join('')+'</div>';
+  if(q.innerHTML!==h) q.innerHTML=h;
 }
 function tasks(){
   const t=$('#ptTask'); if(!t) return 0; const R=[]; let todo=0;
@@ -114,8 +167,12 @@ function tasks(){
   window.__ptLv=lo+po;
   const sp=$('#sdSop'); const su=sp?(sp.querySelector('h2 .tag.bad')||{}).textContent||'':'';
   if(su) R.push(['me','','📘','SOP kedai',su+' · baca & tekan "Saya faham"','<span class="tag bad">Baru</span>']);
-  t.innerHTML=`<h2 style="display:flex;justify-content:space-between;align-items:center;margin-top:0">📋 Tugasan hari ini ${todo?`<span class="tag warn">${todo} belum</span>`:R.length?'<span class="tag ok">✔ Beres</span>':''}</h2>`+
-    (R.length?R.map(([g,s,i,n,sub,tg])=>`<div class="pt-task" data-go="${g}" data-seg="${s}"><span class="ic">${i}</span><div class="tx"><b>${n}</b><small>${E(sub)}</small></div>${tg}</div>`).join(''):'<div class="muted">Tiada tugasan untuk anda hari ini.</div>');
+  const TB={'💵':'#fff1d6','📦':'#e3eefc','🛒':'#fde8ea','📅':'#e3f4e9','✎':'#fff6cc','⏰':'#fde8ea','📘':'#f1e8fd'};
+  const short=(sub,tg)=>{ const m=(tg||'').replace(/<[^>]+>/g,'').trim(); return m&&!/^\d+$/.test(m)?m:sub; };
+  const html=`<h2>Tugasan hari ini ${todo?`<span class="tag warn">${todo} belum</span>`:R.length?'<span class="tag ok">✔ Beres</span>':''}</h2>`+
+    (R.length?'<div class="pt-tiles">'+R.map(([g,s,i,n,sub,tg])=>`<button type="button" class="pt-tile${/warn|bad/.test(tg)?' due':''}" data-go="${g}" data-seg="${s}"><span class="ic" style="background:${TB[i]||'var(--bg)'}">${i}</span><b>${n}</b><small>${E(short(sub,tg))}</small></button>`).join('')+'</div>':'<div class="muted">Tiada tugasan untuk anda hari ini.</div>');
+  if(t.innerHTML!==html) t.innerHTML=html;
+  quickDraw();
   // banner maklumat belum lengkap (di Utama)
   const pf=$('#sdProf'), miss=pf?(pf.querySelector('h2 .tag.warn')||{}).textContent||'':'';
   let bn=$('#ptBan'); if(miss){ if(!bn){ bn=document.createElement('div'); bn.id='ptBan'; bn.className='pt-ban'; bn.style.cssText='background:var(--warn-soft);color:var(--warn)'; bn.onclick=()=>go('me'); panes.home.appendChild(bn); }
@@ -149,7 +206,7 @@ window.addEventListener('alfaz:staff',ev=>{
   const g=$('#gate'); if(!g) return;
   if(!obs){ obs=new MutationObserver(ms=>{ if(busy) return;
       // abaikan jam berdetik & kandungan yang dilukis oleh fail ini sendiri
-      if(ms.every(m=>{ const t=m.target.nodeType===1?m.target:m.target.parentElement; return !t||t.closest('#ptTask,#ptSeg,#ptBan,#stClock,#stDate,#stStatus,#stGeo'); })) return;
+      if(ms.every(m=>{ const t=m.target.nodeType===1?m.target:m.target.parentElement; return !t||t.closest('#ptTask,#ptQuick,#ptSeg,#ptBan,#stClock,#stDate,#stStatus,#stGeo'); })) return;
       later(); });
     obs.observe(g,{childList:true,subtree:true}); }
   ['alfaz:stok'].forEach(x=>window.addEventListener(x,later));

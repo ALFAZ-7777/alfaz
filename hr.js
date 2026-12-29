@@ -435,7 +435,14 @@ window.addEventListener('alfaz:staff',ev=>{
   const mk=(id,after)=>{ let c=document.getElementById(id); if(c) return c; const h=after||host(); if(!h) return null; c=document.createElement('div'); c.className='card'; c.id=id; h.after(c); return c; };
   const drawD=()=>{ const c=mk('sdDocs'); if(!c) return; const L=D.slice().sort((a,b)=>(b.at||0)-(a.at||0));
     const sl=L.filter(x=>x.kind==='slip').sort((a,b)=>(b.month+(b.half||0)).localeCompare(a.month+(a.half||0))), lt=L.filter(x=>x.kind!=='slip'&&x.kind!=='att');
-    c.innerHTML=`<h2>💰 Slip gaji &amp; surat</h2>${sl.length?sl.map(x=>`<div class="sd-it"><span>${E(x.title)}</span><span class="row" style="gap:8px;flex-wrap:nowrap"><b>${rm(x.net)}</b><button class="btn sm" data-sd="${x.id}">Lihat</button></span></div>`).join(''):'<div class="muted">Slip akan muncul di sini selepas gaji dibayar.</div>'}
+    const pl=x=>x.title||'', dm=ms=>{ const d=new Date(ms); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); };
+    let gm='', lst='';
+    sl.forEach(x=>{ const m=x.month&&window.monthLabel?monthLabel(x.month):''; if(m&&m!==gm){ gm=m; lst+=`<div class="sd-mh">${E(m)}</div>`; }
+      lst+=`<button type="button" class="sd-row" data-sd="${x.id}"><span class="sd-ic">🧾</span><span class="sd-tx"><b>${E(pl(x))}</b><small>${x.at?'Dibayar '+dm(x.at)+' · ':''}${rm(x.net)}</small></span><span class="sd-ar">↗</span></button>`; });
+    const top=sl[0];
+    c.innerHTML=(top?`<div class="sd-hero"><span class="tag ok">${E(pl(top))}</span><div class="sd-ht">Slip gaji terbaru<br>sudah sedia</div><div class="sd-em">🧾</div>
+        <button type="button" class="btn dark sd-go" data-sd="${top.id}">📄 Lihat slip</button></div>`:'')+
+      `<h2>💰 Slip gaji${lt.length?' &amp; surat':''}</h2>${sl.length?lst:'<div class="muted">Slip akan muncul di sini selepas gaji dibayar.</div>'}
       ${lt.length?`<h3 style="margin:14px 0 4px;font-size:15px">📄 Surat saya</h3>${lt.map(x=>`<div class="sd-it"><span>${E(x.title)}<div class="muted" style="font-size:12px">${new Date(x.at).toLocaleDateString('ms-MY')}</div></span><button class="btn sm" data-sd="${x.id}">Lihat</button></div>`).join('')}`:''}`;
     c.onclick=e=>{ const b=e.target.closest('[data-sd]'); if(b){ const d=D.find(x=>x.id===b.dataset.sd); if(d) openSd(d); } }; };
   const openSd=d=>{ const dlg=$('#dlg'); if(!dlg) return;

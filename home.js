@@ -73,7 +73,16 @@ css.textContent=`
 .hm-pr{display:grid;grid-template-columns:minmax(0,7em) 1fr auto;gap:8px;align-items:center;font-size:13px;margin-top:10px;cursor:pointer}
 .hm-pr i{display:block;height:8px;border-radius:99px;background:var(--bg);overflow:hidden}.hm-pr i b{display:block;height:100%;background:var(--ok);border-radius:99px}
 .hm-pr em{font-style:normal;font-weight:700;font-size:12.5px}
-.hm-go{display:block;width:100%;margin-top:12px}
+.hm-go{display:block;width:100%;margin-top:12px;padding:12px}
+.hm-hero{position:relative;overflow:hidden;border-radius:20px;padding:16px;margin:0 0 4px;color:#fff;cursor:pointer;background:linear-gradient(135deg,#0a5430 0%,#138a4a 60%,#2fbf6e 100%)}
+.hm-hero:after{content:"";position:absolute;right:-40px;top:-40px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(255,194,14,.5),transparent 65%);pointer-events:none}
+.hm-hero .hm-big{font-size:36px;letter-spacing:-.02em;margin:8px 0 6px;color:#fff}
+.hm-chip2{display:inline-block;background:rgba(255,255,255,.18);border-radius:99px;padding:3px 11px;font-size:12.5px;font-weight:600}
+.hm-hero .tag{background:rgba(255,255,255,.92)}
+.hm-arr{position:absolute;right:14px;bottom:14px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:18px}
+#hmPay .hm-pay{background:none;color:var(--text);padding:2px 0;border-radius:0}
+#hmPay .hm-pay .v{font-size:30px;letter-spacing:-.01em}#hmPay .hm-pay .l,#hmPay .hm-pay .r{color:var(--muted);opacity:1}
+.hm-pr i b{background:linear-gradient(90deg,#0a5430,#2fbf6e)}
 .hm-cnt{background:var(--bad-soft);color:var(--bad);font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px}
 .hm-done{color:var(--ok);font-size:14px;padding:4px 2px}
 `;
@@ -132,9 +141,9 @@ function today(){
     const lab=(a,b)=>y===t0?a+' hari ini':y===K.prevD(t0)?a+' semalam':a+' '+E(dl(y));
     if(r){ const d=K.ed(r), tag=Math.abs(d)<0.005?'<span class="tag ok">Tepat</span>':d>0?`<span class="tag" style="background:#1e3a66;color:#9cc3ff">Lebih ${RM(d)}</span>`:`<span class="tag ${-d>K.TOL?'bad':'warn'}">Kurang ${RM(-d)}</span>`;
       const rv=Math.abs(d)>K.TOL?(r.ok?'<span class="tag ok">✔ Disemak</span>':'<span class="tag warn">● Belum disemak</span>'):'';
-      sales=`<div class="hm-m">${y===t0?'Jualan hari ini':y===K.prevD(t0)?'Jualan semalam':'Jualan terakhir'} (${dl(y)})</div><div class="hm-big">${RM(r.total)}</div>
-        <div class="hm-tags">${tag}${rv}</div>`; }
-    else sales=`<div class="hm-m">${y===t0?'Jualan hari ini':y===K.prevD(t0)?'Jualan semalam':'Jualan terakhir'} (${dl(y)})</div><div class="hm-big" style="color:var(--warn)">Belum closing</div>${K.setShut?`<button type="button" class="btn sm" data-ktshut="${y}" style="margin-top:2px">Kedai cuti ${E(dl(y).split(' ')[0])}? Tanda tutup</button>`:''}`;
+      sales=`<div class="hm-hero" data-go="kt"><span class="hm-chip2">${y===t0?'Jualan hari ini':y===K.prevD(t0)?'Jualan semalam':'Jualan terakhir'} · ${dl(y)}</span><div class="hm-big">${RM(r.total)}</div>
+        <div class="hm-tags">${tag}${rv}</div><span class="hm-arr">↗</span></div>`; }
+    else sales=`<div class="hm-hero" data-go="kt"><span class="hm-chip2">${y===t0?'Jualan hari ini':y===K.prevD(t0)?'Jualan semalam':'Jualan terakhir'} · ${dl(y)}</span><div class="hm-big">Belum closing</div><span class="hm-arr">↗</span></div>${K.setShut?`<button type="button" class="btn sm" data-ktshut="${y}" style="margin-top:2px">Kedai cuti ${E(dl(y).split(' ')[0])}? Tanda tutup</button>`:''}`;
     const st=S&&S.ready()?(S.has(y)?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum kira</b>'):'<b class="hm-m">…</b>';
     sales+=chart(K,y);
     sales+=`<div class="hm-g2"><div class="hm-mini" data-go="kt"><span class="hm-m">${lab('Closing cashier')}</span>${r?'<b style="color:var(--ok)">✔ Siap</b>':'<b style="color:var(--warn)">Belum</b>'}</div>
@@ -259,7 +268,7 @@ function pay(){
     <div class="hm-pay" data-go="pay|${m}|0"><div class="l">Gaji bersih setakat ini</div><div class="v">${RM(s('net'))}</div>
       <div class="r"><span>Kasar ${RM(s('gross'))}</span><span>${HM(s('hN')+s('hOT'))}</span><span>OT ${HM(s('hOT'))} · ${RM(s('otPay'))}</span></div></div>
     ${H.length?row('1–15 '+mn.slice(0,3),H,1)+row('16–'+ld+' '+mn.slice(0,3),H,2):''}${M.length?row('Sebulan',M,0):''}
-    <button type="button" class="btn hm-go" data-go="pay|${m}|0">Buka tab Gaji ›</button>`;
+    <button type="button" class="btn dark hm-go" data-go="pay|${m}|0">Buka penyata gaji</button>`;
   el.onclick=e=>{ const g=e.target.closest('[data-go]'); if(g) goPay(g.dataset.go); };
 }
 function goPay(go){ const [,mm,h]=go.split('|'); goT('pay'); const pm=$('#payMonth'), ph=$('#payHalf'); if(pm) pm.value=mm; if(ph&&+h) ph.value=h; if(typeof renderPay==='function') renderPay(); }
