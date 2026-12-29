@@ -5,7 +5,7 @@
 if(!window.firebase||!window.FIREBASE_CONFIG) return;
 const $=s=>document.querySelector(s);
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LT={AL:'Tahunan',SL:'Sakit',EL:'Kecemasan',UL:'Tanpa gaji'}, LS={P:['Menunggu','warn'],A:['Lulus','ok'],R:['Ditolak','bad']};
+const LT={AL:'Tahunan',SL:'Sakit',EL:'Kecemasan',RL:'Ganti',UL:'Tanpa gaji'}, LS={P:['Menunggu','warn'],A:['Lulus','ok'],R:['Ditolak','bad']};
 const dm=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
 const css=document.createElement('style');
 css.textContent=`
@@ -25,8 +25,10 @@ document.head.appendChild(css);
 
 let fs=null, me=null, info={}, leaves=new Map(), unsubL=null, unsubI=null, box=null, month='';
 const nm=id=>info[id]?.name||'?';
-const used=(id,y)=>{ const u={AL:0,SL:0,UL:0}; leaves.forEach(l=>{ if(l.emp===id&&l.status==='A'&&String(l.from).startsWith(y)){ u[l.type==='EL'?'AL':l.type]+=+l.days||0; } }); return u; };
+const used=(id,y)=>{ const u={AL:0,SL:0,UL:0,RL:0}; leaves.forEach(l=>{ if(l.emp===id&&l.status==='A'&&String(l.from).startsWith(y)){ u[l.type==='EL'?'AL':l.type]+=+l.days||0; } }); return u; };
+const rlLeft=id=>{ const e=info[id]; let n=+(e&&e.rl)||0; leaves.forEach(l=>{ if(l.emp===id&&l.type==='RL'&&l.status==='A') n-=+l.days||0; }); return n; };
 function warn(l){
+  if(l.status==='P'&&l.type==='RL'){ const n=rlLeft(l.emp); return l.days>n?`⚠ Baki cuti ganti tidak cukup (baki ${n} hari)`:''; }
   if(l.status!=='P'||!(l.type==='AL'||l.type==='EL')) return '';
   const e=info[l.emp]; if(!e) return '';
   if(e.alFrom&&l.from<e.alFrom) return `⚠ Belum layak cuti tahunan (mulai ${dm(e.alFrom)})`;
@@ -36,10 +38,10 @@ function warn(l){
 const errTxt=err=>err.code==='permission-denied'?'Tiada kebenaran. Kemas kini peraturan Firebase (firestore.rules).':err.message;
 function item(l,act){
   const [s,c]=LS[l.status]||['?',''], w=warn(l), own=l.emp===me.empId, e=info[l.emp], y=String(l.from).slice(0,4), u=used(l.emp,y);
-  const al=l.type==='AL'||l.type==='EL';
+  const al=l.type==='AL'||l.type==='EL'||l.type==='RL';
   return `<div class="ml-it"><div class="ml-top"><b>${E(nm(l.emp))}</b><span class="tag ${c}">${s}</span></div>
     <div class="ml-sub"><span>${LT[l.type]||''}${l.converted?' (asal: '+(LT[l.converted]||'')+')':''}</span><span>· ${dm(l.from)}${l.to!==l.from?'–'+dm(l.to):''}</span><span>· ${l.days} hari</span>${l.reason?`<span>· “${E(l.reason)}”</span>`:''}</div>
-    ${act&&e?`<div class="ml-sub"><span>Baki: Tahunan ${(+e.al||0)-u.AL}/${+e.al||0} · Sakit ${(+e.sl||0)-u.SL}/${+e.sl||0}</span></div>`:''}
+    ${act&&e?`<div class="ml-sub"><span>Baki: Tahunan ${(+e.al||0)-u.AL}/${+e.al||0} · Sakit ${(+e.sl||0)-u.SL}/${+e.sl||0}${+e.rl?` · Ganti ${rlLeft(l.emp)}`:''}</span></div>`:''}
     ${w?`<div class="ml-warn">${E(w)}</div>`:''}
     ${l.mc&&window.mcBtn?`<div class="ml-btns" style="margin-top:6px">${mcBtn(l)}</div>`:(l.type==='SL'&&l.status==='P'?'<div class="ml-warn">⚠ Tiada MC dimuat naik</div>':'')}
     ${window.partNote&&partNote(l)?`<div class="ml-warn">${E(partNote(l))}</div>`:''}

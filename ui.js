@@ -354,8 +354,9 @@ function compactLeave(){
   const lb=$('#leaveBal'), y=String($('#leaveYear').value);
   if(lb&&db.employees.length) lb.innerHTML=`<div class="tl-list">${db.employees.map(e=>{const u=leaveUsed(e.id,y);
     return `<div class="tl-it" style="cursor:default"><div class="tl-nm">${esc(e.name)}</div><div></div>
-      <div class="tl-sub"><span>Tahunan <b>${e.al-u.AL}</b>/${e.al}</span><span>· Sakit <b>${e.sl-u.SL}</b>/${e.sl}</span>${u.UL?`<span>· Tanpa gaji ${u.UL}</span>`:''}${e.alFrom&&today()<e.alFrom?`<span class="tag warn">Tahunan mulai ${dmy(e.alFrom)}</span>`:''}</div></div>`;}).join('')}</div>`;
+      <div class="tl-sub"><span>Tahunan <b>${e.al-u.AL}</b>/${e.al}</span><span>· Sakit <b>${e.sl-u.SL}</b>/${e.sl}</span><span>· Ganti <b>${rlBal(e)}</b></span>${u.UL?`<span>· Tanpa gaji ${u.UL}</span>`:''}<button type="button" class="btn sm" data-rl="${e.id}" style="margin-left:auto;padding:2px 10px">± Ganti</button>${e.alFrom&&today()<e.alFrom?`<span class="tag warn">Tahunan mulai ${dmy(e.alFrom)}</span>`:''}</div></div>`;}).join('')}</div>`;
 }
+document.addEventListener('click',e=>{ const b=e.target.closest('#leaveBal [data-rl]'); if(b) grantRL(b.dataset.rl); });
 function compactDashLeave(){
   if(!isPhone()) return; const el=$('#dashLeave'), pend=db.leaves.filter(l=>l.status==='P');
   if(el&&pend.length) el.innerHTML=leaveItems(pend);
@@ -363,7 +364,7 @@ function compactDashLeave(){
 document.addEventListener('click',e=>{
   const it=e.target.closest('[data-lv]'); if(!it) return;
   const l=db.leaves.find(x=>x.id===it.dataset.lv); if(!l) return;
-  const al=l.type==='AL'||l.type==='EL', B=[];
+  const al=l.type==='AL'||l.type==='EL'||l.type==='RL', B=[];
   if(l.status==='P'){
     B.push(['Lulus','pri',()=>setLeave(l.id,'A')]);
     if(al) B.push(['Lulus sebagai tanpa gaji','',()=>approveUnpaid(l.id)]);

@@ -290,7 +290,7 @@ service cloud.firestore {
         && (request.resource.data.type != 'SL' || (request.resource.data.get('mc', false) == true && existsAfter(/databases/$(database)/documents/mc/$(id))))
         && request.resource.data.emp == myEmp()
         && request.resource.data.status == 'P'
-        && request.resource.data.type in ['AL', 'SL', 'EL', 'UL']
+        && request.resource.data.type in ['AL', 'SL', 'EL', 'RL', 'UL']
         && (!(request.resource.data.type in ['AL', 'EL'])
             || get(staffDoc()).data.get('alFrom', '') == ''
             || request.resource.data.from >= get(staffDoc()).data.alFrom)
