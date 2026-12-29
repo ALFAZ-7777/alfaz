@@ -130,6 +130,24 @@ cssTh.textContent=`.th-row{display:flex;align-items:center;justify-content:space
 .th-seg button{border:0!important;background:none;color:var(--muted);padding:6px 10px!important;border-radius:8px;font:600 13px system-ui,sans-serif!important;cursor:pointer;width:auto!important;margin:0!important;display:inline-block!important}
 .th-seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px #0002}`;
 document.head.appendChild(cssTh);
+/* Tetingkap bawah (menu, borang): tarik ke bawah = tutup, bukan refresh halaman */
+const cssPtr=document.createElement('style');
+cssPtr.textContent=`#sheet .in,.fsheet.open,.st-sheet.open,dialog{overscroll-behavior:contain}
+html:has(#sheet:not([hidden])),html:has(.fsheet.open),html:has(.st-sheet.open),html:has(dialog[open]),
+html:has(#sheet:not([hidden])) body,html:has(.fsheet.open) body,html:has(.st-sheet.open) body,html:has(dialog[open]) body{overscroll-behavior-y:none}`;
+document.head.appendChild(cssPtr);
+(()=>{ let el=null, y0=0, dy=0;
+  const pick=t=>t.closest&&(t.closest('#sheet .in')||t.closest('.fsheet.open')||t.closest('.st-sheet.open'));
+  const close=x=>{ if(x.closest('#sheet')){ $('#sheet').hidden=true; } else if(x.classList.contains('fsheet')){ closeForm(); } else { (x.querySelector('#slX')||{click(){}}).click(); } };
+  document.addEventListener('touchstart',e=>{ const x=pick(e.target); el=null; if(!x||x.scrollTop>0) return;
+    if(e.target.closest('input,select,textarea')) return; el=x; y0=e.touches[0].clientY; dy=0; },{passive:true});
+  document.addEventListener('touchmove',e=>{ if(!el) return; dy=e.touches[0].clientY-y0;
+    if(dy<=0||el.scrollTop>0){ el.style.transform=''; if(el.scrollTop>0) el=null; return; }
+    e.preventDefault(); el.style.transition='none'; el.style.transform=`translateY(${dy}px)`; },{passive:false});
+  document.addEventListener('touchend',()=>{ if(!el) return; const x=el; el=null;
+    x.style.transition='transform .18s'; if(dy>90){ x.style.transform='translateY(100%)'; setTimeout(()=>{ close(x); x.style.transform=''; x.style.transition=''; },180); }
+    else { x.style.transform=''; setTimeout(()=>{ x.style.transition=''; },200); } },{passive:true});
+})();
 function openMenu(){
   const sync=$('.top .sync'), who=window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth().currentUser;
   sh.innerHTML=`<div class="in" role="dialog" aria-label="Menu"><div class="grab"></div>
