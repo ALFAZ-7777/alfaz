@@ -83,14 +83,15 @@ function countHTML(){
       <div class="cl-sub">min ${+b.min||0}${b.target?` · sasaran ${+b.target}`:''}${b.shop?` · ${E(b.shop)}`:''}</div></div>`; }).join('');
   const pv=!saved&&prevRec(), last=saved||pv;
   const upd=last?`<div class="cl-upd ${saved?'ok':''}"><div><b>${saved?'✔ Dikemaskini':'Kemaskini terakhir'}:</b> ${E(whenTxt(last))}${last.by?' · '+E(last.by):''}</div>
-      ${saved?'':`<div class="m">⏰ Semasa tutup kedai: semak baki di bawah (dibawa dari ${E(dayName(last.date))} ${ddmm(last.date)}), ubah yang berubah, kemudian tekan <b>Simpan stok</b>.</div>`}</div>`
+      ${saved?'':`<div class="m">⏰ Semasa tutup kedai: semak baki di bawah (dibawa dari ${E(dayName(last.date))} ${ddmm(last.date)}), ubah yang berubah — <b>disimpan automatik</b>.</div>`}</div>`
     :'<div class="cl-upd"><div class="m">Belum ada kiraan stok. Isi baki setiap bahan semasa tutup kedai.</div></div>';
   return `${upd}<div class="cl-list">${rows}</div><div class="cl-sum" data-sum="1">${sumHTML()}</div>
-    <div class="cl-act" style="grid-template-columns:1fr"><button type="button" class="btn pri" data-save="1">Simpan stok</button></div>
     <div class="cl-meta" data-meta="1">${metaHTML()}</div>`;
 }
 function metaHTML(){ const saved=closings.get(day);
-  return saved?`Disimpan oleh ${E(saved.by||'')} · ${E(whenTxt(saved))}${dirty?' · <b>ada perubahan belum disimpan</b>':''}`:(dirty?'<b>Belum disimpan</b>':'Belum dikemaskini untuk tarikh ini.'); }
+  if(saveErr) return `<b style="color:var(--bad)">⚠ Gagal simpan: ${E(saveErr)}</b> · <button type="button" class="btn sm" data-save="1">Cuba lagi</button>`;
+  if(saving||dirty) return '⏳ Menyimpan…';
+  return saved?`✔ Disimpan automatik · ${E(saved.by||'')} · ${E(whenTxt(saved))}`:'Isi baki — disimpan automatik.'; }
 function sumHTML(){
   const L=bList(), c=curCounts(); let n=0, out=0, blank=0;
   L.forEach(b=>{ const v=num(c[b.id]); if(v==null){ blank++; return; } const s=status(b,v); if(s.k!=='ok'){ n++; if(s.k==='out') out++; } });
@@ -139,9 +140,24 @@ async function saveClosing(){
   const counts={}; Object.entries(curCounts()).forEach(([k,v])=>{ const n=num(v); if(n!=null&&bahan.has(k)) counts[k]=n; });
   if(!Object.keys(counts).length){ alert('Isi baki sekurang-kurangnya satu bahan.'); return false; }
   if(autoDay&&day===autoDay&&cday(Date.now())!==day){ day=autoDay=cday(Date.now()); } // borang dibuka sebelum 9 malam, disimpan selepasnya
+  const snap={...draft};
   await fs.doc('closing/'+day).set({date:day,by:who,at:Date.now(),counts});
-  draft={}; dirty=false; return true;
+  Object.keys(snap).forEach(k=>{ if(draft[k]===snap[k]) delete draft[k]; }); dirty=Object.keys(draft).length>0; return true;
 }
+// Simpan automatik: 1.2 saat selepas berhenti menaip, atau terus bila keluar dari kotak / tutup app
+let saveT=0, saving=false, saveErr='', again=false;
+const metaAll=()=>boxes.forEach(b=>{ const mt=b.querySelector('[data-meta]'); if(mt) mt.innerHTML=metaHTML(); });
+function autoSave(now){ clearTimeout(saveT); if(!dirty) return; if(now) flush(); else saveT=setTimeout(flush,1200); }
+async function flush(){
+  clearTimeout(saveT); if(!dirty||!fs) return; if(saving){ again=true; return; }
+  const counts=Object.entries(curCounts()).filter(([k,v])=>num(v)!=null&&bahan.has(k));
+  if(!counts.length){ dirty=false; draft={}; metaAll(); return; }
+  saving=true; saveErr=''; metaAll();
+  try{ await saveClosing(); }catch(err){ saveErr=errTxt(err); }
+  saving=false; metaAll(); if(again){ again=false; if(dirty) flush(); }
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') autoSave(true); });
+window.addEventListener('pagehide',()=>autoSave(true));
 // Masukkan bahan yang kurang ke Senarai barang (Perlu dibeli), guna barang sedia ada jika nama & kedai sama
 async function sendToShop(){
   const c=curCounts(), L=bList().map(b=>({b,s:status(b,num(c[b.id]))})).filter(x=>x.s.k==='add'||x.s.k==='out');
@@ -162,12 +178,13 @@ function attach(box){
   boxes.add(box); box.innerHTML=boxHTML();
   box.addEventListener('input',e=>{
     const id=e.target.dataset.cnt; if(!id) return;
-    draft[id]=e.target.value; dirty=true; refreshRow(box,id);
+    draft[id]=e.target.value; dirty=true; refreshRow(box,id); autoSave();
   });
+  box.addEventListener('focusout',e=>{ if(e.target.dataset&&e.target.dataset.cnt) autoSave(true); });
   box.addEventListener('change',e=>{
     if(!e.target.dataset.day) return;
     const v=e.target.value||cday(Date.now());
-    if(dirty&&!confirm('Ada baki yang belum disimpan. Tukar tarikh dan buang perubahan?')){ e.target.value=day; return; }
+    if(dirty||saving){ e.target.value=day; autoSave(true); alert('Sedang menyimpan baki — cuba tukar tarikh sekali lagi.'); return; }
     day=v; autoDay=v===cday(Date.now())?v:''; draft={}; dirty=false; renderAll(true);
   });
   box.addEventListener('change',e=>{
@@ -184,8 +201,8 @@ function attach(box){
     const t=e.target.closest('button'); if(!t) return;
     if(t.dataset.mode){ if(t.dataset.mode==='edit'&&!canEdit) return; mode=t.dataset.mode; renderAll(true); if(mode==='edit') box.querySelector('[data-bf="new"] input')?.focus(); return; }
     try{
-      if(t.dataset.save){ t.disabled=true; t.textContent='Menyimpan…'; if(await saveClosing()) renderAll(true); else { t.disabled=false; t.textContent='Simpan stok'; } return; }
-      if(t.dataset.send){ t.disabled=true; if(dirty) await saveClosing(); await sendToShop(); renderAll(true); return; }
+      if(t.dataset.save){ dirty=true; await flush(); return; }
+      if(t.dataset.send){ t.disabled=true; if(dirty) await flush(); await sendToShop(); renderAll(true); return; }
       if(t.dataset.bdel){ const x=bahan.get(t.dataset.bdel); if(x&&confirm(`Padam bahan "${x.name}" dari stok harian?`)) await fs.doc('bahan/'+x.id).delete(); return; }
       if(t.dataset.bup){ const L=bList(), i=L.findIndex(x=>x.id===t.dataset.bup); if(i<1) return; [L[i-1],L[i]]=[L[i],L[i-1]];
         const b=fs.batch(); L.forEach((x,n)=>{ if(x.ord!==n+1) b.update(fs.doc('bahan/'+x.id),{ord:n+1}); }); await b.commit(); return; }
