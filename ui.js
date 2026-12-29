@@ -117,6 +117,19 @@ new MutationObserver(syncVis).observe(hdr,{attributes:true,attributeFilter:['hid
 /* ---------- Menu ☰ / Lagi ---------- */
 const sh=document.createElement('div'); sh.id='sheet'; sh.hidden=true;
 document.body.appendChild(sh);
+// Pilihan tema: Auto / Siang / Malam
+const themeSeg=()=>{ const t=window.alfazTheme?alfazTheme():'auto';
+  return `<div class="th-seg">${[['auto','Auto'],['light','☀️ Siang'],['dark','🌙 Malam']].map(([k,l])=>`<button type="button" data-theme-set="${k}" class="${t===k?'on':''}">${l}</button>`).join('')}</div>`; };
+window.alfazThemeSeg=themeSeg;
+window.addEventListener('alfaz:theme',()=>{ const t=alfazTheme(); document.querySelectorAll('[data-theme-set]').forEach(x=>x.classList.toggle('on',x.dataset.themeSet===t)); });
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-theme-set]'); if(!b||!window.alfazTheme) return; e.stopPropagation(); alfazTheme(b.dataset.themeSet);
+  b.parentElement.querySelectorAll('[data-theme-set]').forEach(x=>x.classList.toggle('on',x===b)); },true);
+const cssTh=document.createElement('style');
+cssTh.textContent=`.th-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;font-weight:600}
+.th-seg{display:inline-grid;grid-template-columns:repeat(3,auto);background:var(--bg);border-radius:10px;padding:3px;gap:2px}
+.th-seg button{border:0!important;background:none;color:var(--muted);padding:6px 10px!important;border-radius:8px;font:600 13px system-ui,sans-serif!important;cursor:pointer;width:auto!important;margin:0!important;display:inline-block!important}
+.th-seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px #0002}`;
+document.head.appendChild(cssTh);
 function openMenu(){
   const sync=$('.top .sync'), who=window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth().currentUser;
   sh.innerHTML=`<div class="in" role="dialog" aria-label="Menu"><div class="grab"></div>
@@ -135,7 +148,8 @@ function openMenu(){
   ${nav.querySelector('[data-t="cash"]')?`<button type="button" data-g="cash">${svg('money')}Kewangan</button>`:''}
   ${nav.querySelector('[data-t="zakat"]')?`<button type="button" data-g="zakat">${svg('moon')}Zakat perniagaan</button>`:''}
   <hr>
-  <button type="button" data-g="set">${svg('gear')}Tetapan</button><hr>
+  <button type="button" data-g="set">${svg('gear')}Tetapan</button>
+  <div class="th-row"><span>Tema</span>${themeSeg()}</div><hr>
   <button type="button" data-a="save">${svg('save')}Simpan backup</button>
   <button type="button" data-a="load">${svg('load')}Muat backup</button><hr>
   ${$('#toPortal')?`<button type="button" data-a="portal">${svg('clock')}Portal staff (punch)</button>`:''}

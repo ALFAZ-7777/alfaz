@@ -12,15 +12,27 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Alfaz Sistem">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>
+// Tema disimpan dalam peranti ini; dipasang sebelum halaman dilukis supaya tidak berkelip
+try{var _t=localStorage.getItem('alfaz.theme');if(_t==='light'||_t==='dark')document.documentElement.dataset.theme=_t;}catch(e){}
+window.alfazTheme=function(t){ if(t==null){ try{return localStorage.getItem('alfaz.theme')||'auto';}catch(e){return 'auto';} }
+  try{ if(t==='auto') localStorage.removeItem('alfaz.theme'); else localStorage.setItem('alfaz.theme',t); }catch(e){}
+  if(t==='light'||t==='dark') document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme;
+  window.dispatchEvent(new Event('alfaz:theme')); };
+</script>
 <style>
 :root{
   --bg:#f5f6f8;--card:#fff;--text:#1d2330;--muted:#6b7280;--line:#e3e6eb;
   --pri:#1f6feb;--pri-soft:#e8f0fe;--ok:#15803d;--ok-soft:#e7f6ec;--warn:#b45309;--warn-soft:#fdf3e3;--bad:#b91c1c;--bad-soft:#fdecec;
 }
+/* Tema: Auto (ikut telefon) · Siang (data-theme=light) · Malam (data-theme=dark) */
+:root{color-scheme:light dark}:root[data-theme="light"]{color-scheme:light}:root[data-theme="dark"]{color-scheme:dark}
 @media (prefers-color-scheme: dark){
-  :root{--bg:#12151b;--card:#1b1f27;--text:#e6e8ec;--muted:#9aa3b2;--line:#2c323d;
+  :root:not([data-theme="light"]){--bg:#12151b;--card:#1b1f27;--text:#e6e8ec;--muted:#9aa3b2;--line:#2c323d;
   --pri:#5b9bff;--pri-soft:#1d2a40;--ok:#4ade80;--ok-soft:#173022;--warn:#fbbf24;--warn-soft:#33280f;--bad:#f87171;--bad-soft:#3a1a1a;}
 }
+:root[data-theme="dark"]{--bg:#12151b;--card:#1b1f27;--text:#e6e8ec;--muted:#9aa3b2;--line:#2c323d;
+  --pri:#5b9bff;--pri-soft:#1d2a40;--ok:#4ade80;--ok-soft:#173022;--warn:#fbbf24;--warn-soft:#33280f;--bad:#f87171;--bad-soft:#3a1a1a;}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
 header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}

@@ -73,7 +73,7 @@ function init(){
   t.onclick=e=>{ const r=e.target.closest('[data-go]'); if(r) go(r.dataset.go,r.dataset.seg); };
   // Saya: log keluar
   const lo=$('#stLo'); if(lo) lo.hidden=true;
-  const m=document.createElement('div'); m.id='ptMe'; m.innerHTML=(window.alfazAdmin?'<button type="button" class="btn pri" id="ptAdm" style="width:100%;margin-bottom:10px">🛠 Buka app admin</button>':'')+'<button type="button" class="btn" id="ptOut">Log keluar</button>';
+  const m=document.createElement('div'); m.id='ptMe'; m.innerHTML=(window.alfazAdmin?'<button type="button" class="btn pri" id="ptAdm" style="width:100%;margin-bottom:10px">🛠 Buka app admin</button>':'')+(window.alfazThemeSeg?'<div class="card th-row" style="margin-bottom:10px"><span>Tema</span>'+alfazThemeSeg()+'</div>':'')+'<button type="button" class="btn" id="ptOut">Log keluar</button>';
   if(window.alfazAdmin){ const k=m.querySelector('#ptAdm'); k.onclick=()=>window.alfazMode&&window.alfazMode('admin');
     const a=document.createElement('button'); a.type='button'; a.id='ptAdm2'; a.className='pt-ban'; a.style.cssText='width:100%;text-align:left;border:0;background:var(--pri-soft);color:var(--text);font:inherit;cursor:pointer'; a.innerHTML='🛠 Anda admin · <u>buka app admin</u>'; a.onclick=k.onclick; panes.home.prepend(a); } panes.me.appendChild(m);
   m.querySelector('#ptOut').onclick=()=>{ const b=$('#stLo'); if(b) b.click(); };

@@ -43,7 +43,8 @@ css.textContent=`
 .banner{background:var(--warn-soft);color:var(--warn);padding:10px 16px;font-size:14px;text-align:center}
 /* Tema Alfaz House Dungun: hijau & kuning */
 :root{--pri:#0a5430;--pri-soft:#e2f0e7;--brand:#0a5430;--gold:#ffc20e}
-@media (prefers-color-scheme: dark){:root{--pri:#3dbb72;--pri-soft:#15301f;--brand:#0b3d24}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pri:#3dbb72;--pri-soft:#15301f;--brand:#0b3d24}}
+:root[data-theme="dark"]{--pri:#3dbb72;--pri-soft:#15301f;--brand:#0b3d24}
 header{background:var(--brand);border-bottom:0}
 .top h1{color:#fff}
 .hdr-logo{height:34px;width:auto;background:#fff;border-radius:8px;padding:3px 6px;flex:none}
