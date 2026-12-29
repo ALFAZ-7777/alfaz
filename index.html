@@ -259,9 +259,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div><label>Separuh hari?</label><select name="half"><option value="0">Tidak</option><option value="1">Ya (0.5 hari)</option></select></div>
       <div style="grid-column:1/-1"><label>Sebab</label><input name="reason"></div>
       <div style="grid-column:1/-1" class="online-only" hidden><label>Gambar MC <span class="muted" style="font-weight:400">(cuti sakit — pilihan untuk admin)</span></label><input name="mcFile" type="file" accept="image/*,application/pdf"></div>
-      <div class="row"><button class="btn pri">Hantar</button></div>
+      <div class="row"><button class="btn pri">Simpan (terus lulus)</button></div>
     </form>
-    <p class="note">Hari rehat mingguan &amp; cuti umum (dalam Tetapan) tidak dikira sebagai hari cuti.</p>
+    <p class="note">Cuti yang admin isi terus diluluskan. Hari rehat mingguan &amp; cuti umum (dalam Tetapan) tidak dikira sebagai hari cuti.</p>
   </div>
 </section>
 
@@ -845,11 +845,11 @@ function saveLeave(ev){
   if(k==='AL'&&u.AL+days>e.al&&!confirm(`Baki cuti tahunan tidak cukup (baki ${e.al-u.AL} hari). Teruskan juga?`)) return;
   if(k==='SL'&&u.SL+days>e.sl&&!confirm(`Baki cuti sakit tidak cukup (baki ${e.sl-u.SL} hari). Teruskan juga?`)) return;
   if(k==='RL'&&days>rlBal(e,true)&&!confirm(`Baki cuti ganti tidak cukup (baki ${rlBal(e,true)} hari). Teruskan juga?`)) return;
-  const rec={id:uid(),emp:f.emp,type:f.type,from:f.from,to,half,days,reason:f.reason,status:'P',applied:today()};
+  const rec={id:uid(),emp:f.emp,type:f.type,from:f.from,to,half,days,reason:f.reason,status:'A',applied:today(),decBy:'Admin',decAt:Date.now()}; // admin isi sendiri: terus lulus
   db.leaves.push(rec); save(); ev.target.reset(); render();
   const file=f.mcFile&&f.mcFile.size?f.mcFile:null;
   if(file&&window.mcSave) mcSave(rec.id,rec.emp,file).then(()=>{ const x=db.leaves.find(l=>l.id===rec.id); if(x){ x.mc=true; save(); render(); } }).catch(e=>alert('Cuti disimpan, tetapi MC gagal dimuat naik: '+(e.message||e)));
-  alert(`Permohonan ${days} hari dihantar.`);
+  alert(`Cuti ${days} hari disimpan dan diluluskan.`);
 }
 // Catatan admin semasa lulus / tolak cuti (pilihan). Pulangkan teks, atau null jika dibatalkan.
 /* Lulus sebahagian: pilih tarikh yang diluluskan (dalam julat yang dimohon) */

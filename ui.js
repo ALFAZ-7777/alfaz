@@ -348,14 +348,141 @@ function leaveItems(list){
     return `<div class="tl-it" data-lv="${l.id}"><div class="tl-nm">${esc(emp(l.emp)?.name||'?')}</div><div><span class="tag ${c}">${st}</span></div>
       <div class="tl-sub"><span>${LTYPE[l.type]||''}${l.converted?' (asal: '+(LTYPE[l.converted]||'')+')':''}</span><span>· ${dmy(l.from)}${l.to!==l.from?'–'+dmy(l.to):''}</span><span>· ${l.days} hari</span>${l.reason?`<span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">· ${esc(l.reason)}</span>`:''}${warn?`<span class="tag warn">${esc(warn)}</span>`:''}${l.remark?`<span style="flex-basis:100%">💬 ${esc(l.remark)}</span>`:''}${l.decBy&&l.status!=='P'?`<span style="flex-basis:100%">${l.status==='A'?'Diluluskan':'Ditolak'} oleh ${esc(l.decBy)}</span>`:''}${partNote(l)?`<span style="flex-basis:100%;color:var(--warn)">${esc(partNote(l))}</span>`:''}${window.mcBtn&&mcBtn(l,true)?`<span style="flex-basis:100%">${mcBtn(l,true)}</span>`:''}</div></div>`;}).join('')}</div>`;
 }
-function compactLeave(){
-  if(!isPhone()) return;
-  const ll=$('#leaveList'); if(ll&&db.leaves.length) ll.innerHTML=leaveItems([...db.leaves].sort((a,b)=>(a.status==='P'?0:1)-(b.status==='P'?0:1)||b.from.localeCompare(a.from)));
-  const lb=$('#leaveBal'), y=String($('#leaveYear').value);
-  if(lb&&db.employees.length) lb.innerHTML=`<div class="tl-list">${db.employees.map(e=>{const u=leaveUsed(e.id,y);
-    return `<div class="tl-it" style="cursor:default"><div class="tl-nm">${esc(e.name)}</div><div></div>
-      <div class="tl-sub"><span>Tahunan <b>${e.al-u.AL}</b>/${e.al}</span><span>· Sakit <b>${e.sl-u.SL}</b>/${e.sl}</span><span>· Ganti <b>${rlBal(e)}</b></span>${u.UL?`<span>· Tanpa gaji ${u.UL}</span>`:''}<button type="button" class="btn sm" data-rl="${e.id}" style="margin-left:auto;padding:2px 10px">± Ganti</button>${e.alFrom&&today()<e.alFrom?`<span class="tag warn">Tahunan mulai ${dmy(e.alFrom)}</span>`:''}</div></div>`;}).join('')}</div>`;
+/* Tab Cuti di telefon: Perlu lulus · Sejarah · Baki, + Mohon dalam tetingkap */
+const cssLv=document.createElement('style');
+cssLv.textContent=`
+#t-leave.lv-on>.card:not(.fsheet):not(.lv-c),#t-leave.lv-on>.m-add{display:none}
+.lv-c .lv-top{display:flex;align-items:center;gap:8px}.lv-c .lv-top h2{margin:0;flex:1}
+.lv-seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-radius:12px;padding:3px;margin-top:10px}
+.lv-seg button{border:0;background:none;padding:8px 2px;border-radius:10px;font:600 14px inherit;color:var(--muted);cursor:pointer}
+.lv-seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px #0001}
+.lv-n{display:inline-block;min-width:19px;padding:0 5px;border-radius:10px;background:var(--warn);color:#fff;font-size:12px;margin-left:4px;line-height:19px}
+.lv-mon{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;font-weight:600}
+.lv-mon button{border:0;background:none;font-size:22px;color:var(--muted);padding:0 12px;cursor:pointer}
+.lv-today{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px}.lv-today b{color:var(--ok);margin-right:2px}
+.lv-chip{background:var(--ok-soft);border-radius:20px;padding:3px 10px;font-size:13px}
+.lv-pc{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}.lv-pc:first-child{margin-top:0}
+.lv-pc .r1{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}.lv-pc .nm{font-weight:700;font-size:16px}
+.lv-t{border-radius:10px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+.lv-t.AL{background:#e8f0fe;color:#1f4fbf}.lv-t.SL{background:#fdecec;color:#b91c1c}.lv-t.RL{background:#f3e8ff;color:#7c3aed}.lv-t.UL{background:#f1f2f4;color:#4b5563}.lv-t.EL{background:#fff4e5;color:#b45309}
+.lv-sub{color:var(--muted);font-size:13.5px;margin-top:3px}
+.lv-bal{font-size:13px;margin-top:6px;background:var(--bg);border-radius:8px;padding:5px 8px}
+.lv-wr{font-size:13px;color:var(--warn);margin-top:6px}
+.lv-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-top:10px}.lv-acts .btn{padding:9px 4px;min-width:0}
+.lv-acts .ok1{background:var(--ok);border-color:var(--ok);color:#fff;grid-column:span 2}.lv-acts.three .ok1{grid-column:auto}.lv-acts .no{color:var(--bad)}
+.lv-mh{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin:14px 2px 2px}.lv-mh:first-child{margin-top:0}
+.lv-hr{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.lv-dot{width:10px;height:10px;border-radius:50%}.lv-dot.A{background:var(--ok)}.lv-dot.R{background:var(--bad)}.lv-dot.P{background:var(--warn)}
+.lv-hr .nm{font-weight:600}.lv-hr .x{font-size:12.5px;color:var(--muted);text-align:right}
+.lv-note{font-size:12.5px;color:var(--muted);margin-top:10px}
+.lv-br{padding:10px 2px;border-bottom:1px solid var(--line)}.lv-br:last-of-type{border:0}.lv-br .r1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lv-bars{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:6px;font-size:12.5px;color:var(--muted)}.lv-bars b{color:var(--text)}
+.lv-bar{height:6px;background:var(--bg);border-radius:4px;margin-top:3px;overflow:hidden}.lv-bar i{display:block;height:100%;border-radius:4px}
+.lv-tp{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lv-tp button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 6px;font:14px inherit;color:var(--text);cursor:pointer}
+.lv-tp button.on{border-color:var(--ok);background:var(--ok-soft);font-weight:600}.lv-tp button:last-child{grid-column:1/-1}
+.lv-days{font-size:13.5px;background:var(--bg);border-radius:8px;padding:7px 10px;grid-column:1/-1}
+.lv-empty{color:var(--muted);text-align:center;padding:18px 6px}
+`;
+document.head.appendChild(cssLv);
+let lvSeg='', lvM='';
+const lvTag=t=>`<span class="lv-t ${t}">${esc(LTYPE[t]||t)}</span>`;
+const lvDates=l=>{ const d=x=>HARI_P[new Date(x+'T00:00').getDay()].slice(0,3)+' '+dmy(x); return d(l.from)+(l.to!==l.from?' – '+d(l.to):''); };
+const lvWarn=l=>{ const wd=document.createElement('div'); wd.innerHTML=leaveWarn(l); return wd.textContent.trim(); };
+function lvBalTxt(l){
+  const e=emp(l.emp); if(!e) return '';
+  const k=l.type==='EL'?'AL':l.type, u=leaveUsed(e.id,l.from.slice(0,4)), f=n=>+(+n).toFixed(1);
+  if(k==='AL') return `Baki tahunan: ${f(e.al-u.AL)} → <b>${f(e.al-u.AL-l.days)}</b> selepas lulus`;
+  if(k==='SL') return `Baki sakit: ${f(e.sl-u.SL)} → <b>${f(e.sl-u.SL-l.days)}</b> selepas lulus`;
+  if(k==='RL'){ const b=rlBal(e); return `Baki ganti: ${f(b)} → <b>${f(b-l.days)}</b> selepas lulus · tanpa gaji`; }
+  return 'Tanpa gaji'+(isMonthly(e)?' · gaji pokok dipotong':'');
 }
+function lvPend(P){
+  if(!P.length) return '<div class="lv-empty">✓ Tiada permohonan menunggu.</div>';
+  return P.map(l=>{ const w=lvWarn(l), al=l.type==='AL'||l.type==='EL', pn=window.partNote?partNote(l):'';
+    const mc=window.mcBtn?mcBtn(l,true):'';
+    return `<div class="lv-pc"><div class="r1" data-lv="${l.id}"><span class="nm">${esc(emp(l.emp)?.name||'?')}</span>${lvTag(l.type)}</div>
+      <div class="lv-sub">${lvDates(l)} · <b>${l.days} hari</b>${l.reason?' · “'+esc(l.reason)+'”':''}${l.bySelf?'':' · oleh admin'}</div>
+      <div class="lv-bal">${lvBalTxt(l)}</div>
+      ${w?`<div class="lv-wr">⚠ ${esc(w.replace(/^⚠\s*/,''))}</div>`:''}${pn?`<div class="lv-wr">${esc(pn)}</div>`:''}
+      ${l.type==='SL'&&!l.mc?'<div class="lv-wr">⚠ Tiada MC dimuat naik</div>':''}
+      <div class="lv-acts ${al?'three':''}"><button type="button" class="btn ok1" data-lvok="${l.id}">✓ Lulus</button>${al?`<button type="button" class="btn" data-lvup="${l.id}">Tanpa gaji</button>`:''}<button type="button" class="btn no" data-lvno="${l.id}">✕ Tolak</button></div>
+      ${mc?`<div style="margin-top:8px">${mc}</div>`:''}</div>`; }).join('');
+}
+function lvHist(){
+  const [y,m]=lvM.split('-').map(Number), from=lvM+'-01', to=lvM+'-'+String(lastDay(lvM)).padStart(2,'0');
+  const L=db.leaves.filter(l=>l.from<=to&&l.to>=from).sort((a,b)=>b.from.localeCompare(a.from));
+  const nav=`<div class="lv-mon"><button type="button" data-lvm="-1" aria-label="Bulan sebelum">‹</button><span>${monthLabel(lvM)}</span><button type="button" data-lvm="1" aria-label="Bulan seterusnya">›</button></div>`;
+  if(!L.length) return {nav,body:'<div class="lv-empty">Tiada cuti bulan ini.</div>'};
+  const wk=d=>{ const n=+d.slice(8,10), s=Math.floor((n-1)/7)*7+1, e=Math.min(s+6,lastDay(lvM)); return s+'–'+e+' '+monthLabel(lvM).split(' ')[0].slice(0,3); };
+  let cur='', out='';
+  L.forEach(l=>{ const g=l.from<from?'Dari bulan lepas':wk(l.from); if(g!==cur){ cur=g; out+=`<div class="lv-mh">${esc(g.toUpperCase())}</div>`; }
+    const x=l.mc&&window.mcBtn?mcBtn(l,true):l.status==='R'?'Ditolak':l.status==='P'?'Menunggu':l.converted?'asal: '+esc(LTYPE[l.converted]||''):(l.decBy?'oleh '+esc(l.decBy):'');
+    out+=`<div class="lv-hr" data-lv="${l.id}"><i class="lv-dot ${l.status}"></i><div><div class="nm">${esc(emp(l.emp)?.name||'?')} ${lvTag(l.type)}</div><div class="lv-sub" style="margin:0">${lvDates(l)} · ${l.days} hari${l.reason?' · '+esc(l.reason):''}</div></div><div class="x">${x}</div></div>`; });
+  let paid=0, up=0; db.leaves.filter(l=>l.status==='A').forEach(l=>{ const d=leaveDaysInRange(l,from,to); if(l.type==='UL'||l.type==='RL') up+=d; else paid+=d; });
+  out+=`<div class="lv-note">Jumlah bulan ini (lulus): ${paid} hari cuti berbayar${up?` · ${up} hari tanpa gaji / ganti`:''}. Tekan rekod untuk edit / padam.</div>`;
+  return {nav,body:out};
+}
+function lvBal(){
+  const y=String($('#leaveYear').value);
+  const nav=`<div class="lv-mon"><button type="button" data-lvy="-1" aria-label="Tahun sebelum">‹</button><span>${esc(y)}</span><button type="button" data-lvy="1" aria-label="Tahun seterusnya">›</button></div>`;
+  if(!db.employees.length) return {nav,body:'<div class="lv-empty">Tiada pekerja.</div>'};
+  const bar=(n,of,c)=>`<div class="lv-bar"><i style="width:${of>0?Math.max(0,Math.min(100,n/of*100)):0}%;background:${c}"></i></div>`;
+  const body=db.employees.filter(e=>activeIn(e,y+'-01-01',y+'-12-31')).map(e=>{ const u=leaveUsed(e.id,y), al=e.al-u.AL, sl=e.sl-u.SL, rl=rlBal(e), lo=al<=2&&e.al>0;
+    return `<div class="lv-br"><div class="r1"><b>${esc(e.name)}</b><span>${u.UL?`<span class="lv-sub" style="margin:0 8px 0 0">tanpa gaji ${u.UL}</span>`:''}<button type="button" class="btn sm" data-rl="${e.id}" style="padding:3px 9px">Ganti ${rl} · ±</button></span></div>
+      <div class="lv-bars"><div>Tahunan <b style="${lo?'color:var(--warn)':''}">${al}</b>/${e.al}${lo?' ⚠':''}${bar(al,e.al,lo?'#f59e0b':'#1f6feb')}</div><div>Sakit <b>${sl}</b>/${e.sl}${bar(sl,e.sl,'#dc2626')}</div></div>
+      ${e.alFrom&&today()<e.alFrom?`<div class="lv-sub">Tahunan mulai ${dmy(e.alFrom)}/${e.alFrom.slice(0,4)}</div>`:''}</div>`; }).join('');
+  return {nav,body:body+'<div class="lv-note">Bar = baki yang tinggal. ⚠ bila baki tahunan 2 hari atau kurang.</div>'};
+}
+function compactLeave(){
+  const sec=$('#t-leave'); if(!sec) return;
+  let c=sec.querySelector('.lv-c');
+  if(!isPhone()){ sec.classList.remove('lv-on'); if(c){ c.remove(); sec.querySelector('.lv-b')?.remove(); sec.querySelector('.lv-today')?.remove(); } return; }
+  sec.classList.add('lv-on');
+  if(!c){ c=document.createElement('div'); c.className='card lv-c'; sec.prepend(c);
+    const t=document.createElement('div'); t.className='card lv-c lv-today'; c.after(t);
+    const b=document.createElement('div'); b.className='card lv-c lv-b'; t.after(b); }
+  const P=db.leaves.filter(l=>l.status==='P').sort((a,b)=>a.from.localeCompare(b.from));
+  if(!lvSeg) lvSeg=P.length?'p':'h';
+  if(!lvM) lvM=today().slice(0,7);
+  const v=lvSeg==='p'?{nav:'',body:lvPend(P)}:lvSeg==='h'?lvHist():lvBal();
+  c.innerHTML=`<div class="lv-top"><h2>Cuti</h2><button type="button" class="btn" data-lvcal="1" aria-label="Kalender">📅</button><button type="button" class="btn pri" data-lvadd="1">+ Mohon</button></div>
+    <div class="lv-seg" role="tablist">${[['p','Perlu lulus'],['h','Sejarah'],['b','Baki']].map(([k,t])=>`<button type="button" role="tab" data-lvs="${k}" class="${lvSeg===k?'on':''}">${t}${k==='p'&&P.length?`<span class="lv-n">${P.length}</span>`:''}</button>`).join('')}</div>${v.nav}`;
+  const td=today(), T=db.leaves.filter(l=>l.status==='A'&&l.from<=td&&l.to>=td);
+  const tEl=sec.querySelector('.lv-today'); tEl.style.display=lvSeg!=='p'||!T.length?'none':'';
+  tEl.innerHTML=`<b>Hari ini bercuti:</b>${T.map(l=>`<span class="lv-chip">${esc(emp(l.emp)?.name||'?')} · ${esc(LTYPE[l.type]||'')}${l.to>td?' · hingga '+dmy(l.to):''}</span>`).join('')}`;
+  sec.querySelector('.lv-b').innerHTML=v.body;
+  lvForm();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-lvs],[data-lvm],[data-lvy],[data-lvcal],[data-lvadd],[data-lvok],[data-lvup],[data-lvno]'); if(!t||!t.closest('#t-leave')) return;
+  const d=t.dataset;
+  if(d.lvs){ lvSeg=d.lvs; compactLeave(); return; }
+  if(d.lvm){ const [y,m]=lvM.split('-').map(Number), x=new Date(y,m-1+(+d.lvm),1); lvM=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'); compactLeave(); return; }
+  if(d.lvy){ const yi=$('#leaveYear'); yi.value=(+yi.value||new Date().getFullYear())+(+d.lvy); renderLeave(); return; }
+  if(d.lvcal){ (document.querySelector('#nav [data-t=cal]')||{click(){}}).click(); window.scrollTo(0,0); return; }
+  if(d.lvadd){ document.querySelector('#t-leave>.m-add')?.click(); return; }
+  if(d.lvok) setLeave(d.lvok,'A'); else if(d.lvup) approveUnpaid(d.lvup); else if(d.lvno) setLeave(d.lvno,'R');
+});
+// Borang Mohon: pilih jenis guna butang (tunjuk baki), kira hari terus
+function lvForm(){
+  const f=$('#leaveForm'); if(!f) return;
+  const sel=f.elements.type, empS=f.elements.emp;
+  let tp=f.querySelector('.lv-tp'), dy=f.querySelector('.lv-days');
+  if(!tp){ tp=document.createElement('div'); tp.className='lv-tp'; sel.after(tp); sel.hidden=true;
+    dy=document.createElement('div'); dy.className='lv-days'; f.querySelector('button.pri').closest('.row').before(dy);
+    [empS,sel,f.elements.half].forEach(x=>x.closest('div').style.gridColumn='1/-1');
+    tp.onclick=ev=>{ const b=ev.target.closest('[data-tp]'); if(!b) return; sel.value=b.dataset.tp; lvForm(); };
+    f.addEventListener('input',()=>lvForm()); f.addEventListener('change',()=>lvForm()); }
+  const e=emp(empS.value), y=(f.elements.from.value||today()).slice(0,4), u=e?leaveUsed(e.id,y):{AL:0,SL:0};
+  const B={AL:e?' · baki '+(e.al-u.AL):'',SL:e?' · baki '+(e.sl-u.SL):'',EL:'',RL:e?' · baki '+rlBal(e,true):'',UL:''};
+  const N={AL:'Tahunan',SL:'Sakit',EL:'Kecemasan',RL:'Ganti',UL:'Tanpa gaji'};
+  tp.innerHTML=['AL','SL','EL','RL','UL'].map(k=>`<button type="button" data-tp="${k}" class="${sel.value===k?'on':''}">${N[k]}${B[k]}</button>`).join('');
+  const fr=f.elements.from.value, half=f.elements.half.value==='1', to=half?fr:f.elements.to.value;
+  if(!fr||!to||to<fr){ dy.innerHTML='Pilih tarikh untuk kira hari.'; return; }
+  const n=leaveDays(fr,to,half), k=sel.value;
+  dy.innerHTML=n?`= <b>${n} hari</b> (hari rehat &amp; cuti umum tidak dikira)${k==='UL'||k==='RL'?' · tanpa gaji':''}`:'<span style="color:var(--warn)">Tiada hari bekerja dalam tarikh ini.</span>';
+}
+window.matchMedia(PHONE).addEventListener?.('change',()=>compactLeave());
 document.addEventListener('click',e=>{ const b=e.target.closest('#leaveBal [data-rl]'); if(b) grantRL(b.dataset.rl); });
 function compactDashLeave(){
   if(!isPhone()) return; const el=$('#dashLeave'), pend=db.leaves.filter(l=>l.status==='P');
