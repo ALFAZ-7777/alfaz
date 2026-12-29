@@ -22,11 +22,16 @@ window.alfazTheme=function(t){ if(t==null){ try{return localStorage.getItem('alf
 </script>
 <style>
 :root{
-  --bg:#f5f6f8;--card:#fff;--text:#1d2330;--muted:#6b7280;--line:#e3e6eb;
+  --bg:#f5f6f8;--card:#fff;--text:#111827;--muted:#4b5563;--line:#d9dde3;
   --pri:#1f6feb;--pri-soft:#e8f0fe;--ok:#15803d;--ok-soft:#e7f6ec;--warn:#b45309;--warn-soft:#fdf3e3;--bad:#b91c1c;--bad-soft:#fdecec;
 }
 /* Tema: Auto (ikut telefon) · Siang (data-theme=light) · Malam (data-theme=dark) */
 :root{color-scheme:light dark}:root[data-theme="light"]{color-scheme:light}:root[data-theme="dark"]{color-scheme:dark}
+/* Mod siang: tulisan lebih tebal & gelap supaya jelas di bawah cahaya */
+:root[data-theme="light"] body{font-weight:500}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) body{font-weight:500}}
+:root[data-theme="light"] :where(input,select,textarea){font-weight:500}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) :where(input,select,textarea){font-weight:500}}
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){--bg:#12151b;--card:#1b1f27;--text:#e6e8ec;--muted:#9aa3b2;--line:#2c323d;
   --pri:#5b9bff;--pri-soft:#1d2a40;--ok:#4ade80;--ok-soft:#173022;--warn:#fbbf24;--warn-soft:#33280f;--bad:#f87171;--bad-soft:#3a1a1a;}
