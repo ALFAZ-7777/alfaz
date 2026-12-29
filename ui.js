@@ -605,6 +605,7 @@ function compactPay(){
   const item=p=>{ const t=[];
     if(p.paid&&Math.abs(p.net-p.paid.net)>0.004) t.push(`<span class="tag warn">⚠ Jumlah berubah (dibayar ${rm(p.paid.net)})</span>`);
     if(p.unpaidDays) t.push(`<span class="tag bad">${p.unpaidDays} hari tanpa gaji</span>`);
+    if(p.rlDays) t.push(`<span class="tag bad">${p.rlDays} hari cuti ganti</span>`);
     if(p.otx) t.push(`<span class="tag pri">+OT admin ${HM(p.otx)}</span>`);
     if(p.long&&p.long.length) t.push(`<span class="tag bad" data-pylong="${p.e.id}|${p.long[0].date||p.long[0]}">⚠ ${p.long.length} hari lebih ${LONG_H} jam ›</span>`);
     if(p.otUnpaid>0.001) t.push('<span class="tag ot">⚠ OT lebih had</span>');

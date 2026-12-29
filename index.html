@@ -399,7 +399,7 @@ function grantRL(empId){
       <div><label>Sebab</label><input name="note" maxlength="80" placeholder="cth: Kerja hari cuti umum 25/12" required></div>
       <div class="row"><button class="btn pri">Simpan</button><button type="button" class="btn" onclick="dlg.close()">Tutup</button></div></form>
     ${log.length?`<h3 style="font-size:14px;margin:14px 0 6px">Sejarah</h3><div class="muted" style="font-size:13px">${log.slice(0,20).map(x=>`<div>${x.d.slice(8,10)}/${x.d.slice(5,7)}/${x.d.slice(0,4)} · <b>${x.days>0?'+':''}${x.days}</b> hari · ${esc(x.note||'')}</div>`).join('')}</div>`:''}
-    <p class="note">Tolak hari guna nombor negatif (cth: -1). Cuti ganti tidak dibayar dan tidak dipotong gaji.</p>`;
+    <p class="note">Tolak hari guna nombor negatif (cth: -1). Cuti ganti tidak dibayar (gaji pokok dipotong seperti cuti tanpa gaji).</p>`;
   $('#rlF').onsubmit=ev=>{ ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target)), d=Math.round((+f.days||0)*2)/2; if(!d) return;
     if((+e.rl||0)+d<rlUsed(e.id)) return alert('Baki tidak boleh kurang daripada cuti ganti yang sudah digunakan.');
     e.rl=(+e.rl||0)+d; e.rlLog=[...(e.rlLog||[]),{d:today(),days:d,note:String(f.note||'').trim()}].slice(-50); save(); dlg.close(); render(); };
@@ -546,9 +546,9 @@ function earnings(empId,month,half){
   otPay=payGroups(ps,'otPaid','otRate').reduce((a,g)=>a+g.amt,0);
   let paidLeaveDays=0, unpaidDays=0, rlDays=0;
   db.leaves.filter(l=>l.emp===empId&&l.status==='A').forEach(l=>{
-    const d=leaveDaysInRange(l,from,to); if(l.type==='UL') unpaidDays+=d; else if(l.type==='RL') rlDays+=d; else paidLeaveDays+=d;}); // cuti ganti: tiada bayaran, tiada potongan
+    const d=leaveDaysInRange(l,from,to); if(l.type==='UL') unpaidDays+=d; else if(l.type==='RL') rlDays+=d; else paidLeaveDays+=d;}); // cuti ganti: tiada bayaran (gaji pokok dipotong)
   const monthly=isMonthly(e), fullBasic=monthly?(+e.basic||0):0, basic=r2(fullBasic*part);
-  const unpaidDed=monthly?r2(unpaidDays*fullBasic/26):0;
+  const unpaidDed=monthly?r2((unpaidDays+rlDays)*fullBasic/26):0; // cuti ganti dipotong sama seperti cuti tanpa gaji
   const leavePay=monthly?0:paidLeaveDays*e.hours*hourlyRate(e);
   // sebulan penuh bagi pekerja 15 hari = laras 1–15 + 16–akhir
   const A=(!half&&e.freq!=='monthly')?[getAdj(empId,month,1),getAdj(empId,month,2)]:[getAdj(empId,month,half)];
@@ -1077,7 +1077,7 @@ function slip(empId,half){
   const info=[['Nama',`<b>${esc(e.name)}</b>`],['No. pekerja',esc(empNo(e))],['No. K/P',esc(e.ic||'–')],['Jawatan',esc(e.pos||'–')]];
   if(stat&&(e.epfNo||e.socsoNo)) info.push(['No. KWSP',esc(e.epfNo||'–')],['No. PERKESO',esc(e.socsoNo||e.ic||'–')]);
   info.push(['Bank',esc(maskBank(e.bank))],[p.monthly?'Gaji pokok':'Kadar sejam',p.monthly?rm(e.basic)+' / bulan':rm(p.hr)]);
-  const earn=`${line(p.half?'Gaji pokok (separuh bulan)':'Gaji pokok',p.basic)}${p.unpaidDed?`<tr><td>Cuti tanpa gaji<small>${p.unpaidDays} hari</small></td><td class="n">-${n2(p.unpaidDed)}</td></tr>`:''}
+  const earn=`${line(p.half?'Gaji pokok (separuh bulan)':'Gaji pokok',p.basic)}${p.unpaidDed?`<tr><td>${[p.unpaidDays?'Cuti tanpa gaji':'',p.rlDays?'Cuti ganti':''].filter(Boolean).join(' + ')}<small>${p.unpaidDays+p.rlDays} hari</small></td><td class="n">-${n2(p.unpaidDed)}</td></tr>`:''}
       ${p.normalPay?normDetail(p):''}${p.otPay-p.otxPay>0.004?otDetail(empId,m,p.half):''}${p.otxPay?`<tr><td>OT tambahan (admin)<small>${hm(p.otx)} × ${rm(p.otxRate)}</small></td><td class="n">${n2(p.otxPay)}</td></tr>`:''}
       ${line('Cuti berbayar',p.leavePay,p.paidLeaveDays+' hari')}${line(p.half?'Elaun (separuh bulan)':'Elaun',p.allow)}${line('Bonus / insentif',p.bonus)}${line('Elaun kehadiran penuh',p.att)}${line('Bonus prestasi',p.pb)}${line('Bayaran baki cuti tahunan',p.lvPay,p.lvDays?p.lvDays+' hari':'')}${line('Bayaran baki cuti sakit (MC)',p.lsPay,p.lsDays?p.lsDays+' hari':'')}
       ${hasDed?'':'<tr><td>Potongan<small>Tiada potongan bagi tempoh ini</small></td><td class="n">–</td></tr>'}
