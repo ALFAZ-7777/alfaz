@@ -32,6 +32,9 @@ body.pt-on #gate{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 .pt-fold.open>h2:after{content:"✕ Tutup";color:var(--muted)}
 .pt-fold:not(.open)>form{display:none!important}
 #ptOut{width:100%;color:var(--bad)}
+#ptPayB{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0;background:none;border:0;box-shadow:none}#ptPayB .btn{padding:12px 6px;font-weight:700;background:var(--card)}
+.pt-pane #lpCard>.muted,.pt-pane #lpNew{display:none}.pt-pane #lpCard:not(:has(.lp-l)){display:none}
+.pt-pane #sdLoan:not(.open){padding:12px 16px}
 `;
 document.head.appendChild(css);
 
@@ -44,11 +47,11 @@ function where(c){
   if(c.querySelector('#pIn')||id==='ptAdm2'||id==='sdNote'||id==='ptTask'||id==='ptBan'||id==='sdAtt'||id==='sdMiss'||id==='lpBan') return 'home';
   if(SEG.some(s=>s[0]===id)||id==='ktMgr'||id==='mgrNav') return 'work';
   if(id==='leaveBoxM'||id==='prBoxM'||c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
-  if(id==='sdDocs'||id==='sdLoan'||id==='lpCard'||c.querySelector('#stTimes')) return 'pay';
+  if(id==='sdDocs'||id==='sdLoan'||id==='lpCard'||id==='ptPayB'||c.querySelector('#stTimes')) return 'pay';
   if(id==='sdProf'||id==='sdSop'||id==='ptMe') return 'me';
   return 'home';
 }
-const ORD=['ptAdm2','ptBan','sdNote','PUNCH','lpBan','sdMiss','ptTask','sdAtt', 'leaveBoxM','prBoxM','stBal','stLeaves','stLeave', 'sdDocs','stTimes','lpCard','sdLoan', 'sdProf','sdSop','ptMe'];
+const ORD=['ptAdm2','sdNote','PUNCH','lpBan','sdMiss','ptTask','ptBan','sdAtt', 'leaveBoxM','prBoxM','stBal','stLeaves','stLeave', 'stTimes','ptPayB','sdDocs','lpCard','sdLoan', 'sdProf','sdSop','ptMe'];
 const key=c=>c.id||(c.querySelector('#pIn')?'PUNCH':c.querySelector('#stBal')?'stBal':c.querySelector('#stLeaves')?'stLeaves':c.querySelector('#stLeave')?'stLeave':c.querySelector('#stTimes')?'stTimes':'');
 
 function init(){
@@ -59,6 +62,12 @@ function init(){
   TABS.forEach(([k])=>{ const p=document.createElement('div'); p.className='pt-pane'; p.dataset.p=k; g.appendChild(p); panes[k]=p; });
   const sg=document.createElement('div'); sg.id='ptSeg'; panes.work.appendChild(sg);
   sg.onclick=e=>{ const b=e.target.closest('[data-s]'); if(b){ seg=b.dataset.s; try{ sessionStorage.setItem('alfaz.ptSeg',seg); }catch(_){} apply(); window.scrollTo(0,0); } };
+  // Gaji: butang Lupa punch & Gaji awal
+  const pb=document.createElement('div'); pb.id='ptPayB'; pb.className='card'; panes.pay.appendChild(pb);
+  pb.innerHTML='<button type="button" class="btn" data-pb="lp">✎ Lupa punch</button><button type="button" class="btn" data-pb="loan">💵 Gaji awal</button>';
+  pb.onclick=e=>{ const b=e.target.closest('[data-pb]'); if(!b) return;
+    if(b.dataset.pb==='lp'){ if(window.alfazLupa) window.alfazLupa.open('',''); else $('#lpNew')?.click(); return; }
+    const ln=$('#sdLoan'); if(ln){ ln.classList.add('open'); ln.scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(()=>ln.querySelector('input')?.focus(),300); } };
   // tugasan
   const t=document.createElement('div'); t.className='card'; t.id='ptTask'; panes.home.appendChild(t);
   t.onclick=e=>{ const r=e.target.closest('[data-go]'); if(r) go(r.dataset.go,r.dataset.seg); };
@@ -85,7 +94,6 @@ function sort(){
   // kad yang dimasukkan oleh modul lain ke dalam pane yang salah
   Object.entries(panes).forEach(([k,p])=>[...p.children].forEach(c=>{ if(c.id==='ptSeg') return; const w=where(c); if(w!==k) panes[w].appendChild(c); }));
   ['home','leave','pay','me'].forEach(k=>{ const p=panes[k]; put(p,[...p.children].sort((a,b)=>{ const x=ORD.indexOf(key(a)), y=ORD.indexOf(key(b)); return (x<0?50:x)-(y<0?50:y); })); });
-  const f=panes.leave.querySelector('#stLeave'); if(f){ const c=f.closest('.card'); if(!c.classList.contains('pt-fold')){ c.classList.add('pt-fold'); const h=c.querySelector('h2'); if(h) h.textContent='📝 Mohon cuti'; } }
   const ln=$('#sdLoan'); if(ln&&!ln.classList.contains('pt-fold')) ln.classList.add('pt-fold');
   busy=false;
 }
@@ -110,7 +118,7 @@ function tasks(){
     (R.length?R.map(([g,s,i,n,sub,tg])=>`<div class="pt-task" data-go="${g}" data-seg="${s}"><span class="ic">${i}</span><div class="tx"><b>${n}</b><small>${E(sub)}</small></div>${tg}</div>`).join(''):'<div class="muted">Tiada tugasan untuk anda hari ini.</div>');
   // banner maklumat belum lengkap (di Utama)
   const pf=$('#sdProf'), miss=pf?(pf.querySelector('h2 .tag.warn')||{}).textContent||'':'';
-  let bn=$('#ptBan'); if(miss){ if(!bn){ bn=document.createElement('div'); bn.id='ptBan'; bn.className='pt-ban'; bn.style.cssText='background:var(--warn-soft);color:var(--warn)'; bn.onclick=()=>go('me'); panes.home.prepend(bn); }
+  let bn=$('#ptBan'); if(miss){ if(!bn){ bn=document.createElement('div'); bn.id='ptBan'; bn.className='pt-ban'; bn.style.cssText='background:var(--warn-soft);color:var(--warn)'; bn.onclick=()=>go('me'); panes.home.appendChild(bn); }
     bn.innerHTML=`👤 <b>Maklumat saya:</b> ${E(miss)} · <u>isi sekarang</u>${$('#sdProf .dg-st,#sdProf [data-dg]')?' 🎁':''}`; } else if(bn) bn.remove();
   return todo;
 }

@@ -21,6 +21,24 @@ css.textContent=`
 .punch .in{background:var(--ok);border-color:var(--ok);color:#fff}
 .punch .out{background:var(--bad);border-color:var(--bad);color:#fff}
 .punch button:disabled{opacity:.35;cursor:not-allowed}
+.punch:has(button[hidden]){grid-template-columns:1fr}.punch button[hidden]{display:none}
+.st-tiles{display:grid;gap:8px}.st-tile{background:var(--bg);border-radius:12px;padding:10px}.st-tile small{display:block;color:var(--muted);font-size:12.5px}.st-tile b{font-size:22px}.st-tile span{color:var(--muted);font-size:13px}
+.st-bar{height:5px;background:var(--line);border-radius:4px;margin-top:6px;overflow:hidden}.st-bar i{display:block;height:100%;border-radius:4px}
+.st-lr{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.st-lr:first-child{border-top:0;padding-top:2px}
+.st-dot{width:10px;height:10px;border-radius:50%}.st-dot.A{background:var(--ok)}.st-dot.P{background:#f59e0b}.st-dot.R{background:var(--bad)}
+.st-ls{font-size:13px;color:var(--muted);margin-top:2px}
+.st-lt{border-radius:10px;padding:1px 7px;font-size:12px;font-weight:600;background:var(--bg);white-space:nowrap}.st-lt.AL{background:#e8f0fe;color:#1f4fbf}.st-lt.SL{background:#fdecec;color:#b91c1c}.st-lt.RL{background:#f3e8ff;color:#7c3aed}.st-lt.EL{background:#fff4e5;color:#b45309}
+.st-mon{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;margin-bottom:10px}.st-mon button{border:0;background:none;font-size:22px;color:var(--muted);padding:0 14px;cursor:pointer}.st-mon button:disabled{opacity:.25}
+.st-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.st-sum div{background:var(--bg);border-radius:12px;padding:8px;text-align:center}.st-sum b{display:block;font-size:20px}.st-sum small{color:var(--muted);font-size:12.5px}
+.st-tr{display:grid;grid-template-columns:96px 1fr auto;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:14.5px;align-items:center}
+.st-sheet:not(.open){display:none}
+.st-sheet.open{position:fixed;left:0;right:0;bottom:0;z-index:70;margin:0 auto;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+#slBack{position:fixed;inset:0;background:#0006;z-index:65}
+.st-x{position:absolute;top:10px;right:10px;border:0;background:var(--bg);border-radius:50%;width:34px;height:34px;font-size:16px;color:var(--text);cursor:pointer}
+.st-sheet{position:relative}
+.st-tp{display:grid;grid-template-columns:1fr 1fr;gap:6px}.st-tp button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 6px;font:14px inherit;color:var(--text);cursor:pointer}
+.st-tp button.on{border-color:var(--ok);background:var(--ok-soft);font-weight:600}.st-tp button:last-child:nth-child(odd){grid-column:1/-1}
+.st-calc{font-size:13.5px;background:var(--bg);border-radius:8px;padding:8px 10px}
 .sync{font-size:12px;color:var(--muted)}
 .banner{background:var(--warn-soft);color:var(--warn);padding:10px 16px;font-size:14px;text-align:center}
 /* Tema Alfaz House Dungun: hijau & kuning */
@@ -617,24 +635,35 @@ function buildStaff(){
     <div id="stStatus"></div><div id="stErr"></div>
     <div id="stGeo" class="muted" style="margin-top:6px"></div>
     <p class="note">Masa diambil dari pelayan, bukan dari telefon.<span id="stGeoNote"></span></p></div>
-  <div class="card"><h2>Baki cuti <span class="muted" id="stYear" style="font-weight:400"></span></h2><div id="stBal"></div></div>
-  <div class="card"><h2>Mohon cuti</h2>
+  <div class="card"><h2>Cuti saya <span class="muted" id="stYear" style="font-weight:400"></span></h2><div id="stBal"></div>
+    <div id="slDone"></div><button type="button" class="btn pri" id="slOpen" style="width:100%;margin-top:12px;padding:13px">+ Mohon cuti</button></div>
+  <div class="card st-sheet" id="stLeaveCard"><button type="button" class="st-x" id="slX" aria-label="Tutup">✕</button><h2>Mohon cuti</h2>
     <form id="stLeave" class="form">
-      <div><label for="slType">Jenis cuti</label><select id="slType"><option value="AL">Cuti tahunan</option><option value="SL">Cuti sakit</option><option value="EL">Cuti kecemasan (tolak cuti tahunan)</option><option value="RL">Cuti ganti</option><option value="UL">Cuti tanpa gaji</option></select><div class="note" id="slElig" style="margin-top:4px"></div></div>
+      <div style="grid-column:1/-1"><label>Jenis cuti</label><div class="st-tp" id="slTp"></div><select id="slType" hidden><option value="AL">Cuti tahunan</option><option value="SL">Cuti sakit</option><option value="EL">Cuti kecemasan (tolak cuti tahunan)</option><option value="RL">Cuti ganti</option><option value="UL">Cuti tanpa gaji</option></select><div class="note" id="slElig" style="margin-top:4px"></div></div>
       <div><label for="slFrom">Dari</label><input id="slFrom" type="date" required></div>
       <div><label for="slTo">Hingga</label><input id="slTo" type="date" required></div>
       <div><label for="slHalf">Separuh hari?</label><select id="slHalf"><option value="0">Tidak</option><option value="1">Ya (0.5 hari)</option></select></div>
       <div style="grid-column:1/-1"><label for="slReason">Sebab</label><input id="slReason"></div>
       <div id="slMcBox" style="grid-column:1/-1" hidden><label for="slMc">Gambar MC <span style="color:var(--bad)">*</span> <span class="muted" style="font-weight:400">(wajib untuk cuti sakit)</span></label>
         <input id="slMc" type="file" accept="image/*,application/pdf"><div id="slMcPrev" style="margin-top:6px"></div></div>
+      <div id="slCalc" class="st-calc" style="grid-column:1/-1"></div>
       <div id="slMsg" style="grid-column:1/-1"></div>
-      <div><button class="btn pri">Hantar permohonan</button></div>
+      <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 2fr;gap:8px"><button type="button" class="btn" id="slCancel">Batal</button><button class="btn pri">Hantar permohonan</button></div>
     </form></div>
-  <div class="card"><h2>Permohonan cuti saya</h2><div class="tbl" id="stLeaves"></div></div>
-  <div class="card"><h2>Rekod masuk &amp; keluar <span class="muted" id="stPer" style="font-weight:400"></span></h2><div class="tbl" id="stTimes"></div></div>`);
+  <div class="card"><h2>Permohonan saya</h2><div id="stLeaves"></div></div>
+  <div class="card"><h2 style="margin-bottom:6px">Rekod masuk &amp; keluar</h2>
+    <div class="st-mon"><button type="button" data-sp="-1" aria-label="Tempoh sebelum">‹</button><span id="stPer"></span><button type="button" data-sp="1" aria-label="Tempoh seterusnya">›</button></div>
+    <div id="stSum"></div><div id="stTimes"></div></div>
+  <div id="slBack" hidden></div>`);
   $('#stLo').onclick=logout;
   $('#pIn').onclick=punchIn; $('#pOut').onclick=punchOut;
   $('#stLeave').onsubmit=applyLeave;
+  const sheet=on=>{ $('#stLeaveCard').classList.toggle('open',on); $('#slBack').hidden=!on; if(on){ $('#slMsg').innerHTML=''; slCalc(); } };
+  $('#slOpen').onclick=()=>sheet(true); $('#slX').onclick=$('#slCancel').onclick=$('#slBack').onclick=()=>sheet(false);
+  new MutationObserver(()=>{ $('#slBack').hidden=!$('#stLeaveCard').classList.contains('open'); if(!$('#slBack').hidden) slCalc(); }).observe($('#stLeaveCard'),{attributes:true,attributeFilter:['class']});
+  $('#slTp').onclick=e=>{ const b=e.target.closest('[data-tp]'); if(!b||b.disabled) return; $('#slType').value=b.dataset.tp; $('#slType').dispatchEvent(new Event('change')); slCalc(); };
+  ['input','change'].forEach(ev=>$('#stLeave').addEventListener(ev,()=>slCalc()));
+  document.querySelector('.st-mon').onclick=e=>{ const b=e.target.closest('[data-sp]'); if(!b) return; stPer=Math.min(0,stPer+(+b.dataset.sp)); renderStaff(); };
   const mcShow=()=>{ $('#slMcBox').hidden=$('#slType').value!=='SL'; }; $('#slType').addEventListener('change',mcShow); mcShow();
   $('#stLeave').addEventListener('reset',()=>setTimeout(()=>{ mcShow(); $('#slMcPrev').innerHTML=''; },0));
   $('#slMc').addEventListener('change',()=>{ const f=$('#slMc').files[0], p=$('#slMcPrev'); if(!f){ p.innerHTML=''; return; }
@@ -694,13 +723,26 @@ async function applyLeave(ev){
       const mc=await mcPrep(f), ref=fs.collection('leaves').doc(), bt=fs.batch();
       bt.set(fs.doc('mc/'+ref.id),{emp:me.empId,...mc,at:Date.now()}); bt.set(ref,{...rec,mc:true}); await bt.commit();
     } else await fs.collection('leaves').add(rec);
-    ev.target.reset(); m.innerHTML=`<div class="okmsg">Permohonan ${days} hari dihantar. Tunggu kelulusan majikan.</div>`;
+    ev.target.reset(); m.innerHTML=''; $('#stLeaveCard').classList.remove('open');
+    const dn=$('#slDone'); if(dn){ dn.innerHTML=`<div class="okmsg" style="margin-top:10px">✔ Permohonan ${days} hari dihantar. Tunggu kelulusan majikan.</div>`; setTimeout(()=>{ dn.innerHTML=''; },8000); }
   }catch(e){ m.innerHTML=errBox(e); }
   b.disabled=false;
 }
 // baki cuti ganti staff: diberi admin − cuti ganti diluluskan (incP: tolak juga yang menunggu)
 function myRL(incP){ return (+(me&&me.rl)||0)-[...myL.values()].filter(l=>l.type==='RL'&&(l.status==='A'||(incP&&l.status==='P'))).reduce((a,l)=>a+(+l.days||0),0); }
 window.staffCancel=async id=>{ if(!confirm('Batalkan permohonan ini?')) return; try{ const l=myL.get(id), bt=fs.batch(); if(l&&l.mc) bt.delete(fs.doc('mc/'+id)); bt.delete(fs.doc('leaves/'+id)); await bt.commit(); }catch(e){ staffErr(e); } };
+let stPer=0;
+// Borang mohon cuti: butang jenis (dengan baki) + kira hari
+function slCalc(){
+  const tp=$('#slTp'), sel=$('#slType'); if(!tp||!me) return;
+  const y=klToday().slice(0,4), L=[...myL.values()], used=k=>L.filter(l=>(l.status==='A'||l.status==='P')&&l.from.startsWith(y)&&(l.type===k||(k==='AL'&&l.type==='EL'))).reduce((a,l)=>a+(+l.days||0),0);
+  const bal={AL:me.al-used('AL'),SL:me.sl-used('SL'),RL:myRL(true)}, N={AL:'Tahunan',SL:'Sakit',EL:'Kecemasan',RL:'Ganti',UL:'Tanpa gaji'};
+  tp.innerHTML=[...sel.options].filter(o=>!o.hidden&&!(o.value==='RL'&&o.disabled)).map(o=>`<button type="button" data-tp="${o.value}" class="${sel.value===o.value?'on':''}">${N[o.value]}${bal[o.value]!=null?' · baki '+(+bal[o.value].toFixed(1)):''}</button>`).join('');
+  const c=$('#slCalc'), half=$('#slHalf').value==='1', fr=$('#slFrom').value, to=half?fr:$('#slTo').value, k=sel.value==='EL'?'AL':sel.value;
+  if(!fr||!to||to<fr){ c.innerHTML='Pilih tarikh untuk kira hari.'; return; }
+  const n=leaveDays(fr,to,half);
+  c.innerHTML=!n?'<span style="color:var(--warn)">Tiada hari bekerja dalam tarikh ini.</span>':`= <b>${n} hari</b>`+(bal[k]!=null?` · baki ${N[k].toLowerCase()} selepas ini: <b>${+(bal[k]-n).toFixed(1)}</b>`:'')+(k==='UL'||k==='RL'?' · tanpa gaji':'');
+}
 function renderStaff(){
   if(!me||!$('#stName')) return;
   $('#stName').textContent='Hai, '+me.name; $('#stCo').textContent=db.settings.company||'';
@@ -711,6 +753,7 @@ function renderStaff(){
   $('#stGeoNote').textContent=pubGeo?` Punch perlu dibuat dalam ${pubGeo.radius} m dari kedai — benarkan lokasi apabila diminta.`:'';
   const op=openPunch();
   $('#pIn').disabled=busy||!!op; $('#pOut').disabled=busy||!op;
+  $('#pIn').hidden=!!op; $('#pOut').hidden=!op; // satu butang sahaja: masuk atau keluar
   const today=klToday();
   const todays=[...myT].map(([id,d])=>normTime(id,d)).filter(t=>t.date===today).sort((a,b)=>a.in.localeCompare(b.in));
   $('#stStatus').innerHTML=op?`<div class="okmsg">&#10004; Anda sedang bekerja — masuk ${esc(normTime(op[0],op[1]).in)}</div>`
@@ -719,21 +762,35 @@ function renderStaff(){
   const y=today.slice(0,4), u={AL:0,SL:0,UL:0,RL:0}, L=[...myL.values()];
   L.filter(l=>l.status==='A'&&l.from.startsWith(y)).forEach(l=>u[l.type==='EL'?'AL':l.type]+=l.days);
   $('#stYear').textContent=y;
-  $('#stBal').innerHTML=`<div class="grid"><div class="stat"><div class="k">Cuti tahunan</div><div class="v">${me.al-u.AL} <span class="muted" style="font-size:14px;font-weight:400">/ ${me.al} hari</span></div></div>
-    <div class="stat"><div class="k">Cuti sakit</div><div class="v">${me.sl-u.SL} <span class="muted" style="font-size:14px;font-weight:400">/ ${me.sl} hari</span></div></div>
-    ${(+me.rl||0)>0?`<div class="stat"><div class="k">Cuti ganti</div><div class="v">${myRL()} <span class="muted" style="font-size:14px;font-weight:400">hari</span></div></div>`:''}</div>`;
+  const pend=k=>L.filter(l=>l.status==='P'&&l.from.startsWith(y)&&(l.type===k||(k==='AL'&&l.type==='EL'))).reduce((x,l)=>x+(+l.days||0),0);
+  const tile=(nm,left,of,col,unit)=>`<div class="st-tile"><small>${nm}</small><b>${+(+left).toFixed(1)}</b><span>${of!=null?' / '+of:' '+unit}</span><div class="st-bar"><i style="width:${of?Math.max(0,Math.min(100,left/of*100)):left>0?100:0}%;background:${col}"></i></div></div>`;
+  const pa=pend('AL'), ps=pend('SL'), rlOn=(+me.rl||0)>0;
+  $('#stBal').innerHTML=`<div class="st-tiles" style="grid-template-columns:repeat(${rlOn?3:2},1fr)">${tile('Tahunan',me.al-u.AL-pa,me.al,'#1f6feb')}${tile('Sakit',me.sl-u.SL-ps,me.sl,'#dc2626')}${rlOn?tile('Ganti',myRL(true),null,'#7c3aed','hari'):''}</div>
+    ${pa||ps?`<div class="note" style="margin-top:8px">Baki sudah ditolak permohonan yang menunggu kelulusan.</div>`:''}`;
   { const o=$('#slType option[value=RL]'); if(o){ const n=myRL(true); o.textContent=n>0?`Cuti ganti, tanpa gaji (baki ${n} hari)`:'Cuti ganti (tiada baki)'; o.disabled=n<=0; if(n<=0&&$('#slType').value==='RL') $('#slType').value='AL'; } }
   const ls=L.sort((a,b)=>b.from.localeCompare(a.from));
-  $('#stLeaves').innerHTML=ls.length?`<table><thead><tr><th>Tarikh</th><th>Jenis</th><th class="n">Hari</th><th>Status</th><th></th></tr></thead><tbody>${ls.map(l=>{const [s,c]=LSTAT[l.status]||['?','pri'];
-    return `<tr><td>${ddmm(l.from)}${l.to!==l.from?' – '+ddmm(l.to):''}</td><td>${LTYPE[l.type]||''}${l.converted?`<div style="font-size:12px;color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}</td><td class="n">${l.days}</td><td><span class="tag ${c}">${s}</span>${l.remark?`<div style="font-size:12px;color:var(--muted);white-space:normal;margin-top:3px">💬 ${esc(l.remark)}</div>`:''}${l.decBy&&l.status!=='P'?`<div style="font-size:12px;color:var(--muted)">oleh ${esc(l.decBy)}</div>`:''}${partNote(l)?`<div style="font-size:12px;color:var(--warn);white-space:normal">${esc(partNote(l))}</div>`:''}${l.mc?`<div style="margin-top:4px">${mcBtn(l)}</div>`:''}</td><td>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:''}</td></tr>`;}).join('')}</tbody></table>`
+  const HP=['Ahd','Isn','Sel','Rab','Kha','Jum','Sab'], dd=d=>HP[new Date(d+'T00:00').getDay()]+' '+d.slice(8,10)+'/'+d.slice(5,7)+(d.slice(0,4)!==y?'/'+d.slice(2,4):''), STX={P:'Menunggu kelulusan',A:'Lulus',R:'Ditolak'};
+  $('#stLeaves').innerHTML=ls.length?ls.map(l=>{const [s,c]=LSTAT[l.status]||['?','pri'];
+    return `<div class="st-lr"><i class="st-dot ${l.status}"></i><div><div><b>${dd(l.from)}${l.to!==l.from?' – '+dd(l.to):''}</b> <span class="st-lt ${l.type}">${esc(LTYPE[l.type]||'')}</span></div>
+      <div class="st-ls">${l.days} hari${l.reason?' · '+esc(l.reason):''}${l.status==='P'?' · Menunggu kelulusan':''}${l.mc&&window.mcBtn?' · '+mcBtn(l):''}</div>
+      ${l.converted?`<div class="st-ls" style="color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}
+      ${partNote(l)?`<div class="st-ls" style="color:var(--warn)">${esc(partNote(l))}</div>`:''}
+      ${l.remark?`<div class="st-ls">💬 ${esc(l.remark)}${l.decBy&&l.status!=='P'?' · '+esc(l.decBy):''}</div>`:''}</div>
+      <div>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:`<span class="tag ${c}">${s}</span>`}</div></div>`;}).join('')
     :'<div class="empty">Tiada permohonan.</div>';
+  slCalc();
   // jam tempoh semasa
-  const mo=today.slice(0,7), h=+today.slice(8)<=15?1:2, [f,t]=periodRange(mo,h);
+  // tempoh 15 hari (stPer = 0 semasa, -1 sebelum, ...)
+  let mo=today.slice(0,7), h=+today.slice(8)<=15?1:2;
+  for(let i=0;i>stPer;i--){ if(h===2) h=1; else { h=2; const [yy,mm]=mo.split('-').map(Number), x=new Date(yy,mm-2,1); mo=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'); } }
+  const [f,t]=periodRange(mo,h);
   $('#stPer').textContent=periodLabel(mo,h);
-  const ts=[...myT].map(([id,d])=>normTime(id,d)).filter(x=>x.date>=f&&x.date<=t).sort((a,b)=>a.date.localeCompare(b.date)||a.in.localeCompare(b.in));
+  document.querySelector('.st-mon [data-sp="1"]').disabled=stPer>=0;
+  const ts=[...myT].map(([id,d])=>normTime(id,d)).filter(x=>x.date>=f&&x.date<=t).sort((a,b)=>b.date.localeCompare(a.date)||b.in.localeCompare(a.in));
+  const openId=op?op[0]:'', forgot=ts.filter(x=>!x.out&&x.id!==openId);
   // staff hanya nampak jam masuk & keluar (tiada jumlah jam / OT)
-  const rows=ts.map(x=>`<tr><td>${ddmm(x.date)}</td><td>${esc(x.in)}</td><td>${x.out?esc(x.out):'<span class="tag ok">sedang bekerja</span>'}</td></tr>`).join('');
-  $('#stTimes').innerHTML=ts.length?`<table><thead><tr><th>Tarikh</th><th>Masuk</th><th>Keluar</th></tr></thead><tbody>${rows}</tbody></table>`
+  $('#stSum').innerHTML=`<div class="st-sum"><div><b>${new Set(ts.map(x=>x.date)).size}</b><small>hari kerja</small></div><div><b style="${forgot.length?'color:var(--warn)':''}">${forgot.length}</b><small>lupa punch keluar</small></div></div>`;
+  $('#stTimes').innerHTML=ts.length?ts.map(x=>`<div class="st-tr"><b>${dd(x.date)}</b><span>${esc(x.in)} – ${x.out?esc(x.out):x.id===openId?'':'<b style="color:var(--warn)">?</b>'}</span><span>${x.out?'':x.id===openId?'<span class="tag ok">sedang bekerja</span>':'<span style="color:var(--warn)">⏰ lupa keluar</span>'}</span></div>`).join('')
     :'<div class="empty">Tiada rekod dalam tempoh ini.</div>';
   staffMiss(today);
   window.dispatchEvent(new Event('alfaz:mine'));
