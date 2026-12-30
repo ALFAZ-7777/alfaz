@@ -30,6 +30,8 @@ css.textContent=`
 #sheet .in>button:active{background:var(--bg)}
 #sheet .in>button svg{width:22px;height:22px;color:var(--pri);flex:none}
 #sheet .sh-h{font:700 11.5px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px 10px 2px}
+#sheet .in>button.sh-portal{background:var(--pri);color:#fff;border-radius:16px;margin:2px 0 6px;font-weight:700}
+#sheet .in>button.sh-portal svg{color:#fff}#sheet .in>button.sh-portal small{display:block;font-weight:500;font-size:12.5px;opacity:.85}
 #sheet hr{border:0;border-top:1px solid var(--line);margin:6px 0}
 #sheet .who{padding:6px 10px 10px;color:var(--muted);font-size:13px}
 .m-add,.fs-x{display:none}
@@ -151,6 +153,7 @@ document.head.appendChild(cssPtr);
 function openMenu(){
   const sync=$('.top .sync'), who=window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth().currentUser;
   sh.innerHTML=`<div class="in" role="dialog" aria-label="Menu"><div class="grab"></div>
+  ${$('#toPortal')?`<button type="button" data-a="portal" class="sh-portal">${svg('clock')}<span>Tukar ke portal staff<small>Punch masuk / keluar</small></span></button>`:''}
   <div class="sh-h">Staff</div>
   <button type="button" data-g="emp">${svg('users')}Pekerja &amp; akaun staff</button>
   ${nav.querySelector('[data-t="hr"]')?`<button type="button" data-g="hr">${svg('badge')}HR (pekerja, disiplin, pinjaman, surat)</button>`:''}
@@ -170,7 +173,6 @@ function openMenu(){
   <div class="th-row"><span>Tema</span>${themeSeg()}</div><hr>
   <button type="button" data-a="save">${svg('save')}Simpan backup</button>
   <button type="button" data-a="load">${svg('load')}Muat backup</button><hr>
-  ${$('#toPortal')?`<button type="button" data-a="portal">${svg('clock')}Portal staff (punch)</button>`:''}
   <div class="who"></div>
   ${window.appLogout?`<button type="button" data-a="out" style="color:var(--bad)">${svg('out')}Log keluar</button>`:''}</div>`;
   sh.querySelector('.who').textContent=[(sync&&sync.textContent)||'',who&&who.email||''].filter(Boolean).join(' · ');
