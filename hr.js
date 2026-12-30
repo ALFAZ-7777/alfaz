@@ -506,7 +506,7 @@ window.addEventListener('alfaz:staff',ev=>{
   let aSel=0;
   const drawA=()=>{ let c=document.getElementById('sdAtt'); if(!c){ const h=$('#pIn')&&$('#pIn').closest('.card'); if(!h) return; c=document.createElement('div'); c.className='card'; c.id='sdAtt'; h.after(c); }
     const now=todayS().slice(0,7), M=[now,addM(now,-1)], m=M[aSel], a=D.find(x=>x.kind==='att'&&x.month===m);
-    const LT={AL:'Cuti tahunan',SL:'Cuti sakit',EL:'Cuti kecemasan',UL:'Cuti tanpa gaji'};
+    const LT={AL:'Cuti tahunan',SL:'Cuti sakit',EL:'Cuti kecemasan',RL:'Cuti ganti',UL:'Cuti tanpa gaji'};
     const box=(k,v,sub,cls)=>`<div class="ra-b${cls?' '+cls:''}"><small>${k}</small><b>${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;
     let body='<div class="muted" style="padding:6px 0">Rekod akan dikemas kini oleh majikan.</div>';
     if(a){ const cur=m===now, lvT=Object.entries(a.lv||{});
