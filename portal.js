@@ -103,8 +103,8 @@ function init(){
   m.querySelector('#ptOut').onclick=()=>{ const b=$('#stLo'); if(b) b.click(); };
   // nav bawah
   let n=$('#ptNav'); if(n) n.remove(); n=document.createElement('nav'); n.id='ptNav';
-  n.innerHTML=TABS.map(([k,i,l])=>`<button type="button" data-t="${k}" aria-label="${l}"><i>${i}</i>${l}</button>`+(k==='work'?'<button type="button" class="pt-plus" data-plus aria-label="Tindakan cepat"><i>＋</i></button>':'')).join('');
-  n.onclick=e=>{ if(e.target.closest('[data-plus]')) return plus(); const b=e.target.closest('[data-t]'); if(b) go(b.dataset.t); };
+  n.innerHTML=TABS.map(([k,i,l])=>`<button type="button" data-t="${k}" aria-label="${l}"><i>${i}</i>${l}</button>`).join('');
+  n.onclick=e=>{ const b=e.target.closest('[data-t]'); if(b) go(b.dataset.t); };
   document.body.appendChild(n); document.body.classList.add('pt-on');
   // lipat borang yang jarang guna
   g.addEventListener('click',e=>{ const h=e.target.closest('.pt-fold>h2'); if(h){ h.parentElement.classList.toggle('open'); } });
