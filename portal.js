@@ -95,8 +95,6 @@ function init(){
   const t=document.createElement('div'); t.className='card'; t.id='ptTask'; panes.home.appendChild(t);
   t.onclick=e=>{ const r=e.target.closest('[data-go]'); if(r) go(r.dataset.go,r.dataset.seg); };
   // pintasan (ikon) & butang ＋
-  const q=document.createElement('div'); q.className='card'; q.id='ptQuick'; panes.home.appendChild(q);
-  q.onclick=e=>{ const b=e.target.closest('[data-q]'); if(b) quick(b.dataset.q); };
   // Saya: log keluar
   const lo=$('#stLo'); if(lo) lo.hidden=true;
   const m=document.createElement('div'); m.id='ptMe'; m.innerHTML=(window.alfazAdmin?'<button type="button" class="btn pri" id="ptAdm" style="width:100%;margin-bottom:10px">🛠 Buka app admin</button>':'')+(window.alfazThemeSeg?'<div class="card th-row" style="margin-bottom:10px"><span>Tema</span>'+alfazThemeSeg()+'</div>':'')+'<button type="button" class="btn" id="ptOut">Log keluar</button>';
