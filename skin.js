@@ -36,11 +36,14 @@ input,select,textarea{border-radius:12px}
   /* menu bawah terapung (admin) */
   #botnav{left:50%!important;right:auto!important;bottom:calc(14px + env(safe-area-inset-bottom,0px))!important;transform:translateX(-50%);width:auto!important;
     display:flex!important;gap:8px;padding:7px!important;border-radius:999px;border:1px solid var(--glass-b)!important;background:var(--glass)!important;
-    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(10,84,48,.16)!important}
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(10,84,48,.16)!important;gap:7px!important}
   #botnav[hidden]{display:none!important}
-  #botnav button{width:52px;height:52px;padding:0!important;border-radius:50%;background:var(--card)!important;border:1px solid var(--line)!important;justify-content:center;color:var(--ink)!important}
+  #botnav button{width:48px;height:48px;font-size:0!important;gap:0!important;padding:0!important;border-radius:50%;background:var(--card)!important;border:1px solid var(--line)!important;justify-content:center;color:var(--ink)!important}
   #botnav button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   #botnav button svg,#botnav button.on svg{width:24px!important;height:24px!important;padding:0!important;background:none!important;border-radius:0!important}
+  #botnav button i.ic{font-style:normal;font-size:21px;line-height:1}
+  #botnav button.on i.ic.mn{color:var(--base)}
+  #botnav button:has(i.ic) svg{display:none!important}
   #botnav button.on{background:var(--ink)!important;border-color:var(--ink)!important;color:var(--base)!important}
   #pwaBtn{bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}
 }
@@ -67,6 +70,11 @@ body.pt-on #gate{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))!im
 #ptNav .d{top:-2px!important;left:auto!important;right:-2px;font-size:10px!important}
 `;
 document.head.appendChild(css);
+// ikon menu bawah admin: sama seperti portal staff (emoji berwarna)
+const BI={dash:'🏠',time:'⏱️',leave:'📅',pay:'💰',more:'☰'};
+const bico=()=>document.querySelectorAll('#botnav button[data-b]').forEach(b=>{ if(b.querySelector('i.ic')) return; const e=BI[b.dataset.b]; if(!e) return;
+  const i=document.createElement('i'); i.className='ic'+(e==='☰'?' mn':''); i.textContent=e; b.prepend(i); });
+bico(); document.addEventListener('DOMContentLoaded',bico); setTimeout(bico,500);
 // pastikan gaya ini sentiasa paling akhir (modul lain mungkin menambah gaya kemudian)
 new MutationObserver(()=>{ if(document.head.lastElementChild!==css) document.head.appendChild(css); }).observe(document.head,{childList:true});
 })();
