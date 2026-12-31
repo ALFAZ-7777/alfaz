@@ -1060,10 +1060,18 @@ function unmarkPaid(empId,half){
     (db.settings.paidLast||(db.settings.paidLast={}))[k]=cur.date; delete db.paid[k]; save(); render(); d.close(); };
   d.showModal();
 }
-async function markAllPaid(){
+// Tanda semua dibayar: pilih satu tarikh untuk semua
+function markAllPaid(){
   const m=$('#payMonth').value, P=curPay().filter(p=>!p.paid); if(!P.length) return;
-  if(!await okBox(`Tanda ${P.length} gaji sebagai sudah dibayar (jumlah ${rm(P.reduce((a,p)=>a+p.net,0))})?`)) return;
-  P.forEach(p=>{ const k=adjKey(p.e.id,m,p.half); db.paid[k]={date:paidDate(k),net:p.net}; }); save(); render();
+  const d=document.createElement('dialog'); d.className='lp-d'; d.style.cssText='max-width:440px;width:calc(100% - 24px);border:0;border-radius:16px;padding:18px;background:var(--card);color:var(--text)';
+  d.innerHTML=`<h3 style="margin:0 0 4px">✔ Tanda semua dibayar</h3><div class="muted" style="font-size:13.5px">${P.length} staff · jumlah ${rm(P.reduce((a,p)=>a+p.net,0))}</div>
+    <label for="paD" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 4px">Tarikh dibayar (untuk semua)</label><input id="paD" type="date" value="${today()}" max="${today()}" style="width:100%">
+    <div class="row" style="margin-top:14px"><button type="button" class="btn pri" id="paS">Tanda ${P.length} dibayar</button><button type="button" class="btn" id="paX">Batal</button></div>`;
+  document.body.appendChild(d); d.addEventListener('close',()=>d.remove());
+  d.querySelector('#paX').onclick=()=>d.close();
+  d.querySelector('#paS').onclick=()=>{ const v=d.querySelector('#paD').value||today(), L=db.settings.paidLast||{};
+    P.forEach(p=>{ const k=adjKey(p.e.id,m,p.half); delete L[k]; db.paid[k]={date:v,net:p.net}; }); save(); render(); d.close(); };
+  d.showModal();
 }
 function adjust(empId,half){
   const m=$('#payMonth').value, a=getAdj(empId,m,half);
