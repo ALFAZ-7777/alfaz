@@ -500,7 +500,22 @@ window.addEventListener('alfaz:staff',ev=>{
         catch(err){ pm.textContent='Gagal: '+(err.code==='permission-denied'?'tiada kebenaran':(err.message||err)); }
         up.disabled=false; up.textContent='📷 Muat naik'; };
       inp.click(); }; };
-  f.doc('profile/'+me.empId).onSnapshot(s=>{ MP=s.data()||{}; drawP(); },()=>{ MP={}; drawP(); });
+  /* Peringatan: tiada nama bank (popup sekali setiap kali buka app) */
+  const bkAsk=()=>{ const b=pfVal(MP,'bank'); if(/[a-z]/i.test(b)) { document.getElementById('bkAsk')?.remove(); return; }
+    try{ if(sessionStorage.getItem('alfaz.bkAsk')) return; sessionStorage.setItem('alfaz.bkAsk','1'); }catch(_){}
+    if(document.getElementById('bkAsk')) return;
+    const w=document.createElement('div'); w.id='bkAsk';
+    w.style.cssText='position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px';
+    w.innerHTML=`<div style="background:var(--card);color:var(--text);width:100%;max-width:380px;border-radius:22px;padding:20px 18px 16px;box-shadow:0 10px 40px rgba(0,0,0,.3);text-align:center">
+      <div style="font-size:40px;line-height:1">🏦</div><h3 style="margin:8px 0 6px;font-size:18px">Sila kemas kini nama bank</h3>
+      <p class="muted" style="margin:0 0 14px;font-size:14px">${b?`No. akaun anda <b>${E(b)}</b> belum ada nama bank.`:'Nama bank &amp; no. akaun anda belum diisi.'} Majikan perlukan maklumat ini untuk bayar gaji.</p>
+      <button type="button" class="btn pri" data-go style="width:100%;padding:13px;font-weight:700">Kemas kini sekarang</button>
+      <button type="button" class="btn" data-x style="width:100%;margin-top:8px">Nanti</button></div>`;
+    document.body.appendChild(w);
+    w.onclick=e=>{ if(e.target.closest('[data-go]')){ w.remove(); open=true; drawP(); window.alfazPortal&&alfazPortal.go('me');
+        setTimeout(()=>{ const i=document.querySelector('#sdPf input[name=bank]'); const c=i&&i.closest('div'); if(c){ c.scrollIntoView({behavior:'smooth',block:'center'}); (c.querySelector('input:not([name])')||i).focus(); } },250); }
+      else if(e.target===w||e.target.closest('[data-x]')) w.remove(); }; };
+  f.doc('profile/'+me.empId).onSnapshot(s=>{ MP=s.data()||{}; drawP(); bkAsk(); },()=>{ MP={}; drawP(); });
   f.collection('hrdoc').where('emp','==',me.empId).get().then(q=>{ MD=q.docs.map(d=>{const x=d.data();return {id:d.id,kind:x.kind,at:x.at};}); if(open) drawP(); }).catch(()=>{});
   /* Rekod saya: kehadiran & elaun kehadiran penuh */
   let aSel=0;
