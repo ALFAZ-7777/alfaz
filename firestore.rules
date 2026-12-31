@@ -25,6 +25,15 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80;
     }
 
+    // Peringatan belum dibayar (bil pembekal): admin & manager sahaja.
+    match /bills/{id} {
+      allow read, delete: if isOwner() || isManager();
+      allow create, update: if (isOwner() || isManager())
+        && request.resource.data.keys().hasOnly(['item', 'sup', 'amt', 'date', 'by', 'at'])
+        && request.resource.data.item is string && request.resource.data.item.size() >= 1 && request.resource.data.item.size() <= 60
+        && request.resource.data.amt is number && request.resource.data.amt >= 0;
+    }
+
     // Senarai kedai (untuk senarai barang): admin & manager sahaja.
     match /kedai/{id} {
       allow read, delete: if isOwner() || canShop();

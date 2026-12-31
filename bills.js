@@ -1,6 +1,6 @@
 /* Alfaz Sistem — Peringatan BELUM DIBAYAR (admin sahaja).
-   Senarai ringkas barang/bil yang belum dibayar kepada pembekal. Disimpan dalam db.settings.bills
-   (ikut state/main — tiada koleksi baru). Popup naik setiap kali app admin dibuka jika ada yang belum dibayar. */
+   Senarai ringkas barang/bil yang belum dibayar kepada pembekal. Firestore bills/{id} = {item, sup, amt, date, by, at}
+   (admin & manager). Mod luar talian: db.settings.bills. Popup di tengah skrin setiap kali app admin / portal manager dibuka. */
 (function(){
 'use strict';
 const $=s=>document.querySelector(s);
@@ -9,14 +9,20 @@ const RM=n=>'RM '+(+n||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximu
 const td=()=>typeof today==='function'?today():new Date(Date.now()+8*36e5).toISOString().slice(0,10);
 const dmy=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
 const ago=d=>{ const n=Math.round((Date.parse(td())-Date.parse(d))/864e5); return n<=0?'hari ini':n===1?'semalam':n+' hari lepas'; };
-const list=()=>{ if(typeof db==='undefined'||!db.settings) return []; if(!Array.isArray(db.settings.bills)) db.settings.bills=[]; return db.settings.bills; };
+let fs=null, rows=new Map(), who='';
+const local=()=>{ if(typeof db==='undefined'||!db.settings) return []; if(!Array.isArray(db.settings.bills)) db.settings.bills=[]; return db.settings.bills; };
+const list=()=>fs?[...rows.values()]:local();
+function add(r){ if(fs) return fs.collection('bills').add({...r,by:who,at:Date.now()}).catch(e=>alert('Gagal simpan: '+(e.message||e)));
+  local().push({id:(typeof uid==='function'?uid():Date.now().toString(36)),...r}); save(); }
+function del(id){ if(fs) return fs.doc('bills/'+id).delete().catch(e=>alert('Gagal: '+(e.message||e)));
+  const L=local(), i=L.findIndex(b=>b.id===id); if(i>=0){ L.splice(i,1); save(); } }
 
 const css=document.createElement('style');
 css.textContent=`
-#blPop{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+#blPop{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
 #blPop[hidden]{display:none}
-#blPop .in{background:var(--card);width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:26px 26px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain}
-@media (min-width:701px){#blPop{align-items:center}#blPop .in{border-radius:22px}}
+#blPop .in{background:var(--card);color:var(--text);width:100%;max-width:420px;max-height:86vh;overflow:auto;border-radius:22px;padding:16px 16px 14px;box-shadow:0 10px 40px rgba(0,0,0,.3);overscroll-behavior:contain}
+#blPop .grab{display:none}
 #blPop .bl-h{display:flex;align-items:center;gap:10px;margin:4px 0 10px}
 #blPop .bl-h b{font-size:19px;flex:1}
 #blPop .bl-x{width:36px;height:36px;border-radius:50%;border:0;background:var(--bg);color:var(--text);font-size:17px;cursor:pointer}
@@ -58,34 +64,46 @@ function draw(){
   </div>`;
   const f=pop.querySelector('#blF'); if(f){ setTimeout(()=>f.item.focus(),50);
     f.onsubmit=ev=>{ ev.preventDefault(); const v=Object.fromEntries(new FormData(f));
-      list().push({id:(typeof uid==='function'?uid():Date.now().toString(36)),item:v.item.trim(),sup:(v.sup||'').trim(),amt:+v.amt||0,date:v.date||td()});
-      adding=false; save(); draw(); badge(); }; }
+      add({item:v.item.trim(),sup:(v.sup||'').trim(),amt:+v.amt||0,date:v.date||td()});
+      adding=false; draw(); badge(); }; }
 }
 function open(){
   if(!pop){ pop=document.createElement('div'); pop.id='blPop'; document.body.appendChild(pop);
     pop.onclick=e=>{ if(e.target===pop) return close();
-      const a=e.target.closest('[data-bl]'), ok=e.target.closest('[data-ok]'), del=e.target.closest('[data-del]');
+      const a=e.target.closest('[data-bl]'), ok=e.target.closest('[data-ok]'), rmb=e.target.closest('[data-del]');
       if(a){ const k=a.dataset.bl; if(k==='close') return close(); if(k==='add'){ adding=true; draw(); } if(k==='cancel'){ adding=false; draw(); } return; }
-      const id=(ok||del||{}).dataset; if(!id) return;
-      const L=list(), i=L.findIndex(b=>b.id===(id.ok||id.del)); if(i<0) return; const b=L[i];
+      const id=(ok||rmb||{}).dataset; if(!id) return;
+      const b=list().find(x=>x.id===(id.ok||id.del)); if(!b) return;
       if(ok&&!confirm(`Tanda "${b.item}"${b.amt?' ('+RM(b.amt)+')':''} sudah dibayar?`)) return;
-      if(del&&!confirm(`Padam "${b.item}" dari senarai?`)) return;
-      L.splice(i,1); save(); draw(); badge(); }; }
+      if(rmb&&!confirm(`Padam "${b.item}" dari senarai?`)) return;
+      del(b.id); if(!fs){ draw(); badge(); } }; }
   adding=false; draw(); pop.hidden=false;
 }
 function close(){ if(pop) pop.hidden=true; adding=false; }
 // bilangan untuk menu
-function badge(){ window.alfazBillsN=list().length; }
+function badge(){ window.alfazBillsN=list().length; window.dispatchEvent(new CustomEvent('alfaz:bills')); }
 window.alfazBills={open, count:()=>list().length};
 
 let shown=false;
-function boot(){
+function boot(mode){
   badge();
   if(shown) return; shown=true;
-  let seen=false; try{ seen=sessionStorage.getItem('alfaz.blSeen')==='1'; sessionStorage.setItem('alfaz.blSeen','1'); }catch(_){}
+  const k='alfaz.blSeen.'+mode; let seen=false; try{ seen=sessionStorage.getItem(k)==='1'; sessionStorage.setItem(k,'1'); }catch(_){}
   if(!seen&&list().length) setTimeout(open,700);
 }
-window.addEventListener('alfaz:owner',boot);
+function live(mode,name){
+  if(fs) return; fs=firebase.firestore(); who=name||''; let first=true;
+  fs.collection('bills').onSnapshot(q=>{ rows=new Map(q.docs.map(d=>[d.id,{id:d.id,...d.data()}]));
+    if(pop&&!pop.hidden&&!adding) draw(); badge(); if(first){ first=false; boot(mode); } },e=>console.warn('bills',e));
+}
+window.addEventListener('alfaz:owner',()=>{
+  const u=firebase.auth().currentUser; live('admin',(u&&u.email)||'Admin');
+  // pindah senarai lama (disimpan dalam tetapan) ke koleksi bills
+  const old=Array.isArray(db.settings.bills)?db.settings.bills:[];
+  if(old.length){ Promise.all(old.map(b=>fs.collection('bills').add({item:b.item,sup:b.sup||'',amt:+b.amt||0,date:b.date||td(),by:'Admin',at:Date.now()})))
+    .then(()=>{ delete db.settings.bills; save(); }).catch(e=>console.warn('bills pindah',e)); }
+});
+window.addEventListener('alfaz:staff',ev=>{ const me=ev.detail||{}; if(me.manager) live('mgr',me.name); });
 // mod luar talian (tiada Firebase): terus mula selepas halaman dimuat
-if(!window.firebase||!window.FIREBASE_CONFIG||!window.FIREBASE_CONFIG.projectId) window.addEventListener('load',()=>setTimeout(boot,300));
+if(!window.firebase||!window.FIREBASE_CONFIG||!window.FIREBASE_CONFIG.projectId) window.addEventListener('load',()=>setTimeout(()=>boot('admin'),300));
 })();

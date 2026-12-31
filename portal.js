@@ -93,7 +93,8 @@ function init(){
     const ln=$('#sdLoan'); if(ln){ ln.classList.add('open'); ln.scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(()=>ln.querySelector('input')?.focus(),300); } };
   // tugasan
   const t=document.createElement('div'); t.className='card'; t.id='ptTask'; panes.home.appendChild(t);
-  t.onclick=e=>{ const r=e.target.closest('[data-go]'); if(r) go(r.dataset.go,r.dataset.seg); };
+  t.onclick=e=>{ const r=e.target.closest('[data-go]'); if(!r) return; if(r.dataset.go==='bills') return window.alfazBills&&alfazBills.open(); go(r.dataset.go,r.dataset.seg); };
+  if(!window.__ptBl){ window.__ptBl=1; window.addEventListener('alfaz:bills',()=>{ if(panes) apply(); }); }
   // pintasan (ikon) & butang ＋
   // Saya: log keluar
   const lo=$('#stLo'); if(lo) lo.hidden=true;
@@ -162,10 +163,12 @@ function tasks(){
   const pb=$('#prBoxM'), po=pb?pb.querySelectorAll('[data-pa]').length:0;
   if(po) R.push(['leave','','✎','Lupa punch staff',po+' permohonan perlu diluluskan',`<span class="tag warn">${po}</span>`]);
   const lb2=$('#lpBan'); if(lb2&&lb2.querySelector('[data-lpo]')){ R.unshift(['home','','⏰','Anda tidak punch keluar','Tekan "Isi masa keluar" di atas','<span class="tag warn">Belum</span>']); }
+  const bcn=window.alfazBills?alfazBills.count():0;
+  if(bcn) R.push(['bills','','🧾','Belum dibayar',bcn+' bil pembekal','<span class="tag warn">'+bcn+'</span>']);
   window.__ptLv=lo+po;
   const sp=$('#sdSop'); const su=sp?(sp.querySelector('h2 .tag.bad')||{}).textContent||'':'';
   if(su) R.push(['me','','📘','SOP kedai',su+' · baca & tekan "Saya faham"','<span class="tag bad">Baru</span>']);
-  const TB={'💵':'#fff1d6','📦':'#e3eefc','🛒':'#fde8ea','📅':'#e3f4e9','✎':'#fff6cc','⏰':'#fde8ea','📘':'#f1e8fd'};
+  const TB={'🧾':'#fde8ea','💵':'#fff1d6','📦':'#e3eefc','🛒':'#fde8ea','📅':'#e3f4e9','✎':'#fff6cc','⏰':'#fde8ea','📘':'#f1e8fd'};
   const short=(sub,tg)=>{ const m=(tg||'').replace(/<[^>]+>/g,'').trim(); return m&&!/^\d+$/.test(m)?m:sub; };
   const html=`<h2>Tugasan hari ini ${todo?`<span class="tag warn">${todo} belum</span>`:R.length?'<span class="tag ok">✔ Beres</span>':''}</h2>`+
     (R.length?'<div class="pt-tiles">'+R.map(([g,s,i,n,sub,tg])=>`<button type="button" class="pt-tile${/warn|bad/.test(tg)?' due':''}" data-go="${g}" data-seg="${s}"><span class="ic" style="background:${TB[i]||'var(--bg)'}">${i}</span><b>${n}</b><small>${E(short(sub,tg))}</small></button>`).join('')+'</div>':'<div class="muted">Tiada tugasan untuk anda hari ini.</div>');
