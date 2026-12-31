@@ -138,10 +138,12 @@ function chart(K,y){
     <div class="hm-ch-lg"><span class="b">Terbaik</span><span class="hi">Atas purata</span><span class="lo">Bawah purata</span></div></div>`;
 }
 
+// Tarikh hari ini ikut jam telefon (bukan UTC)
+const tdLocal=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 /* ① Hari ini */
 function today(){
   const el=$('#hmToday'); if(!el) return;
-  const K=window.alfazKt, S=window.alfazStok, td=window.today?window.today():new Date().toISOString().slice(0,10);
+  const K=window.alfazKt, S=window.alfazStok, td=tdLocal();
   let sales='';
   if(K&&K.ready()){
     // closing hari ini sudah dibuat (cth: selepas tengah malam sebelum 6 pagi) → tunjuk hari ini; jika tidak, hari buka terakhir
@@ -201,7 +203,7 @@ function cost(){
 /* ③ Perlu tindakan (item sendiri) */
 function own(){
   const el=$('#hmOwn'); if(!el) return; const items=[];
-  const td=window.today?window.today():new Date().toISOString().slice(0,10);
+  const td=tdLocal();
   const P=(db.leaves||[]).filter(l=>l.status==='P');
   if(P.length) items.push(['leave',`🏖 <b>${P.length} cuti menunggu</b>`,P.slice(0,3).map(l=>E(String(emp(l.emp)?.name||'?').split(' ')[0])+' ('+l.from.slice(8,10)+'/'+l.from.slice(5,7)+')').join(', ')+(P.length>3?'…':'')]);
   // gaji: tempoh yang dah tamat / hampir tamat tapi belum dibayar
@@ -266,7 +268,7 @@ function showMiss(){
 function pay(){
   const el=$('#hmPay'); if(!el) return;
   if(typeof payroll!=='function'||!db.employees.length){ el.hidden=true; return; }
-  const td=window.today?window.today():new Date().toISOString().slice(0,10), m=td.slice(0,7), ld=lastDay(m), mn=monthLabel(m).split(' ')[0];
+  const td=tdLocal(), m=td.slice(0,7), ld=lastDay(m), mn=monthLabel(m).split(' ')[0];
   const act=typeof activeIn==='function'?activeIn:(e,f,t)=>(!e.end||e.end>=f)&&(!e.start||e.start<=t);
   const AE=db.employees.filter(e=>act(e,m+'-01',m+'-'+ld)), P=AE.map(e=>{ try{ return payroll(e.id,m); }catch(_){ return null; } }).filter(Boolean), s=k=>P.reduce((a,p)=>a+(+p[k]||0),0);
   const H=AE.filter(e=>e.freq!=='monthly'), M=AE.filter(e=>e.freq==='monthly');
