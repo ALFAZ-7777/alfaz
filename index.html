@@ -332,6 +332,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div style="grid-column:1/-1;margin-top:6px;padding-top:10px;border-top:1px solid var(--line)"><b style="font-size:13px;letter-spacing:.04em;color:var(--muted)">KADAR OT (SEMUA)</b></div>
       <div><label>Kadar minimum (RM/jam)</label><input name="otRateMin" type="number" min="0" step="0.01"></div>
       <div><label>Kadar maksimum (RM/jam)</label><input name="otRateMax" type="number" min="0" step="0.01"></div>
+      <div style="grid-column:1/-1"><h2 style="margin:8px 0 0">Had cuti tahunan</h2><div class="note" style="margin-top:2px">Maksimum cuti tahunan berbayar sebulan. Hari melebihi had (atau melebihi baki tahunan) dikira <b>cuti tanpa gaji</b> secara automatik bila diluluskan. 0 = tiada had.</div></div>
+      <div><label>Maksimum sebulan (hari)</label><input name="alCap" type="number" min="0" step="0.5"></div>
+      <div></div>
       <div style="grid-column:1/-1"><h2 style="margin:8px 0 0">Elaun kehadiran penuh</h2><div class="note" style="margin-top:2px">Dibayar sebulan sekali (gaji 16–akhir atau gaji bulanan) jika sebulan penuh tiada lewat, tidak hadir, amaran, salah laku atau cuti tanpa gaji. 0 = tidak digunakan. Dikenakan KWSP &amp; PERKESO.</div></div>
       <div><label>Jumlah elaun sebulan (RM)</label><input name="attAmt" type="number" min="0" step="0.01"></div>
       <div><label>Cuti sakit / MC membatalkan elaun?</label><select name="attSL"><option value="0">Tidak</option><option value="1">Ya</option></select></div>
@@ -382,7 +385,7 @@ const DEFAULT={
     m_normal_n:1,m_normal_ot:1.5,m_rest_n:2,m_rest_ot:2,m_ph_n:2,m_ph_ot:3,
     epfE:11,epfR:13,socsoE:0.5,socsoR:1.75,eisE:0.2,eisR:0.2,socsoCap:6000,punchBrk:60,labTgt:30,geoOn:false,geoLat:null,geoLng:null,geoRadius:50,geoMode:'block',
     otMinMin:0,otMinMgr:60,otMaxDayMgr:0,otMaxMonthMgr:0,otMaxDay:0,otMaxMonth:0,otRateMin:0,otRateMax:0,
-    attAmt:0,attSL:0,attEL:1,attAL:0},
+    attAmt:0,attSL:0,attEL:1,attAL:0,alCap:0},
   employees:[],times:[],leaves:[],holidays:[],adj:{},paid:{}
 };
 let db=load();
@@ -482,6 +485,40 @@ function leaveUsed(empId,year){
   db.leaves.filter(l=>l.emp===empId&&l.status==='A'&&l.from.startsWith(year)).forEach(l=>{
     const k=l.type==='EL'?'AL':l.type; u[k]+=l.days;});
   return u;
+}
+// Had cuti tahunan berbayar sebulan (settings.alCap; 0 = tiada had). Hari melebihi had / baki tahunan → tanpa gaji.
+function lvDayList(l){
+  if(l.half&&l.half!=='0') return [[l.from,0.5]];
+  const r=[], d=new Date(l.from+'T00:00'), end=new Date(l.to+'T00:00');
+  while(d<=end){ const s=ymd(d); if(d.getDay()!=db.settings.restDay&&!isHoliday(s)) r.push([s,1]); d.setDate(d.getDate()+1); }
+  return r;
+}
+function alSplit(l){
+  const cap=+db.settings.alCap||0, D=lvDayList(l), sum=L=>L.reduce((a,x)=>a+x[1],0);
+  if(l.type!=='AL'||!cap) return {P:D,U:[],paid:sum(D),unpaid:0,cap};
+  const at=+db.settings.alCapAt||0, e=emp(l.emp), used={}, oth=db.leaves.filter(x=>x.id!==l.id&&x.emp===l.emp&&x.status==='A'&&!(x.type==='AL'&&!x.capDone&&at&&(+x.decAt||0)>=at)); // cuti yang belum diproses had tidak dikira
+  oth.filter(x=>x.type==='AL').forEach(x=>lvDayList(x).forEach(([d,v])=>{ const m=d.slice(0,7); used[m]=(used[m]||0)+v; }));
+  const y=l.from.slice(0,4), uAL=oth.filter(x=>(x.type==='AL'||x.type==='EL')&&x.from.startsWith(y)).reduce((a,x)=>a+(+x.days||0),0);
+  let left=e?Math.max(0,(+e.al||0)-uAL):Infinity; const P=[],U=[];
+  D.forEach(([d,v])=>{ const m=d.slice(0,7), room=Math.min(cap-(used[m]||0),left); if(room>=v){ P.push([d,v]); used[m]=(used[m]||0)+v; left-=v; } else U.push([d,v]); });
+  return {P,U,paid:sum(P),unpaid:sum(U),cap};
+}
+window.alSplit=alSplit;
+// pecah rekod cuti tahunan yang diluluskan: hari dalam had kekal Tahunan, selebihnya Tanpa gaji
+function alCapApply(l){
+  l.capDone=true; const sp=alSplit(l); if(!sp.U.length) return;
+  const runs=[]; [...sp.P.map(x=>[...x,'AL']),...sp.U.map(x=>[...x,'UL'])].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([d,v,t])=>{
+    const r=runs[runs.length-1]; if(r&&r.t===t){ r.to=d; r.days+=v; } else runs.push({t,from:d,to:d,days:v}); });
+  const base={...l}; ['reqFrom','reqTo','reqDays','reqHalf','mc'].forEach(k=>delete base[k]);
+  runs.forEach((r,i)=>{ const x=i===0?l:{...base,id:uid()}; x.from=r.from; x.to=r.to; x.days=r.days; x.type=r.t; x.capDone=true;
+    if(r.t==='UL'){ x.converted='AL'; x.capX=true; } else { delete x.converted; delete x.capX; }
+    if(i) db.leaves.push(x); });
+}
+// cuti tahunan yang diluluskan (oleh admin atau manager) selepas had ditetapkan
+function alCapSweep(){
+  const cap=+db.settings.alCap||0, at=+db.settings.alCapAt||0; if(!cap||!at) return false; let ch=false;
+  db.leaves.filter(l=>l.status==='A'&&l.type==='AL'&&!l.capDone&&(+l.decAt||0)>=at).sort((a,b)=>a.from.localeCompare(b.from)).forEach(l=>{ alCapApply(l); ch=true; });
+  return ch;
 }
 const lastDay=month=>{const [y,m]=month.split('-').map(Number);return new Date(y,m,0).getDate();};
 function periodRange(month,half){
@@ -1274,6 +1311,7 @@ async function loadPH(){
 /* ---------- Tetapan ---------- */
 function saveSettings(ev){
   ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target));
+  if('alCap' in f&&+f.alCap!==(+db.settings.alCap||0)) db.settings.alCapAt=Date.now(); // had baru: hanya untuk cuti yang diluluskan selepas ini
   Object.keys(f).forEach(k=>db.settings[k]=['company','coSSM','coAddr','coTel'].includes(k)?f[k]:+f[k]); save(); render(); alert('Tetapan disimpan.');
 }
 function addHoliday(ev){
@@ -1316,6 +1354,7 @@ function importDlg(){
 
 /* ---------- Mula ---------- */
 function render(){
+  try{ if(alCapSweep()) save(); }catch(e){ console.error(e); }
   $('#coName').textContent=db.settings.company||'Sistem Gaji';
   fillEmpSelects(); renderDash(); renderCal(); renderEmp(); renderTime(); renderLeave(); renderPay(); renderSet();
 }

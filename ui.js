@@ -427,6 +427,7 @@ const lvWarn=l=>{ const wd=document.createElement('div'); wd.innerHTML=leaveWarn
 function lvBalTxt(l){
   const e=emp(l.emp); if(!e) return '';
   const k=l.type==='EL'?'AL':l.type, u=leaveUsed(e.id,l.from.slice(0,4)), f=n=>+(+n).toFixed(1);
+  if(k==='AL'&&l.type==='AL'&&l.status==='P'&&window.alSplit){ const sp=alSplit(l); if(sp.unpaid) return `Had ${f(sp.cap)} hari sebulan: <b>${f(sp.paid)} hari tahunan</b> + <b style="color:var(--warn)">${f(sp.unpaid)} hari tanpa gaji</b> · baki tahunan ${f(e.al-u.AL)} → ${f(e.al-u.AL-sp.paid)}`; }
   if(k==='AL') return `Baki tahunan: ${f(e.al-u.AL)} → <b>${f(e.al-u.AL-l.days)}</b> selepas lulus`;
   if(k==='SL') return `Baki sakit: ${f(e.sl-u.SL)} → <b>${f(e.sl-u.SL-l.days)}</b> selepas lulus`;
   if(k==='RL'){ const b=rlBal(e); return `Baki ganti: ${f(b)} → <b>${f(b-l.days)}</b> selepas lulus · tanpa gaji`; }
@@ -452,7 +453,7 @@ function lvHist(){
   const wk=d=>{ const n=+d.slice(8,10), s=Math.floor((n-1)/7)*7+1, e=Math.min(s+6,lastDay(lvM)); return s+'–'+e+' '+monthLabel(lvM).split(' ')[0].slice(0,3); };
   let cur='', out='';
   L.forEach(l=>{ const g=l.from<from?'Dari bulan lepas':wk(l.from); if(g!==cur){ cur=g; out+=`<div class="lv-mh">${esc(g.toUpperCase())}</div>`; }
-    const x=l.mc&&window.mcBtn?mcBtn(l,true):l.status==='R'?'Ditolak':l.status==='P'?'Menunggu':l.converted?'asal: '+esc(LTYPE[l.converted]||''):(l.decBy?'oleh '+esc(l.decBy):'');
+    const x=l.mc&&window.mcBtn?mcBtn(l,true):l.status==='R'?'Ditolak':l.status==='P'?'Menunggu':l.capX?'lebih had tahunan':l.converted?'asal: '+esc(LTYPE[l.converted]||''):(l.decBy?'oleh '+esc(l.decBy):'');
     out+=`<div class="lv-hr" data-lv="${l.id}"><i class="lv-dot ${l.status}"></i><div><div class="nm">${esc(emp(l.emp)?.name||'?')} ${lvTag(l.type)}</div><div class="lv-sub" style="margin:0">${lvDates(l)} · ${l.days} hari${l.reason?' · '+esc(l.reason):''}</div></div><div class="x">${x}</div></div>`; });
   let paid=0, up=0; db.leaves.filter(l=>l.status==='A').forEach(l=>{ const d=leaveDaysInRange(l,from,to); if(l.type==='UL'||l.type==='RL') up+=d; else paid+=d; });
   out+=`<div class="lv-note">Jumlah bulan ini (lulus): ${paid} hari cuti berbayar${up?` · ${up} hari tanpa gaji / ganti`:''}. Tekan rekod untuk edit / padam.</div>`;

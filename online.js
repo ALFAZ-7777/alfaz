@@ -22,6 +22,7 @@ css.textContent=`
 .punch .out{background:var(--bad);border-color:var(--bad);color:#fff}
 .punch button:disabled{opacity:.35;cursor:not-allowed}
 .punch:has(button[hidden]){grid-template-columns:1fr}.punch button[hidden]{display:none}
+.sl-split{border-radius:12px;overflow:hidden;border:1px solid var(--line);margin:8px 0 6px}.sl-split div{display:flex;justify-content:space-between;gap:8px;padding:9px 12px;font-size:14px}.sl-split .a{background:var(--ok-soft,#e3f4e9)}.sl-split .u{background:var(--warn-soft)}
 .st-tiles{display:grid;gap:8px}.st-tile{background:var(--bg);border-radius:12px;padding:10px}.st-tile small{display:block;color:var(--muted);font-size:12.5px}.st-tile b{font-size:22px}.st-tile span{color:var(--muted);font-size:13px}
 .st-bar{height:5px;background:var(--line);border-radius:4px;margin-top:6px;overflow:hidden}.st-bar i{display:block;height:100%;border-radius:4px}
 .st-lr{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.st-lr:first-child{border-top:0;padding-top:2px}
@@ -317,7 +318,7 @@ let ready=false, got={}, lastState=null, lastPub=null, lastMgr=null;
 const lastT=new Map(), lastL=new Map(), lastStaff=new Map(), rawT=new Map(), rawL=new Map();
 let syncEl;
 const stateObj=()=>({settings:db.settings,employees:db.employees,holidays:db.holidays,adj:db.adj,paid:db.paid});
-const pubObj=()=>({company:db.settings.company||'',restDay:+db.settings.restDay,holidays:db.holidays,punchBrk:+db.settings.punchBrk||0,
+const pubObj=()=>({company:db.settings.company||'',alCap:+db.settings.alCap||0,restDay:+db.settings.restDay,holidays:db.holidays,punchBrk:+db.settings.punchBrk||0,
   geo:{on:!!db.settings.geoOn&&db.settings.geoLat!=null,lat:db.settings.geoLat,lng:db.settings.geoLng,radius:+db.settings.geoRadius||50,mode:db.settings.geoMode||'block'}});
 // Untuk manager urus cuti: nama & hak cuti sahaja (tiada gaji)
 const mgrObj=()=>({emps:Object.fromEntries(db.employees.map(e=>[e.id,{name:e.name,al:+e.al||0,sl:+e.sl||0,alFrom:e.alFrom||'',rl:+e.rl||0}]))});
@@ -619,7 +620,7 @@ function startStaff(user){
       let p; try{ p=await pubP.catch(()=>getPub()); }catch(e){ return loadFail(msg(e)); }
       loaded();
       pubGeo=p.geo&&p.geo.on?p.geo:null;
-      db=structuredClone(DEFAULT); db.settings.restDay=p.restDay??0; db.settings.punchBrk=p.punchBrk??60; db.holidays=p.holidays||[]; db.settings.company=p.company||'';
+      db=structuredClone(DEFAULT); db.settings.restDay=p.restDay??0; db.settings.punchBrk=p.punchBrk??60; db.holidays=p.holidays||[]; db.settings.company=p.company||''; db.settings.alCap=+p.alCap||0;
       buildStaff();
       fs.collection('times').where('emp','==',me.empId).onSnapshot(q=>{ q.docChanges().forEach(c=>c.type==='removed'?myT.delete(c.doc.id):myT.set(c.doc.id,c.doc.data(SNAP))); renderStaff(); },e=>staffErr(e));
       fs.collection('leaves').where('emp','==',me.empId).onSnapshot(q=>{ q.docChanges().forEach(c=>c.type==='removed'?myL.delete(c.doc.id):myL.set(c.doc.id,{...c.doc.data(),id:c.doc.id})); renderStaff(); },e=>staffErr(e));
@@ -742,7 +743,14 @@ function slCalc(){
   const c=$('#slCalc'), half=$('#slHalf').value==='1', fr=$('#slFrom').value, to=half?fr:$('#slTo').value, k=sel.value==='EL'?'AL':sel.value;
   if(!fr||!to||to<fr){ c.innerHTML='Pilih tarikh untuk kira hari.'; return; }
   const n=leaveDays(fr,to,half);
-  c.innerHTML=!n?'<span style="color:var(--warn)">Tiada hari bekerja dalam tarikh ini.</span>':`= <b>${n} hari</b>`+(bal[k]!=null?` · baki ${N[k].toLowerCase()} selepas ini: <b>${+(bal[k]-n).toFixed(1)}</b>`:'')+(k==='UL'||k==='RL'?' · tanpa gaji':'');
+  const cap=+db.settings.alCap||0;
+  if(n&&sel.value==='AL'&&cap&&typeof lvDayList==='function'){ // had cuti tahunan sebulan
+    const um={}; L.filter(l=>(l.status==='A'||l.status==='P')&&l.type==='AL').forEach(l=>lvDayList(l).forEach(([d,v])=>{ const m=d.slice(0,7); um[m]=(um[m]||0)+v; }));
+    let left=Math.max(0,bal.AL), pd=0, up=0; lvDayList({from:fr,to,half}).forEach(([d,v])=>{ const m=d.slice(0,7); if(Math.min(cap-(um[m]||0),left)>=v){ um[m]=(um[m]||0)+v; left-=v; pd+=v; } else up+=v; });
+    if(up){ c.innerHTML=`= <b>${n} hari</b><div class="sl-split"><div class="a"><span>✔ Cuti tahunan (berbayar)</span><b>${pd} hari</b></div><div class="u"><span>⚠ Tanpa gaji (lebih had)</span><b>${up} hari</b></div></div>
+      <div style="font-size:12.5px;color:var(--muted)">Had cuti tahunan: ${cap} hari sebulan. Baki tahunan selepas ini: <b>${+(bal.AL-pd).toFixed(1)}</b></div>`; return; }
+  }
+  c.innerHTML=!n?'<span style="color:var(--warn)">Tiada hari bekerja dalam tarikh ini.</span>':`= <b>${n} hari</b>`+(bal[k]!=null?` · baki ${N[k].toLowerCase()} selepas ini: <b>${+(bal[k]-n).toFixed(1)}</b>`:'')+(k==='UL'||k==='RL'?' · tanpa gaji':'')+(sel.value==='AL'&&cap?`<div style="font-size:12.5px;color:var(--muted)">Had cuti tahunan: ${cap} hari sebulan.</div>`:'');
 }
 function renderStaff(){
   if(!me||!$('#stName')) return;
@@ -774,7 +782,7 @@ function renderStaff(){
   $('#stLeaves').innerHTML=ls.length?ls.map(l=>{const [s,c]=LSTAT[l.status]||['?','pri'];
     return `<div class="st-lr"><i class="st-dot ${l.status}"></i><div><div><b>${dd(l.from)}${l.to!==l.from?' – '+dd(l.to):''}</b> <span class="st-lt ${l.type}">${esc(LTYPE[l.type]||'')}</span></div>
       <div class="st-ls">${l.days} hari${l.reason?' · '+esc(l.reason):''}${l.status==='P'?' · Menunggu kelulusan':''}${l.mc&&window.mcBtn?' · '+mcBtn(l):''}</div>
-      ${l.converted?`<div class="st-ls" style="color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}
+      ${l.capX?`<div class="st-ls" style="color:var(--warn)">Lebih had cuti tahunan sebulan — dikira cuti tanpa gaji</div>`:l.converted?`<div class="st-ls" style="color:var(--warn)">Dimohon: ${LTYPE[l.converted]||''} — diluluskan sebagai cuti tanpa gaji</div>`:''}
       ${partNote(l)?`<div class="st-ls" style="color:var(--warn)">${esc(partNote(l))}</div>`:''}
       ${l.remark?`<div class="st-ls">💬 ${esc(l.remark)}${l.decBy&&l.status!=='P'?' · '+esc(l.decBy):''}</div>`:''}</div>
       <div>${l.status==='P'?`<button class="btn sm" onclick="staffCancel('${l.id}')">Batal</button>`:`<span class="tag ${c}">${s}</span>`}</div></div>`;}).join('')
