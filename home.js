@@ -112,7 +112,7 @@ function ensure(){
   const grab=()=>{ Object.entries(G).forEach(([id,[n,ic]])=>{ const el=document.getElementById(id); if(el&&el.parentElement===host){ el.dataset.ic=ic; el.className=''; const g=top.querySelector(`.s${n} .hm-g`); g.before(el); } }); if(top.parentElement===host&&host.firstElementChild!==top&&host.firstElementChild.id!=='notifCard') host.prepend(top); count(); };
   new MutationObserver(grab).observe(host,{childList:true});
   top.querySelectorAll('.hm-sl').forEach(x=>new MutationObserver(count).observe(x,{childList:true}));
-  $('#hmOwn').onclick=e=>{ const r=e.target.closest('[data-go]'); if(!r) return; if(r.dataset.go==='miss') return showMiss(); if(r.dataset.go.startsWith('lp:')&&window.alfazPR) return window.alfazPR.show(r.dataset.go);
+  $('#hmOwn').onclick=e=>{ const r=e.target.closest('[data-go]'); if(!r) return; if(r.dataset.go==='miss') return showMiss(); if(r.dataset.go.startsWith('lp:')&&window.alfazPR) return window.alfazPR.show(r.dataset.go); if(r.dataset.go==='ot:req'&&window.alfazOT) return window.alfazOT.show();
     if(r.dataset.go.startsWith('pay|')) return goPay(r.dataset.go); goT(r.dataset.go); };
   grab();
   return top;
@@ -234,8 +234,9 @@ function own(){
     else MISS=null;
   }catch(e){ console.error(e); }
   try{ if(window.alfazPR) window.alfazPR.items().forEach(x=>items.push(x)); }catch(e){ console.error(e); }
+  try{ if(window.alfazOT) window.alfazOT.items().forEach(x=>items.push(x)); }catch(e){ console.error(e); }
   // kumpulan: 1 segera, 2 perlu diluluskan, 3 peringatan. Ikon dikeluarkan dari tajuk ke kotak ikon.
-  const SEC={miss:1,'lp:open':1,leave:2,'lp:req':2}, IC={leave:'🏖',time:'⏱',miss:'🚫','lp:req':'✎','lp:open':'⏰'};
+  const SEC={miss:1,'lp:open':1,leave:2,'lp:req':2,'ot:req':2}, IC={leave:'🏖',time:'⏱',miss:'🚫','lp:req':'✎','lp:open':'⏰','ot:req':'⏱'};
   const box={1:[],2:[],3:[]};
   items.forEach(([g,t,s])=>{ const m=String(t).match(/^\s*([^<\s]+)\s+/), ic=IC[g]||(g.startsWith('pay')?'💰':m?m[1]:'•');
     box[SEC[g]||3].push(`<div data-go="${E(g)}" data-ic="${ic}">${m?t.slice(m[0].length):t}<span class="hm-sub">${s}</span></div>`); });

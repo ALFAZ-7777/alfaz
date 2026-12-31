@@ -67,14 +67,14 @@ try{ tab=sessionStorage.getItem('alfaz.ptTab')||'home'; seg=sessionStorage.getIt
 // tab untuk setiap kad (ikut id atau elemen di dalamnya)
 function where(c){
   const id=c.id||'';
-  if(c.querySelector('#pIn')||id==='ptAdm2'||id==='sdNote'||id==='ptTask'||id==='ptQuick'||id==='ptBan'||id==='sdAtt'||id==='sdMiss'||id==='lpBan') return 'home';
+  if(c.querySelector('#pIn')||id==='ptAdm2'||id==='sdNote'||id==='ptTask'||id==='ptQuick'||id==='ptBan'||id==='sdAtt'||id==='sdMiss'||id==='lpBan'||id==='otCard') return 'home';
   if(SEG.some(s=>s[0]===id)||id==='ktMgr'||id==='mgrNav') return 'work';
-  if(id==='leaveBoxM'||id==='prBoxM'||c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
+  if(id==='leaveBoxM'||id==='prBoxM'||id==='otBoxM'||c.querySelector('#stBal')||c.querySelector('#stLeave')||c.querySelector('#stLeaves')) return 'leave';
   if(id==='sdDocs'||id==='sdLoan'||id==='lpCard'||id==='ptPayB'||c.querySelector('#stTimes')) return 'pay';
   if(id==='sdProf'||id==='sdSop'||id==='ptMe') return 'me';
   return 'home';
 }
-const ORD=['ptAdm2','sdNote','PUNCH','lpBan','sdMiss','ptTask','ptQuick','ptBan','sdAtt', 'leaveBoxM','prBoxM','stBal','stLeaves','stLeave', 'sdDocs','stTimes','ptPayB','lpCard','sdLoan', 'sdProf','sdSop','ptMe'];
+const ORD=['ptAdm2','sdNote','PUNCH','otCard','lpBan','sdMiss','ptTask','ptQuick','ptBan','sdAtt', 'leaveBoxM','prBoxM','otBoxM','stBal','stLeaves','stLeave', 'sdDocs','stTimes','ptPayB','lpCard','sdLoan', 'sdProf','sdSop','ptMe'];
 const key=c=>c.id||(c.querySelector('#pIn')?'PUNCH':c.querySelector('#stBal')?'stBal':c.querySelector('#stLeaves')?'stLeaves':c.querySelector('#stLeave')?'stLeave':c.querySelector('#stTimes')?'stTimes':'');
 
 function init(){
@@ -162,13 +162,15 @@ function tasks(){
   if(lo) R.push(['leave','','📅','Cuti staff menunggu',lo+' permohonan perlu diluluskan',`<span class="tag warn">${lo}</span>`]);
   const pb=$('#prBoxM'), po=pb?pb.querySelectorAll('[data-pa]').length:0;
   if(po) R.push(['leave','','✎','Lupa punch staff',po+' permohonan perlu diluluskan',`<span class="tag warn">${po}</span>`]);
+  const ob=$('#otBoxM'), oo=ob?ob.querySelectorAll('[data-oa]').length:0;
+  if(oo) R.push(['leave','','⏱','OT staff',oo+' permohonan perlu isi jam',`<span class="tag warn">${oo}</span>`]);
   const lb2=$('#lpBan'); if(lb2&&lb2.querySelector('[data-lpo]')){ R.unshift(['home','','⏰','Anda tidak punch keluar','Tekan "Isi masa keluar" di atas','<span class="tag warn">Belum</span>']); }
   const bcn=window.alfazBills?alfazBills.count():0;
   if(bcn) R.push(['bills','','🧾','Belum dibayar',bcn+' bil pembekal','<span class="tag warn">'+bcn+'</span>']);
-  window.__ptLv=lo+po;
+  window.__ptLv=lo+po+oo;
   const sp=$('#sdSop'); const su=sp?(sp.querySelector('h2 .tag.bad')||{}).textContent||'':'';
   if(su) R.push(['me','','📘','SOP kedai',su+' · baca & tekan "Saya faham"','<span class="tag bad">Baru</span>']);
-  const TB={'🧾':'#fde8ea','💵':'#fff1d6','📦':'#e3eefc','🛒':'#fde8ea','📅':'#e3f4e9','✎':'#fff6cc','⏰':'#fde8ea','📘':'#f1e8fd'};
+  const TB={'🧾':'#fde8ea','💵':'#fff1d6','📦':'#e3eefc','🛒':'#fde8ea','📅':'#e3f4e9','✎':'#fff6cc','⏱':'#e3eefc','⏰':'#fde8ea','📘':'#f1e8fd'};
   const short=(sub,tg)=>{ const m=(tg||'').replace(/<[^>]+>/g,'').trim(); return m&&!/^\d+$/.test(m)?m:sub; };
   const html=`<h2>Tugasan hari ini ${todo?`<span class="tag warn">${todo} belum</span>`:R.length?'<span class="tag ok">✔ Beres</span>':''}</h2>`+
     (R.length?'<div class="pt-tiles">'+R.map(([g,s,i,n,sub,tg])=>`<button type="button" class="pt-tile${/warn|bad/.test(tg)?' due':''}" data-go="${g}" data-seg="${s}"><span class="ic" style="background:${TB[i]||'var(--bg)'}">${i}</span><b>${n}</b><small>${E(short(sub,tg))}</small></button>`).join('')+'</div>':'<div class="muted">Tiada tugasan untuk anda hari ini.</div>');

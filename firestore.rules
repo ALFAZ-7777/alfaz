@@ -269,6 +269,24 @@ service cloud.firestore {
         && request.resource.data.status in ['A', 'R'];
     }
 
+    // Mohon OT tambahan: staff mohon pada hari bertugas (nota sahaja); admin & manager isi jam & lulus / tolak
+    // (manager bukan permohonan sendiri). App admin tambah jam ke rekod jam dan tanda applied.
+    match /otreq/{id} {
+      allow read, write: if isOwner();
+      allow read: if isManager() || (isStaff() && resource.data.emp == myEmp());
+      allow create: if isStaff() && request.resource.data.emp == myEmp()
+        && request.resource.data.keys().hasOnly(['emp', 'name', 'date', 'tid', 'note', 'status', 'at'])
+        && request.resource.data.status == 'P'
+        && request.resource.data.note is string && request.resource.data.note.size() >= 1 && request.resource.data.note.size() <= 120
+        && get(/databases/$(database)/documents/times/$(request.resource.data.tid)).data.emp == myEmp();
+      allow delete: if isStaff() && resource.data.emp == myEmp() && resource.data.status == 'P';
+      allow update: if isManager() && resource.data.emp != myEmp() && resource.data.status == 'P'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'hrs', 'remark', 'decBy', 'decAt'])
+        && (request.resource.data.status == 'R'
+          || (request.resource.data.status == 'A' && request.resource.data.hrs is number
+              && request.resource.data.hrs > 0 && request.resource.data.hrs <= 12));
+    }
+
     // Pendaftaran staff sendiri: menunggu kelulusan pemilik. Pemilik nampak ID & PIN.
     match /requests/{uid} {
       allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
