@@ -583,9 +583,9 @@ css5.textContent=`
   .set-menu .chev{color:var(--muted);font-size:20px;line-height:1}
   #setForm[data-show] > [data-sg]{display:none}
   #setForm .sg-h{display:none}
-  #setForm[data-show="0"] > [data-sg="0"],#setForm[data-show="1"] > [data-sg="1"],#setForm[data-show="2"] > [data-sg="2"],#setForm[data-show="3"] > [data-sg="3"]{display:block}
-  #setForm[data-show]:not([data-show="2"]) ~ p.note:first-of-type{display:none}
-  #setForm[data-show]:not([data-show="3"]) ~ p.note:last-of-type{display:none}
+  #setForm[data-show] > [data-sg].sg-on{display:block}
+  #setForm[data-show]:not([data-show="ot"]) ~ p.note:first-of-type{display:none}
+  #setForm[data-show]:not([data-show="ca"]) ~ p.note:last-of-type{display:none}
   .ph-it{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--line)}
   .ph-it:first-child{border-top:0}
   .ph-it.past{opacity:.5}
@@ -599,7 +599,7 @@ let setCards=null;
 function setupSettings(){
   if(setCards||!setForm) return;
   let g=0;
-  [...setForm.children].forEach(ch=>{ if(ch.querySelector('h2')){ g++; ch.classList.add('sg-h'); } else if(!ch.classList.contains('row')) ch.dataset.sg=g; });
+  [...setForm.children].forEach(ch=>{ const h=ch.querySelector('h2'); if(h){ g++; SG_TITLE[g]=h.textContent.trim(); ch.classList.add('sg-h'); } else if(!ch.classList.contains('row')) ch.dataset.sg=g; });
   const c1=setForm.closest('.card'), geo=$('#geoForm')?.closest('.card'), ph=$('#phList')?.closest('.card'),
         dat=[...document.querySelectorAll('#t-set .card')].find(c=>c.querySelector('[onclick*="wipeAll"]'));
   setCards={c1,geo,ph,dat};
@@ -609,10 +609,13 @@ function setupSettings(){
   $('#t-set').prepend(menu);
   menu.onclick=e=>{const it=e.target.closest('[data-sm]'); if(!it) return; openSet(it.dataset.sm);};
 }
-const SG_TITLE=['Syarikat & hari rehat','Gandaan bayaran','Had OT','Caruman (%)'];
+const SG_TITLE=['Syarikat & hari rehat']; // tajuk lain diambil dari <h2> dalam borang
 function openSet(k){
   const {c1,geo,ph,dat}=setCards;
-  if(k.startsWith('sg')){ setForm.dataset.show=k.slice(2); c1.querySelector('h2').textContent=SG_TITLE[+k.slice(2)]; openForm(c1); }
+  if(k.startsWith('sg')){ const i=+k.slice(2), t=SG_TITLE[i]||'';
+    setForm.dataset.show=/^Had OT/.test(t)?'ot':/^Caruman/.test(t)?'ca':String(i);
+    [...setForm.children].forEach(ch=>ch.classList.toggle('sg-on',ch.dataset.sg===String(i)));
+    c1.querySelector('h2').textContent=t; openForm(c1); }
   else openForm({geo,ph,dat}[k]);
 }
 function setSummary(){
@@ -621,10 +624,13 @@ function setSummary(){
   const lim=[]; if(+st.otMinMin) lim.push('min '+st.otMinMin+'m'); if(+st.otMaxDay) lim.push('maks '+st.otMaxDay+'j/hari'); if(+st.otMaxMonth) lim.push(st.otMaxMonth+'j/bulan'); if(+st.otRateMin||+st.otRateMax) lim.push('kadar RM'+(+st.otRateMin||0)+'–'+(+st.otRateMax||'∞'));
   { const m=[]; const mm=st.otMinMgr==null||st.otMinMgr===''?60:+st.otMinMgr; if(mm) m.push('min '+mm+'m'); if(+st.otMaxDayMgr) m.push('maks '+st.otMaxDayMgr+'j/hari'); if(+st.otMaxMonthMgr) m.push(st.otMaxMonthMgr+'j/bulan'); if(m.length) lim.push('Manager: '+m.join(', ')); }
   const td=today(), nx=db.holidays.filter(h=>h.date>=td).sort((a,b)=>a.date.localeCompare(b.date))[0];
-  const R=[['sg0',SG_TITLE[0],`${st.company||'–'} · Rehat: ${+st.restDay<0?'Tiada':HR[+st.restDay]}${typeof window.appLogout==='function'?' · Rehat punch '+(+st.punchBrk||0)+'m':''}`],
-    ['sg1',SG_TITLE[1],`Biasa ${st.m_normal_n}/${st.m_normal_ot}x · Rehat ${st.m_rest_n}/${st.m_rest_ot}x · Cuti umum ${st.m_ph_n}/${st.m_ph_ot}x`],
-    ['sg2',SG_TITLE[2],lim.length?lim.join(' · '):'Tiada had'],
-    ['sg3',SG_TITLE[3],`KWSP ${st.epfE}/${st.epfR} · PERKESO ${st.socsoE}/${st.socsoR} · SIP ${st.eisE}/${st.eisR}`]];
+  const SUM={'Syarikat':`${st.company||'–'} · Rehat: ${+st.restDay<0?'Tiada':HR[+st.restDay]}${typeof window.appLogout==='function'?' · Rehat punch '+(+st.punchBrk||0)+'m':''}`,
+    'Gandaan':`Biasa ${st.m_normal_n}/${st.m_normal_ot}x · Rehat ${st.m_rest_n}/${st.m_rest_ot}x · Cuti umum ${st.m_ph_n}/${st.m_ph_ot}x`,
+    'Had OT':lim.length?lim.join(' · '):'Tiada had',
+    'Had cuti':+st.alCap?`Maksimum ${+st.alCap} hari berbayar sebulan`:'Tiada had',
+    'Elaun':+st.attAmt?`RM ${(+st.attAmt).toFixed(2)} sebulan`:'Tidak digunakan',
+    'Caruman':`KWSP ${st.epfE}/${st.epfR} · PERKESO ${st.socsoE}/${st.socsoR} · SIP ${st.eisE}/${st.eisR}`};
+  const R=SG_TITLE.map((t,i)=>['sg'+i,t,(Object.entries(SUM).find(([k])=>t.startsWith(k))||['',''])[1]]);
   if(setCards.geo) R.push(['geo','Lokasi kedai (GPS)',st.geoOn&&st.geoLat!=null?`Hidup · ${st.geoRadius||50} m · ${st.geoMode==='flag'?'tanda ⚠':'sekat'} di luar kawasan`:'Mati']);
   R.push(['ph','Cuti umum',`${db.holidays.length} tarikh${nx?' · seterusnya '+dmy(nx.date)+' '+nx.name:''}`]);
   if(setCards.dat) R.push(['dat','Data','Backup & padam data']);
