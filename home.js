@@ -41,8 +41,15 @@ css.textContent=`
 .hm-ch-p{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end}
 .hm-ch-p u{position:absolute;left:0;right:0;border-top:1px dashed var(--muted);opacity:.6;text-decoration:none;pointer-events:none}
 .hm-ch-c{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer;min-width:0}
-.hm-ch-c i{display:block;width:62%;max-width:26px;background:var(--pri);opacity:.45;border-radius:4px 4px 0 0}
-.hm-ch-c.y i{opacity:1}.hm-ch-c.sel i{opacity:1;outline:2px solid var(--card);box-shadow:0 0 0 4px var(--pri)}
+.hm-ch{--cb:#0a5430;--ca:#2fa35a;--cl:#f08a24}
+:root[data-theme="dark"] .hm-ch{--cb:#5ee08f;--ca:#2b9a55}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .hm-ch{--cb:#5ee08f;--ca:#2b9a55}}
+.hm-ch-c i{display:block;width:62%;max-width:26px;background:var(--ca);border-radius:4px 4px 0 0}
+.hm-ch-c.b i{background:var(--cb)}.hm-ch-c.lo i{background:var(--cl)}
+.hm-ch-c.sel i{outline:2px solid var(--card);box-shadow:0 0 0 4px var(--text)}
+.hm-ch-lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:11.5px;color:var(--muted)}
+.hm-ch-lg span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--ca)}
+.hm-ch-lg .b:before{background:var(--cb)}.hm-ch-lg .lo:before{background:var(--cl)}
 .hm-ch-c small{font-size:11px;color:var(--text);font-weight:600;height:15px;line-height:15px;font-variant-numeric:tabular-nums}
 .hm-ch-c em{font-style:normal;font-size:10.5px;color:var(--muted)}
 .hm-ch-x{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;border-top:1px solid var(--line);margin-top:2px;padding-top:4px}
@@ -125,9 +132,10 @@ function chart(K,y){
   const mx=Math.max(...V.map(x=>x.v)), avg=V.reduce((a,x)=>a+x.v,0)/V.length, best=V.reduce((a,x)=>x.v>a.v?x:a);
   const H=96, h=v=>Math.max(3,Math.round(v/mx*H));
   return `<div class="hm-ch"><div class="hm-ch-h"><span class="hm-m">Jualan 7 hari</span><span class="hm-m" data-chcap>Purata ${RM0(avg)}</span></div>
-    <div class="hm-ch-p" style="height:${H+16}px"><u style="bottom:${h(avg)+16}px" title="Purata ${RM0(avg)}"></u>${D.map(x=>`<div class="hm-ch-c${x.d===y?' y':''}" data-chd="${x.d}" data-chv="${x.v??''}" data-chcl="${x.cl?1:''}">
+    <div class="hm-ch-p" style="height:${H+16}px"><u style="bottom:${h(avg)+16}px" title="Purata ${RM0(avg)}"></u>${D.map(x=>`<div class="hm-ch-c${x.d===y?' y':''}${x.v==null?'':x===best?' b':x.v>=avg?' hi':' lo'}" data-chd="${x.d}" data-chv="${x.v??''}" data-chcl="${x.cl?1:''}">
       <small>${x.v!=null&&(x===best||x.d===y)?kf(x.v):''}</small>${x.v!=null?`<i style="height:${h(x.v)}px"></i>`:`<em>${x.cl?'tutup':'–'}</em>`}</div>`).join('')}</div>
-    <div class="hm-ch-x">${D.map(x=>`<span${x.d===y?' class="y"':''}>${DS[new Date(x.d+'T00:00').getDay()]}</span>`).join('')}</div></div>`;
+    <div class="hm-ch-x">${D.map(x=>`<span${x.d===y?' class="y"':''}>${DS[new Date(x.d+'T00:00').getDay()]}</span>`).join('')}</div>
+    <div class="hm-ch-lg"><span class="b">Terbaik</span><span class="hi">Atas purata</span><span class="lo">Bawah purata</span></div></div>`;
 }
 
 /* ① Hari ini */
