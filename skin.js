@@ -38,6 +38,10 @@ input,select,textarea{border-radius:12px}
     display:flex!important;gap:8px;padding:7px!important;border-radius:999px;border:1px solid var(--glass-b)!important;background:var(--glass)!important;
     -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(10,84,48,.16)!important;gap:7px!important}
   #botnav[hidden]{display:none!important}
+  #botnav button{position:relative}
+  #botnav button[hidden]{display:none!important}
+  @media (max-width:370px){ #botnav{gap:4px!important;padding:5px!important} #botnav button{width:43px!important;height:43px!important} #botnav button i.ic{font-size:19px} }
+  #botnav .bn-n{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:var(--bad);color:#fff;font:800 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card)}
   #botnav button{width:48px;height:48px;font-size:0!important;gap:0!important;padding:0!important;border-radius:50%;background:var(--card)!important;border:1px solid var(--line)!important;justify-content:center;color:var(--ink)!important}
   #botnav button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   #botnav button svg,#botnav button.on svg{width:24px!important;height:24px!important;padding:0!important;background:none!important;border-radius:0!important}
@@ -71,7 +75,7 @@ body.pt-on #gate{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))!im
 `;
 document.head.appendChild(css);
 // ikon menu bawah admin: sama seperti portal staff (emoji berwarna)
-const BI={dash:'🏠',time:'⏱️',leave:'📅',pay:'💰',more:'☰'};
+const BI={dash:'🏠',time:'⏱️',leave:'📅',pay:'💰',todo:'📝',more:'☰'};
 const bico=()=>document.querySelectorAll('#botnav button[data-b]').forEach(b=>{ if(b.querySelector('i.ic')) return; const e=BI[b.dataset.b]; if(!e) return;
   const i=document.createElement('i'); i.className='ic'+(e==='☰'?' mn':''); i.textContent=e; b.prepend(i); });
 bico(); document.addEventListener('DOMContentLoaded',bico); setTimeout(bico,500);

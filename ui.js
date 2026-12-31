@@ -16,7 +16,7 @@ css.textContent=`
 #mBtn svg{width:22px;height:22px}
 #mBtn .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#4ade80;border:2px solid var(--brand,#0a5430)}
 #mBtn .dot.bad{background:#f87171}
-#botnav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:20;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+#botnav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:20;grid-template-columns:repeat(6,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
 #botnav button{background:none;border:0;padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font:600 11px system-ui,sans-serif;cursor:pointer}
 #botnav button svg{width:24px;height:24px}
 #botnav button.on{color:var(--pri)}
@@ -103,14 +103,19 @@ const cur=()=>nav.querySelector('button.on')?.dataset.t;
 
 /* ---------- Menu bawah ---------- */
 const bn=document.createElement('nav'); bn.id='botnav'; bn.setAttribute('aria-label','Menu utama');
-bn.innerHTML=[['dash','Utama','home'],['time','Jam','clock'],['leave','Cuti','leave'],['pay','Gaji','money'],['more','Lagi','menu']]
+bn.innerHTML=[['dash','Utama','home'],['time','Jam','clock'],['leave','Cuti','leave'],['pay','Gaji','money'],['todo','To do','list'],['more','Lagi','menu']]
   .map(([t,l,i])=>`<button type="button" data-b="${t}">${svg(i)}<span>${l}</span></button>`).join('');
 document.body.appendChild(bn);
+// bilangan tugasan pada butang To do
+const tdBadge=()=>{ const b=bn.querySelector('[data-b=todo]'); if(!b) return; if(!window.alfazTodo){ b.hidden=true; return; }
+  const n=alfazTodo.count(); let t=b.querySelector('.bn-n'); if(!n){ t&&t.remove(); return; }
+  if(!t){ t=document.createElement('b'); t.className='bn-n'; b.appendChild(t); } t.textContent=n>9?'9+':n; };
+window.addEventListener('alfaz:todo',tdBadge); setTimeout(tdBadge,800);
 function syncNav(){
   const c=cur();
   bn.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.b===c||(b.dataset.b==='more'&&['cal','emp','set','shop','cash','closing','waste','kos','menu','zakat','surat','hr'].includes(c))));
 }
-bn.onclick=e=>{const b=e.target.closest('button'); if(!b) return; if(b.dataset.b==='more') return openMenu(); go(b.dataset.b); syncNav();};
+bn.onclick=e=>{const b=e.target.closest('button'); if(!b) return; if(b.dataset.b==='more') return openMenu(); if(b.dataset.b==='todo') return window.alfazTodo&&alfazTodo.open(); go(b.dataset.b); syncNav();};
 nav.addEventListener('click',()=>setTimeout(syncNav));
 // sembunyi menu bawah bila sistem pemilik tidak dipaparkan (log masuk / portal staff)
 const syncVis=()=>{ bn.hidden=hdr.hidden; };
