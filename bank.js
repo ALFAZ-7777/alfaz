@@ -64,5 +64,31 @@ function open(){
   pop.querySelector('.bk-q').value=''; draw(''); pop.hidden=false;
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&pop) pop.hidden=true; });
-window.alfazBank={open};
+window.alfazBank={open,split};
+
+/* Medan "bank" dipecah jadi 2 kotak: Nama bank + No. akaun. Nilai disimpan seperti biasa ("Maybank 1122334455")
+   dalam medan asal (tersembunyi), jadi data, slip & peraturan Firestore tidak berubah. */
+const BANKS=['Maybank','CIMB','Public Bank','RHB','Hong Leong Bank','AmBank','Bank Islam','Bank Rakyat','BSN','Affin Bank','Alliance Bank','Bank Muamalat','Agrobank','OCBC','UOB','HSBC','Standard Chartered','MBSB Bank','Al Rajhi Bank','Kuwait Finance House','GXBank','Boost Bank','AEON Bank'];
+const bcss=document.createElement('style');
+bcss.textContent=`.bk-f input[name=bank]{display:none}.bk-f+div.bk-no{min-width:0}`;
+document.head.appendChild(bcss);
+if(!document.getElementById('bkBanks')){ const dl=document.createElement('datalist'); dl.id='bkBanks'; dl.innerHTML=BANKS.map(b=>`<option value="${E(b)}">`).join(''); document.body.appendChild(dl); }
+function enhance(inp){
+  if(inp.dataset.bk) return; inp.dataset.bk='1';
+  const d=inp.closest('div'); if(!d) return; d.classList.add('bk-f');
+  const lb=d.querySelector('label'); if(lb) lb.textContent='Nama bank';
+  const nm=document.createElement('input'); nm.setAttribute('list','bkBanks'); nm.placeholder='Pilih / taip bank'; nm.autocomplete='off'; nm.maxLength=40;
+  inp.after(nm);
+  const d2=document.createElement('div'); d2.className='bk-no'+(d.classList.contains('ef-full')?' ef-full':'');
+  d2.innerHTML='<label>No. akaun</label><input inputmode="numeric" autocomplete="off" maxlength="30" placeholder="Nombor sahaja">';
+  d.after(d2); const no=d2.querySelector('input');
+  const put=()=>{ inp.value=[nm.value.trim(),no.value.replace(/[^\d]/g,'')].filter(Boolean).join(' '); inp.dispatchEvent(new Event('input',{bubbles:true})); };
+  nm.addEventListener('input',e=>{ e.stopPropagation(); put(); }); no.addEventListener('input',e=>{ e.stopPropagation(); put(); });
+  inp._bk=()=>{ const b=split(inp.value); const hasNo=/\d/.test(b.no); nm.value=hasNo?b.bank:(b.bank||b.no); no.value=hasNo?b.no:''; };
+  inp._bk();
+}
+const scan=()=>document.querySelectorAll('input[name=bank]:not([data-bk])').forEach(enhance);
+scan(); new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
+['editEmp','resetEmpForm'].forEach(n=>{ const o=window[n]; if(typeof o!=='function') return;
+  window[n]=function(){ const r=o.apply(this,arguments); const i=document.querySelector('#empForm input[name=bank]'); if(i&&i._bk) i._bk(); return r; }; });
 })();
