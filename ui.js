@@ -814,7 +814,7 @@ document.addEventListener('click',e=>{
     const f=$('#timeFilterEmp'), tm=$('#timeMonth'); if(f) f.value=id; if(tm&&/^\d{4}-\d\d/.test(d)) tm.value=d.slice(0,7); if(typeof renderTime==='function') renderTime(); return; }
   const ck=t.closest('[data-pyck]'); if(ck){ e.stopPropagation(); const [id,h]=ck.dataset.pyck.split('|'), m=pm.value, k=adjKey(id,m,+h);
     if(db.paid[k]) return unmarkPaid(id,+h);
-    const p=payroll(id,m,+h); db.paid[k]={date:today(),net:p.net}; save(); render(); return; }
+    const p=payroll(id,m,+h); db.paid[k]={date:typeof paidDate==='function'?paidDate(k):today(),net:p.net}; save(); render(); return; }
 },true);
 document.addEventListener('click',e=>{
   const it=e.target.closest('[data-py]'); if(!it||e.target.closest('[data-pyck],[data-pylong]')) return;

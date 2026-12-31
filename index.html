@@ -1039,20 +1039,31 @@ const subR=(X,l)=>{const n=X.reduce((a,p)=>a+p.net,0),u=X.reduce((a,p)=>a+(p.pai
     ${M.length?`<tr><td colspan="${cols}" class="muted" style="font-weight:600;background:var(--bg)">Sebulan sekali — ${esc(monthLabel(m))}</td></tr>${payRows(M)}${subR(M,'sebulan sekali')}`:''}</tbody>
     <tfoot><tr><td colspan="4">Jumlah</td><td class="n">${rm(P.reduce((a,p)=>a+p.basic-p.unpaidDed+p.normalPay,0))}</td><td class="n">${sum('otPay')}</td><td class="n">${sum('leavePay')}</td><td></td><td class="n">${sum('gross')}</td><td class="n">${sum('totalDed')}</td><td class="n">${sum('net')}</td><td colspan="2"></td></tr></tfoot></table>${window.payTot?payTot(P):''}`;
 }
+// Tarikh bayar: guna semula tarikh asal jika tanda dibayar pernah dibuang (tersilap untick)
+function paidDate(k){ const L=db.settings.paidLast||{}, d=L[k]; if(d){ delete L[k]; } return d||today(); }
 async function markPaid(empId,half){
-  const m=$('#payMonth').value, p=payroll(empId,m,half);
-  if(!await okBox(`Tanda gaji ${p.e.name} (${periodLabel(m,p.half)}) ${rm(p.net)} sebagai sudah dibayar?`)) return;
-  db.paid[adjKey(empId,m,p.half)]={date:today(),net:p.net}; save(); render();
+  const m=$('#payMonth').value, p=payroll(empId,m,half), k=adjKey(empId,m,p.half), old=(db.settings.paidLast||{})[k];
+  if(!await okBox(`Tanda gaji ${p.e.name} (${periodLabel(m,p.half)}) ${rm(p.net)} sebagai sudah dibayar${old?' pada '+ddmm(old)+' (tarikh asal)':''}?`)) return;
+  db.paid[k]={date:paidDate(k),net:p.net}; save(); render();
 }
-async function unmarkPaid(empId,half){
-  const m=$('#payMonth').value;
-  if(!await okBox(`Buang tanda dibayar untuk ${emp(empId).name} (${periodLabel(m,half)})?`)) return;
-  delete db.paid[adjKey(empId,m,half)]; save(); render();
+// Gaji sudah dibayar: tukar tarikh bayar, atau buang tanda dibayar (tarikh diingat)
+function unmarkPaid(empId,half){
+  const m=$('#payMonth').value, k=adjKey(empId,m,half), cur=db.paid[k]; if(!cur) return;
+  const d=document.createElement('dialog'); d.className='lp-d'; d.style.cssText='max-width:440px;width:calc(100% - 24px);border:0;border-radius:16px;padding:18px;background:var(--card);color:var(--text)';
+  d.innerHTML=`<h3 style="margin:0 0 4px">${esc(emp(empId).name)}</h3><div class="muted" style="font-size:13.5px">${esc(periodLabel(m,half))} · ✔ Dibayar ${rm(cur.net)}</div>
+    <label for="pdD" style="display:block;font-size:13px;color:var(--muted);margin:12px 0 4px">Tarikh dibayar</label><input id="pdD" type="date" value="${esc(cur.date||today())}" style="width:100%">
+    <div class="row" style="margin-top:14px;flex-wrap:wrap"><button type="button" class="btn pri" id="pdS">Simpan tarikh</button><button type="button" class="btn bad" id="pdU">Buang tanda dibayar</button><button type="button" class="btn" id="pdX">Batal</button></div>`;
+  document.body.appendChild(d); d.addEventListener('close',()=>d.remove());
+  d.querySelector('#pdX').onclick=()=>d.close();
+  d.querySelector('#pdS').onclick=()=>{ const v=d.querySelector('#pdD').value; if(v){ db.paid[k]={...cur,date:v}; save(); render(); } d.close(); };
+  d.querySelector('#pdU').onclick=()=>{ if(!confirm(`Buang tanda dibayar untuk ${emp(empId).name} (${periodLabel(m,half)})?`)) return;
+    (db.settings.paidLast||(db.settings.paidLast={}))[k]=cur.date; delete db.paid[k]; save(); render(); d.close(); };
+  d.showModal();
 }
 async function markAllPaid(){
   const m=$('#payMonth').value, P=curPay().filter(p=>!p.paid); if(!P.length) return;
   if(!await okBox(`Tanda ${P.length} gaji sebagai sudah dibayar (jumlah ${rm(P.reduce((a,p)=>a+p.net,0))})?`)) return;
-  P.forEach(p=>db.paid[adjKey(p.e.id,m,p.half)]={date:today(),net:p.net}); save(); render();
+  P.forEach(p=>{ const k=adjKey(p.e.id,m,p.half); db.paid[k]={date:paidDate(k),net:p.net}; }); save(); render();
 }
 function adjust(empId,half){
   const m=$('#payMonth').value, a=getAdj(empId,m,half);
