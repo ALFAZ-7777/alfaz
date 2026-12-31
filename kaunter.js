@@ -339,7 +339,7 @@ function detHTML(r){
     <h4>Jualan lain (isi oleh admin)</h4>
     ${others(r).map(m=>`<label class="kt-r"><span>${E(m)}${isFlt(m)?' <small class="muted">· floating</small>':''}</span><input data-ks="${E(m)}" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${(r.sales||{})[m]?E(r.sales[m]):''}"></label>
       ${isFlt(m)&&+(r.sales||{})[m]>0?`<div class="kt-st">${(r.rcv||{})[m]?`<span style="color:var(--ok)">✔ Masuk bank ${E(dlab(r.rcv[m]))}</span> <button type="button" class="btn sm" data-kun="${E(m)}">↩ Batal</button>`:'<span style="color:var(--warn)">⏳ Belum masuk bank</span>'}</div>`:''}`).join('')}
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><button type="button" class="btn sm pri" data-kss>Simpan jualan</button><span data-kmsg class="muted"></span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><span data-kmsg class="muted" style="font-size:12.5px">Disimpan automatik</span></div>
     ${l('<b>Jumlah jualan</b>',RM(r.total))}
     ${(r.out||[]).length?`<h4>Duit keluar dari laci</h4>${r.out.map(o=>l(`${E(o.note)} <span class="muted">· ${E(o.cat)}</span>`,RM(o.amt))).join('')}`:''}
     <h4>Duit dalam laci</h4>${DEN.filter(n=>r.den&&r.den[n]).map(n=>l(`RM ${n} × ${r.den[n]}`,RM(n*r.den[n]))).join('')}${r.coin?l('Syiling',RM(r.coin)):''}
@@ -369,8 +369,12 @@ function fltHTML(){
     <button type="button" class="btn ok" data-rok style="width:100%;margin-top:10px">✔ Tanda dipilih dah masuk bank</button></div>`;
 }
 function fltBoxes(list,keep){ return list.map(m=>`<label style="display:inline-flex;align-items:center;gap:6px;margin:0 14px 4px 0;color:var(--text)"><input type="checkbox" data-fl value="${E(m)}" style="width:auto" ${(keep?keep.includes(m):isFlt(m))?'checked':''}> ${E(m)}</label>`).join(''); }
+let ksHold=false;
 function renderA(){
   const box=$('#ktBox'); if(!box||aMode==='form') return;
+  // jangan lukis semula semasa admin sedang menaip jualan lain (simpan automatik)
+  const ae=document.activeElement; if(ae&&box.contains(ae)&&ae.matches('[data-ks]')){ ksHold=true; return; }
+  ksHold=false;
   if(!month) month=bday(Date.now()).slice(0,7);
   const all=[...rows.values()].sort((a,b)=>b.date.localeCompare(a.date)), R=all.filter(r=>r.date.startsWith(month));
   const tot=R.reduce((a,r)=>a+(+r.total||0),0), dsum=R.reduce((a,r)=>a+ed(r),0);
@@ -415,6 +419,18 @@ function wireA(box){
   const F=makeForm(box,{name:'Admin',emp:'',full:true},rec=>{ aMode='list'; exp=rec.date; month=rec.date.slice(0,7); renderA(); });
   box.addEventListener('input',e=>{ if(aMode==='list'&&e.target.matches('[data-sm]')){ const w=box.querySelector('[data-sfl]'), was=[...w.querySelectorAll('[data-fl]')].map(i=>[i.value,i.checked]), keep=was.filter(x=>x[1]).map(x=>x[0]);
     const L=e.target.value.split('\n').map(x=>x.trim()).filter(x=>x&&x.toLowerCase()!=='tunai'); L.forEach(m=>{ if(!was.some(x=>x[0]===m)&&!isQR(m)) keep.push(m); }); w.innerHTML=fltBoxes(L,keep); } });
+  // Jualan lain: simpan automatik
+  let ksT=null;
+  const ksSave=async()=>{ clearTimeout(ksT); const r=rows.get(exp); if(!r) return; const msg=box.querySelector('[data-kmsg]');
+    const s={}; if((r.sales||{}).Tunai) s.Tunai=r.sales.Tunai;
+    box.querySelectorAll('[data-ks]').forEach(i=>{ const x=r2(N(i.value)); if(x) s[i.dataset.ks]=x; });
+    const total=r2(Object.values(s).reduce((a,b)=>a+b,0));
+    if(JSON.stringify(s)===JSON.stringify(r.sales||{})&&total===r2(+r.total||0)){ if(msg) msg.textContent='✔ Disimpan'; return; }
+    if(msg){ msg.textContent='Menyimpan…'; msg.style.color=''; }
+    try{ await fs.doc('kaunter/'+r.date).update({sales:s,total}); const m=box.querySelector('[data-kmsg]'); if(m){ m.textContent='✔ Disimpan'; m.style.color='var(--ok)'; } }
+    catch(err){ const m=box.querySelector('[data-kmsg]'); if(m){ m.textContent='⚠ Gagal simpan: '+errTxt(err); m.style.color='var(--bad)'; } } };
+  box.addEventListener('input',e=>{ if(aMode==='list'&&e.target.matches('[data-ks]')){ const m=box.querySelector('[data-kmsg]'); if(m){ m.textContent='…'; m.style.color=''; } clearTimeout(ksT); ksT=setTimeout(ksSave,1200); } });
+  box.addEventListener('focusout',e=>{ if(aMode==='list'&&e.target.matches('[data-ks]')){ ksSave(); setTimeout(()=>{ const a=document.activeElement; if(ksHold&&!(a&&a.matches&&a.matches('#ktBox [data-ks]'))) renderA(); },50); } });
   box.addEventListener('change',e=>{ if(aMode==='list'&&e.target.matches('[data-km]')){ month=e.target.value||bday(Date.now()).slice(0,7); exp=''; renderA(); } });
   box.addEventListener('click',async e=>{
     if(aMode!=='list') return;
