@@ -1372,6 +1372,9 @@ function importDlg(){
 }
 
 /* ---------- Mula ---------- */
+// Tukar hari: lukis semula bila tarikh bertukar (tengah malam) walaupun app dibiarkan terbuka
+(function(){ let d=today(); const chk=()=>{ const n=today(); if(n===d) return; d=n; try{ render(); }catch(e){ console.error(e); } window.dispatchEvent(new Event('alfaz:newday')); };
+  setInterval(chk,60000); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') chk(); }); window.addEventListener('focus',chk); window.addEventListener('pageshow',chk); })();
 function render(){
   try{ if(alCapSweep()) save(); }catch(e){ console.error(e); }
   $('#coName').textContent=db.settings.company||'Sistem Gaji';

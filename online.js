@@ -752,6 +752,7 @@ function slCalc(){
   }
   c.innerHTML=!n?'<span style="color:var(--warn)">Tiada hari bekerja dalam tarikh ini.</span>':`= <b>${n} hari</b>`+(bal[k]!=null?` · baki ${N[k].toLowerCase()} selepas ini: <b>${+(bal[k]-n).toFixed(1)}</b>`:'')+(k==='UL'||k==='RL'?' · tanpa gaji':'')+(sel.value==='AL'&&cap?`<div style="font-size:12.5px;color:var(--muted)">Had cuti tahunan: ${cap} hari sebulan.</div>`:'');
 }
+window.addEventListener('alfaz:newday',()=>{ try{ if(typeof me!=='undefined'&&me) renderStaff(); }catch(_){} });
 function renderStaff(){
   if(!me||!$('#stName')) return;
   $('#stName').textContent='Hai, '+me.name; $('#stCo').textContent=db.settings.company||'';
