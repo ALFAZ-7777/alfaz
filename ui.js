@@ -166,6 +166,7 @@ function openMenu(){
   ${nav.querySelector('[data-t="kos"]')?`<button type="button" data-g="kos">${svg('tag')}Kira Kos &amp; Untung</button>`:''}
   <div class="sh-h">Duit</div>
   ${window.alfazBills?`<button type="button" data-a="bills">${svg('cashier')}Belum dibayar${window.alfazBills.count()?` <span class="tag warn" style="margin-left:auto">${window.alfazBills.count()}</span>`:''}</button>`:''}
+  ${window.alfazBank&&nav.querySelector('[data-t="emp"]')?`<button type="button" data-a="bank">${svg('money')}No. akaun staff</button>`:''}
   ${nav.querySelector('[data-t="kt"]')?`<button type="button" data-g="kt">${svg('cashier')}Closing cashier</button>`:''}
   ${nav.querySelector('[data-t="cash"]')?`<button type="button" data-g="cash">${svg('money')}Kewangan</button>`:''}
   ${nav.querySelector('[data-t="zakat"]')?`<button type="button" data-g="zakat">${svg('moon')}Zakat perniagaan</button>`:''}
@@ -188,6 +189,7 @@ sh.onclick=e=>{
     if(a.dataset.a==='load') window.importDlg&&importDlg();
     if(a.dataset.a==='out') window.appLogout&&appLogout();
     if(a.dataset.a==='bills') window.alfazBills&&alfazBills.open();
+    if(a.dataset.a==='bank') window.alfazBank&&alfazBank.open();
     if(a.dataset.a==='portal') window.alfazMode&&alfazMode('staff'); }
 };
 const mb=document.createElement('button'); mb.type='button'; mb.id='mBtn'; mb.setAttribute('aria-label','Menu');
