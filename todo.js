@@ -6,7 +6,8 @@
 const $=s=>document.querySelector(s);
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const td=()=>typeof today==='function'?today():new Date(Date.now()+8*36e5).toISOString().slice(0,10);
-const dmy=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+const HR=['Ahad','Isnin','Selasa','Rabu','Khamis','Jumaat','Sabtu'];
+const dmy=d=>d?HR[new Date(d+'T00:00').getDay()]+', '+d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
 const fs=null;
 const local=()=>{ if(typeof db==='undefined'||!db.settings) return []; if(!Array.isArray(db.settings.todos)) db.settings.todos=[]; return db.settings.todos; };
 const all=()=>local();
@@ -53,7 +54,7 @@ function draw(){
   if(!pop) return;
   const T=td(), L=list().slice().sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.at||0)-(b.at||0));
   const late=L.filter(x=>x.due&&x.due<T).length, D=all().filter(x=>x.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
-  const dd=ms=>{ const d=new Date(ms); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); };
+  const dd=ms=>{ const d=new Date(ms); return HR[d.getDay()]+', '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); };
   pop.innerHTML=`<div class="in" role="dialog" aria-label="To do list"><div class="grab"></div>
     <div class="td-h"><span style="font-size:22px">📝</span><b>To do list${L.length?` (${L.length})`:''}</b><button type="button" class="td-x" data-td="close" aria-label="Tutup">✕</button></div>
     ${late?`<div class="td-tot"><span>Lewat tarikh</span><b>${late} tugasan</b></div>`:''}
