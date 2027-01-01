@@ -22,7 +22,12 @@ css.textContent=`#pdfDlg{border:1px solid var(--line);border-radius:12px;backgro
   font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .pdfwork .noprint{display:none!important}
 .pdfwork .lt{border:0;border-radius:0;min-height:1123px;box-sizing:border-box}
-.pdfwork .os{border:0;border-radius:0;padding:40px 40px 34px;min-height:1123px;box-sizing:border-box}`;
+.pdfwork .os{border:0;border-radius:0;padding:40px 40px 34px;min-height:1123px;box-sizing:border-box;font-size:13px}
+/* PDF sentiasa susun atur A4 penuh, walaupun dijana di telefon */
+.pdfwork .os-hd,.pdfwork .os-ft{flex-direction:row}.pdfwork .os-tt{text-align:right}.pdfwork .os-tt table{margin-left:auto}.pdfwork .os-tt td{padding:1px 0 1px 10px}
+.pdfwork .os-emp{grid-template-columns:1fr 1fr}.pdfwork .os-emp>div:nth-child(odd){border-right:1px solid #eef0f3}
+.pdfwork .os-cols{grid-template-columns:1fr 1fr!important}.pdfwork .os-cols.one{grid-template-columns:1fr!important}
+.pdfwork .os-net{flex-direction:row;align-items:center;gap:16px}.pdfwork .os-cop{align-self:auto}.pdfwork .os-wm{font-size:150px}.pdfwork .os-c3{grid-template-columns:repeat(var(--n,3),1fr)!important}`;
 document.head.appendChild(css);
 
 /* HTML slip tanpa membuka tetingkap slip */

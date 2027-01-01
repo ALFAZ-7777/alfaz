@@ -1174,7 +1174,7 @@ function slip(empId,half){
     <div class="os-emp">${info.map(([k,v])=>`<div><span>${k}</span>${v}</div>`).join('')}</div>
     <div class="os-cols${hasDed?'':' one'}"><div class="os-tb"><h3>PENDAPATAN</h3><table>${earn}</table></div>${hasDed?`<div class="os-tb d"><h3>POTONGAN</h3><table>${ded}</table></div>`:''}</div>
     <div class="os-net"><div><div class="l">GAJI BERSIH</div><div class="w">${rmWords(p.net)}</div></div><div class="v">${rm(p.net)}</div></div>
-    <div class="os-c3" style="grid-template-columns:repeat(${boxes.length},1fr)">${boxes.join('')}</div>
+    <div class="os-c3" style="--n:${boxes.length};grid-template-columns:repeat(${boxes.length},1fr)">${boxes.join('')}</div>
     <div class="os-ft"><div class="os-txt">Slip ini dijana oleh komputer dan sah dengan cop syarikat.<br>Sebarang pertanyaan berkenaan gaji, sila hubungi majikan dalam tempoh 7 hari.<br><span class="os-mono">Kod pengesahan: ${slipCode(ref+e.id+p.net+p.gross)} · Dijana ${now}</span></div>${copHTML()}</div>
     </div></div>`; dlg.showModal();
 }
