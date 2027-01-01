@@ -9,7 +9,11 @@ const td=()=>typeof today==='function'?today():new Date(Date.now()+8*36e5).toISO
 const dmy=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
 const fs=null;
 const local=()=>{ if(typeof db==='undefined'||!db.settings) return []; if(!Array.isArray(db.settings.todos)) db.settings.todos=[]; return db.settings.todos; };
-const list=()=>local();
+const all=()=>local();
+const list=()=>local().filter(x=>!x.done);   // belum siap
+// tugasan selesai disimpan 14 hari, kemudian dibuang
+function prune(){ const L=local(), lim=Date.now()-14*864e5, n=L.length; for(let i=L.length-1;i>=0;i--) if(L[i].done&&(L[i].doneAt||0)<lim) L.splice(i,1); if(L.length!==n) save(); }
+function setDone(id,v){ const x=local().find(b=>b.id===id); if(!x) return; if(v){ x.done=true; x.doneAt=Date.now(); } else { delete x.done; delete x.doneAt; } save(); }
 function add(r){ local().push({id:(typeof uid==='function'?uid():Date.now().toString(36)),...r,at:Date.now()}); save(); }
 function del(id){ const L=local(), i=L.findIndex(b=>b.id===id); if(i>=0){ L.splice(i,1); save(); } }
 
@@ -34,6 +38,8 @@ css.textContent=`
 #tdPop .td-ck.on{background:var(--ok);border-color:var(--ok)}#tdPop .td-ck.on:after{content:"✓";color:#fff;font-weight:800;position:absolute;inset:0;display:grid;place-items:center}
 #tdPop .td-r.done .td-tx b{text-decoration:line-through;color:var(--muted)}
 #tdPop .td-del{border:0;background:none;color:var(--muted);font-size:15px;cursor:pointer;padding:4px}
+#tdPop .td-dh{font-size:12px;font-weight:700;color:var(--muted);margin:14px 2px 2px;letter-spacing:.3px}
+#tdPop .td-r.done{opacity:.7}
 #tdPop .td-none{color:var(--ok);padding:14px 2px;text-align:center}
 #tdPop .td-f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;background:var(--bg);border-radius:16px;padding:12px}
 #tdPop .td-f>div:first-child{grid-column:1/-1}
@@ -46,7 +52,8 @@ let pop=null, adding=false;
 function draw(){
   if(!pop) return;
   const T=td(), L=list().slice().sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.at||0)-(b.at||0));
-  const late=L.filter(x=>x.due&&x.due<T).length;
+  const late=L.filter(x=>x.due&&x.due<T).length, D=all().filter(x=>x.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  const dd=ms=>{ const d=new Date(ms); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); };
   pop.innerHTML=`<div class="in" role="dialog" aria-label="To do list"><div class="grab"></div>
     <div class="td-h"><span style="font-size:22px">📝</span><b>To do list${L.length?` (${L.length})`:''}</b><button type="button" class="td-x" data-td="close" aria-label="Tutup">✕</button></div>
     ${late?`<div class="td-tot"><span>Lewat tarikh</span><b>${late} tugasan</b></div>`:''}
@@ -54,6 +61,8 @@ function draw(){
         return `<div class="td-r ${st}"><button type="button" class="td-ck" data-ok="${x.id}" aria-label="Tanda siap"></button><div class="td-tx"><b>${E(x.t)}</b><small>${x.due?`<span>${st==='late'?'Lewat · ':st==='now'?'Hari ini · ':''}${dmy(x.due)}</span>`:''}</small></div>
           <button type="button" class="td-del" data-del="${x.id}" aria-label="Padam">🗑</button></div>`; }).join('')
       :'<div class="td-none">✔ Semua tugasan selesai.</div>'}
+    ${D.length?`<div class="td-dh">SELESAI (${D.length})</div>${D.map(x=>`<div class="td-r done"><button type="button" class="td-ck on" data-un="${x.id}" aria-label="Batal siap"></button><div class="td-tx"><b>${E(x.t)}</b><small>Siap ${dd(x.doneAt)} · tekan ✓ untuk batal</small></div>
+      <button type="button" class="td-del" data-del="${x.id}" aria-label="Padam">🗑</button></div>`).join('')}`:''}
     ${adding?`<form class="td-f" id="tdF"><div><label>Tugasan</label><input name="t" required maxlength="80" placeholder="cth: Servis peti sejuk"></div>
         <div style="grid-column:1/-1"><label>Tarikh akhir (pilihan)</label><input name="due" type="date"></div>
         <div class="td-btns" style="grid-column:1/-1;margin-top:4px"><button type="button" class="btn" data-td="cancel">Batal</button><button class="btn pri">Simpan</button></div></form>`
@@ -64,13 +73,15 @@ function draw(){
       add({t:v.t.trim(),due:v.due||''}); adding=false; draw(); badge(); }; }
 }
 function open(){
+  prune();
   if(!pop){ pop=document.createElement('div'); pop.id='tdPop'; document.body.appendChild(pop);
     pop.onclick=e=>{ if(e.target===pop) return close();
-      const a=e.target.closest('[data-td]'), ok=e.target.closest('[data-ok]'), rmb=e.target.closest('[data-del]');
+      const a=e.target.closest('[data-td]'), ok=e.target.closest('[data-ok]'), rmb=e.target.closest('[data-del]'), un=e.target.closest('[data-un]');
+      if(un){ setDone(un.dataset.un,false); draw(); badge(); return; }
       if(a){ const k=a.dataset.td; if(k==='close') return close(); if(k==='add'){ adding=true; draw(); } if(k==='cancel'){ adding=false; draw(); } return; }
       const id=(ok||rmb||{}).dataset; if(!id) return;
-      const b=list().find(x=>x.id===(id.ok||id.del)); if(!b) return;
-      if(ok){ ok.classList.add('on'); ok.closest('.td-r').classList.add('done'); return setTimeout(()=>{ del(b.id); if(!fs){ draw(); badge(); } },450); }
+      const b=all().find(x=>x.id===(id.ok||id.del)); if(!b) return;
+      if(ok){ ok.classList.add('on'); ok.closest('.td-r').classList.add('done'); return setTimeout(()=>{ setDone(b.id,true); draw(); badge(); },350); }
       if(rmb&&!confirm(`Padam "${b.t}" dari senarai?`)) return;
       del(b.id); if(!fs){ draw(); badge(); } }; }
   adding=false; draw(); pop.hidden=false;
