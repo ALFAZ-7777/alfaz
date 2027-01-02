@@ -335,7 +335,7 @@ async function publishSlips(){
   for(const [k,w] of Object.entries(want)){ const sig=w.net+'|'+w.date; if(IDX[k]===sig) continue;
     const html=window.slipHTMLFor(w.e,w.m,w.h);
     await fs.doc('stdoc/s_'+k.replace('#','-')).set({emp:w.e,kind:'slip',title:perLab(w.m,w.h),month:w.m,half:w.h,net:w.net,html,at:Date.now()});
-    IDX[k]=sig; ch=true; }
+    IDX[k]=sig; ch=true; window.alfazFrozenSet&&window.alfazFrozenSet(k,{html,net:w.net}); }
   for(const k of Object.keys(IDX)) if(!want[k]&&k.slice(0,7)>=min){ await fs.doc('stdoc/s_'+k.replace('#','-')).delete().catch(()=>{}); delete IDX[k]; ch=true; }
   if(ch) await fs.doc('state/stidx').set({k:IDX});
 }
@@ -417,7 +417,7 @@ window.addEventListener('alfaz:owner',()=>{
   fs.collection('hrlog').onSnapshot(q=>{ LOG=q.docs.map(d=>({id:d.id,...d.data()})); logLoaded=true; schedAtt(); rr(); if(!$('#t-pay').classList.contains('hide')&&typeof window.renderPay==='function') window.renderPay(); },()=>{});
   fs.collection('loanreq').onSnapshot(q=>{ REQ=q.docs.map(d=>({id:d.id,...d.data()})); rr(); reqBadge(); },()=>{});
   ['markPaid','unmarkPaid','markAllPaid'].forEach(n=>{ const o=window[n]; if(typeof o!=='function') return; window[n]=async function(){ const r=await o.apply(this,arguments); schedulePub(); return r; }; });
-  setTimeout(schedulePub,4000);
+  setTimeout(schedulePub,4000); window.alfazPub=schedulePub;
   render();
   if(typeof window.renderDash==='function'){ const o=window.renderDash; window.renderDash=function(){ const r=o.apply(this,arguments); try{dashAlert();}catch(_){} return r; }; }
   dashAlert();

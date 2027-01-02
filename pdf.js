@@ -55,10 +55,18 @@ async function pdfFromHTML(html,fname){
     return new File([pdf.output('blob')],fname,{type:'application/pdf'});
   } finally{ box.remove(); }
 }
+/* Slip dibekukan: salinan slip semasa ditanda dibayar (stdoc/s_KEY) */
+const FZ={};
+async function frozen(k){ if(FZ[k]!==undefined) return FZ[k];
+  try{ if(!window.firebase||!firebase.firestore) return null; const d=await firebase.firestore().doc('stdoc/s_'+k.replace('#','-')).get(); const x=d.exists?d.data():null; FZ[k]=x&&x.html?{html:x.html,net:x.net}:null; }
+  catch(_){ return null; } return FZ[k]; }
+window.alfazFrozenSet=(k,v)=>{ FZ[k]=v; };
+const keyOf=(empId,m,half)=>{ const e=emp(empId); return adjKey(empId,m,e&&e.freq==='monthly'?0:+half); };
 async function makePDF(empId,half,html){
+  if(!html){ const m0=$('#payMonth').value, k=keyOf(empId,m0,half); if(db.paid[k]){ const f=await frozen(k); if(f) html=f.html; } }
   const m=$('#payMonth').value, p=payroll(empId,m,half), e=p.e, per=periodLabel(m,p.half);
   const file=await pdfFromHTML(html||slipHTML(empId,half),`Slip-Gaji-${safe(e.name)}-${safe(per)}.pdf`);
-  const text=`Slip gaji ${per} – ${e.name}\nGaji bersih: ${rm(p.net)}`;
+  const pd=db.paid[adjKey(empId,m,p.half)], text=`Slip gaji ${per} – ${e.name}\nGaji bersih: ${rm(pd?pd.net:p.net)}`;
   return {file,text,phone:phoneWA(e.phone),name:e.name};
 }
 function canShareFile(f){ try{ return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})); }catch(e){ return false; } }
@@ -88,6 +96,17 @@ window.slip=function(empId,half){
   const msg=document.createElement('div'); msg.className='note'; msg.style.cssText='width:100%;margin:0';
   row.prepend(b); row.style.flexWrap='wrap'; row.append(msg);
   let ready=null;
+  // gaji sudah dibayar: papar slip asal semasa dibayar
+  const m=$('#payMonth').value, k=keyOf(empId,m,half), pd=db.paid[k];
+  if(pd) frozen(k).then(f=>{ const os=$('#dlgBody .slip > .os'); if(!f||!os||!os.isConnected) return;
+    const t=document.createElement('div'); t.innerHTML=f.html; const fo=t.querySelector('.os'); if(!fo) return;
+    const live=os, diff=Math.abs(payroll(empId,m,half).net-pd.net)>0.004; os.replaceWith(fo); ready=null;
+    const n=document.createElement('div'); n.className='note'; n.style.cssText='width:100%;margin:0';
+    n.innerHTML='🔒 Slip asal semasa dibayar — tidak berubah walaupun rekod jam / tetapan diubah.'+(diff?' <button type="button" class="btn sm" data-fzt>Lihat kiraan semasa</button>':'');
+    row.append(n); let cur=fo;
+    const bt=n.querySelector('[data-fzt]'); if(bt) bt.onclick=()=>{ const nx=cur===fo?live:fo; cur.replaceWith(nx); cur=nx; ready=null; b.textContent='📤 Hantar PDF';
+      bt.textContent=cur===fo?'Lihat kiraan semasa':'Kembali ke slip asal'; n.firstChild.textContent=cur===fo?'🔒 Slip asal semasa dibayar — tidak berubah walaupun rekod jam / tetapan diubah. ':'⚠ Ini kiraan semasa (berbeza dari yang dibayar). '; };
+  });
   b.onclick=async()=>{
     if(ready){ const s=await sharePDF(ready); msg.textContent=DONE[s]||''; return; }
     b.disabled=true; b.textContent='Menyediakan PDF…';

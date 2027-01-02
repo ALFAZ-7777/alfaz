@@ -715,7 +715,7 @@ function payTot(P,lbl){
   if(lbl){ const n=P.reduce((a,p)=>a+p.net,0), l=P.reduce((a,p)=>a+(p.paid?0:p.net),0);
     return `<div class="tl-tot" style="display:grid;grid-template-columns:1fr;gap:4px;margin:8px 0 14px;padding:10px 14px"><div style="display:flex;justify-content:space-between;gap:8px;font-weight:600"><span>Jumlah ${lbl}</span><span>${rm(n)}</span></div>
       <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;color:${l>0.004?'var(--warn)':'var(--ok)'}"><span>${l>0.004?'Belum dibayar':'&#10004; Semua dibayar'}</span><span>${l>0.004?rm(l):''}</span></div></div>`; }
-  const net=P.reduce((a,p)=>a+p.net,0), paid=P.reduce((a,p)=>a+(p.paid?(+p.paid.net||p.net):0),0), left=P.reduce((a,p)=>a+(p.paid?0:p.net),0);
+  const net=P.reduce((a,p)=>a+(p.paid?(+p.paid.net||p.net):p.net),0), paid=P.reduce((a,p)=>a+(p.paid?(+p.paid.net||p.net):0),0), left=P.reduce((a,p)=>a+(p.paid?0:p.net),0);
   return `<div class="tl-tot" style="display:grid;grid-template-columns:1fr;justify-content:stretch;gap:6px"><div style="display:flex;justify-content:space-between;gap:8px;font-weight:500"><span>Jumlah gaji bersih</span><span>${rm(net)}</span></div>
     <div style="display:flex;justify-content:space-between;gap:8px;font-weight:500;color:var(--ok)"><span>&#10004; Dah dibayar</span><span>${rm(paid)}</span></div>
     <div style="display:flex;justify-content:space-between;gap:8px;font-size:16px;font-weight:700;border-top:1px solid var(--line);padding-top:6px"><span>Baki belum dibayar</span><span>${rm(left)}</span></div></div>`;
@@ -774,7 +774,7 @@ function compactPay(){
     <div class="py-seg"><button type="button" data-pyh="1" class="${h===1?'on':''}">1–15 ${ms}</button><button type="button" data-pyh="2" class="${h===2?'on':''}">16–${ld} ${ms}</button></div></div>`;
   if(!db.employees.length){ el.innerHTML=ctl+'<div class="py-c"><div class="empty">Tiada pekerja.</div></div>'; return; }
   const all=curPay(), hid=(window.payHidden||0), P=all;
-  const net=P.reduce((a,p)=>a+p.net,0), paid=P.reduce((a,p)=>a+(p.paid?(+p.paid.net||p.net):0),0), left=P.reduce((a,p)=>a+(p.paid?0:p.net),0), np=P.filter(p=>p.paid).length;
+  const net=P.reduce((a,p)=>a+(p.paid?(+p.paid.net||p.net):p.net),0), paid=P.reduce((a,p)=>a+(p.paid?(+p.paid.net||p.net):0),0), left=P.reduce((a,p)=>a+(p.paid?0:p.net),0), np=P.filter(p=>p.paid).length;
   const H=P.filter(p=>p.half), M=P.filter(p=>!p.half);
   const lbl=[H.length?(h===1?'1–15':'16–'+ld)+' '+ms:'',M.length?(H.length?'sebulan':mn):''].filter(Boolean).join(' + ');
   const sum=`<div class="py-c"><div class="py-sum"><div class="l">Jumlah gaji bersih · ${esc(lbl)}</div><div class="v">${rm(net)}</div>
@@ -782,17 +782,17 @@ function compactPay(){
       <div class="r"><span>✔ Dibayar ${rm(paid)} · ${np}/${P.length}</span><span>Baki <b>${rm(left)}</b></span></div></div>
     <div class="py-act"><button type="button" class="btn ok" data-pyall ${left>0.004||P.some(p=>!p.paid)?'':'disabled'}>✔ Tanda semua dibayar</button><button type="button" class="btn" data-pyslip>📤 Hantar semua slip</button></div></div>`;
   const item=p=>{ const t=[];
-    if(p.paid&&Math.abs(p.net-p.paid.net)>0.004) t.push(`<span class="tag warn">⚠ Jumlah berubah (dibayar ${rm(p.paid.net)})</span>`);
+    if(p.paid&&Math.abs(p.net-p.paid.net)>0.004) t.push(`<span class="tag warn">⚠ Kiraan semasa ${rm(p.net)} (slip kekal ikut dibayar)</span>`);
     if(p.unpaidDays) t.push(`<span class="tag bad">${p.unpaidDays} hari tanpa gaji</span>`);
     if(p.rlDays) t.push(`<span class="tag bad">${p.rlDays} hari cuti ganti</span>`);
     if(p.otx) t.push(`<span class="tag pri">+OT admin ${HM(p.otx)}</span>`);
     if(p.long&&p.long.length) t.push(`<span class="tag bad" data-pylong="${p.e.id}|${p.long[0].date||p.long[0]}">⚠ ${p.long.length} hari lebih ${LONG_H} jam ›</span>`);
     if(p.otUnpaid>0.001) t.push('<span class="tag ot">⚠ OT lebih had</span>');
     return `<div class="py-r ${p.paid?'pd':''}" data-py="${p.e.id}" data-h="${p.half}"><button type="button" class="py-ck ${p.paid?'y':''}" data-pyck="${p.e.id}|${p.half}" aria-label="${p.paid?'Dibayar':'Tanda dibayar'}">${p.paid?'✓':''}</button>
-      <div class="py-tx"><div class="py-nm"><span>${esc(p.e.name)}</span><span>${rm(p.net)}</span></div>
+      <div class="py-tx"><div class="py-nm"><span>${esc(p.e.name)}</span><span>${rm(p.paid?p.paid.net:p.net)}</span></div>
       <div class="py-mt">Kasar ${n2(p.gross)}${p.totalDed?' · Potong '+n2(p.totalDed):''}${p.hOT?' · OT '+HM(p.hOT):''}${p.paid?' · dibayar '+dmy(p.paid.date):''}</div>${t.length?`<div class="py-tg">${t.join('')}</div>`:''}</div></div>`; };
   const grp=(X,t)=>X.length?`<div class="py-c"><div class="py-gh"><b>${t}</b><span>${X.filter(p=>p.paid).length}/${X.length} dibayar</span></div>${X.map(item).join('')}
-    <div class="py-st"><span>Jumlah</span><b>${rm(X.reduce((a,p)=>a+p.net,0))}</b></div></div>`:'';
+    <div class="py-st"><span>Jumlah</span><b>${rm(X.reduce((a,p)=>a+(p.paid?p.paid.net:p.net),0))}</b></div></div>`:'';
   const note=$('#t-pay .note');
   el.innerHTML=ctl+(P.length?sum:'')+grp(H,'Setiap 15 hari · '+(h===1?'1–15':'16–'+ld)+' '+ms)+grp(M,'Sebulan sekali · '+mn)
     +(!P.length?'<div class="py-c"><div class="empty">Tiada gaji untuk tempoh ini.</div></div>':'')
@@ -814,7 +814,7 @@ document.addEventListener('click',e=>{
     const f=$('#timeFilterEmp'), tm=$('#timeMonth'); if(f) f.value=id; if(tm&&/^\d{4}-\d\d/.test(d)) tm.value=d.slice(0,7); if(typeof renderTime==='function') renderTime(); return; }
   const ck=t.closest('[data-pyck]'); if(ck){ e.stopPropagation(); const [id,h]=ck.dataset.pyck.split('|'), m=pm.value, k=adjKey(id,m,+h);
     if(db.paid[k]) return unmarkPaid(id,+h);
-    const p=payroll(id,m,+h); db.paid[k]={date:typeof paidDate==='function'?paidDate(k):today(),net:p.net}; save(); render(); return; }
+    const p=payroll(id,m,+h); db.paid[k]={date:typeof paidDate==='function'?paidDate(k):today(),net:p.net}; save(); render(); window.alfazPub&&window.alfazPub(); return; }
 },true);
 document.addEventListener('click',e=>{
   const it=e.target.closest('[data-py]'); if(!it||e.target.closest('[data-pyck],[data-pylong]')) return;
